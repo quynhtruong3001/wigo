@@ -1,0 +1,39 @@
+name: Deploy to MyASP.NET
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-myasp
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Ensure Web Deploy is installed
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files\IIS\Microsoft Web Deploy V3\msdeploy.exe")) {
+            choco install webdeploy -y --no-progress
+          }
+
+      - name: Write production settings
+        shell: pwsh
+        env:
+          APPSETTINGS_PRODUCTION: ${{ secrets.APPSETTINGS_PRODUCTION }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:APPSETTINGS_PRODUCTION)) { throw "Secret APPSETTINGS_PRODUCTION is missing" }
+          [IO.File]::WriteAllText("$PWD/appsettings.Production.json", $env:APPSETTINGS_PRODUCTION, [Text.UTF8Encoding]::new($false))
+
+      - name: Publish to MyASP.NET
+        shell: pwsh
+        env:
+          MYASP_PASSWORD: ${{ secrets.MYASP_PASSWORD }}
+        run: dotnet publish Wigo.csproj -c Release -p:PublishProfile=MyASP "-p:Password=$env:MYASP_PASSWORD"

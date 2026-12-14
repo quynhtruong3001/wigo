@@ -1,0 +1,27 @@
+@model Wigo.ViewModels.TrackingPortalViewModel
+@*
+    Tracking-code lookup. The React app opens tracking links directly; this form is the fallback
+    when someone has the code (tk_xxxxxxxx) but not the link. Styled like <PublicOffline />.
+*@
+@{
+    ViewData["Title"] = "Theo dõi giao dịch";
+    Layout = "_Layout";
+}
+<main class="public-workspace app-canvas min-h-screen">
+    <partial name="_PublicHeader" />
+    <div class="mx-auto grid max-w-xl place-items-center px-5 py-24 text-center">
+        <span class="grid h-14 w-14 place-items-center rounded-2xl bg-secondary text-primary"><i data-lucide="link-2"></i></span>
+        <p class="mt-5 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">Theo dõi</p>
+        <h1 class="mt-2 text-3xl font-semibold tracking-[-0.05em] text-brand-ink">Theo dõi giao dịch</h1>
+        <p class="mt-3 text-sm leading-6 text-muted-foreground">Nhập mã theo dõi trong đường dẫn bạn nhận được sau khi gửi.</p>
+        <form asp-action="Track" asp-controller="Public" method="post" class="mt-6 flex w-full max-w-sm">
+            <input asp-for="Token" class="input rounded-r-none font-mono text-xs md:text-sm" placeholder="tk_xxxxxxxx" autocomplete="off" />
+            <button type="submit" class="btn btn-primary h-11 rounded-l-none">Xem <i data-lucide="arrow-right"></i></button>
+        </form>
+        @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+        {
+            <div role="alert" class="mt-4 flex w-full max-w-sm items-start gap-2 rounded-2xl border border-destructive/15 bg-danger-soft p-3 text-left text-[11px] leading-5 text-destructive"><i data-lucide="x" class="mt-0.5 size-[15px] shrink-0"></i>@Model.ErrorMessage</div>
+        }
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline mt-6">Về trang chủ</a>
+    </div>
+</main>

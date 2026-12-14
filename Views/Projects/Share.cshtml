@@ -1,0 +1,193 @@
+﻿@model Wigo.ViewModels.WigoProjectPageVm
+@*
+    Port of <ShareView /> + <PrivacyLine /> (components/product/admin-views.tsx).
+    The two switches save immediately (Projects/SetSubmissions, Projects/SetPublic).
+*@
+@{
+    var p = Model.Project;
+    ViewData["Title"] = "Chia sẻ dự án";
+    Layout = "_DashboardLayout";
+    ViewBag.ProjectId = p.Id;
+    ViewBag.ProjectName = p.Name;
+    ViewBag.ProjectTab = "share";
+    var origin = $"{Context.Request.Scheme}://{Context.Request.Host}";
+    var submitUrl = $"{origin}{Url.Action("Create", "Expenses", new { projectId = p.Id })}";
+    var publicUrl = $"{origin}/p/{p.Id}";
+    const string onBadge = "border-[#bbdfd1] bg-success-soft text-success";
+    const string offBadge = "bg-muted text-muted-foreground";
+    var canManage = WigoRoles.CanManage(Model.Role);
+    var roles = new[] { (WigoRoles.Owner, "Toàn quyền: ngân sách, chia sẻ, phân quyền, duyệt"), (WigoRoles.Approver, "Xem và duyệt / yêu cầu bổ sung / từ chối"), (WigoRoles.Viewer, "Chỉ xem số liệu, chứng từ và báo cáo") };
+}
+@Html.AntiForgeryToken()
+
+<div class="flex flex-col justify-between gap-5 border-b border-primary/10 pb-6 lg:flex-row lg:items-end">
+    <div class="max-w-3xl">
+        <h1 class="text-balance text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink sm:text-[34px]">Chia sẻ dự án</h1>
+        <p class="mt-2 max-w-2xl text-[13px] leading-5 text-muted-foreground">Quản lý link nộp chứng từ và cổng công khai.</p>
+    </div>
+</div>
+
+<div class="mt-7 grid gap-5 xl:grid-cols-2">
+    <section class="soft-card flex min-h-[520px] flex-col p-5 sm:p-6">
+        <div class="flex items-start justify-between gap-4">
+            <div><span class="grid h-10 w-10 place-items-center rounded-lg bg-secondary text-primary"><i data-lucide="link-2"></i></span><h2 class="mt-4 text-lg font-semibold text-brand-ink">Link nộp chứng từ</h2><p class="mt-1 text-sm leading-6 text-muted-foreground">Thành viên mở link hoặc quét QR để ghi nhận khoản Thu · Chi.</p></div>
+            <span id="submissionsBadge" class="badge badge-outline rounded-md @(p.SubmissionsOpen ? onBadge : offBadge)">@(p.SubmissionsOpen ? "Đang nhận" : "Đã đóng")</span>
+        </div>
+        <div class="mt-6 grid gap-5 sm:grid-cols-[148px_minmax(0,1fr)]">
+            <div class="grid place-items-center rounded-lg border bg-white p-3"><div id="submitQr" data-qr="@submitUrl" data-qr-size="122" data-qr-color="#452968" class="h-[122px] w-[122px]"></div></div>
+            <div class="min-w-0">
+                <label class="label">Đường dẫn nộp chứng từ</label>
+                <div class="mt-2 flex"><input value="@submitUrl" readonly class="input rounded-r-none font-mono text-xs md:text-sm" /><button type="button" class="btn btn-outline h-11 rounded-l-none border-l-0" data-url="@submitUrl" onclick="wigoCopy(this.dataset.url, 'đường dẫn nộp chứng từ')"><i data-lucide="copy"></i> Sao chép</button></div>
+                <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                    <button type="button" class="btn btn-outline" onclick="wigoDownloadQr()"><i data-lucide="download"></i> Tải ảnh QR</button>
+                    <button type="button" class="btn btn-primary" data-url="@submitUrl" onclick="wigoShare(this.dataset.url, 'Đường dẫn nộp chứng từ WIGO')"><i data-lucide="share-2"></i> Gửi qua Zalo</button>
+                </div>
+            </div>
+        </div>
+        <div class="mt-6 flex items-center justify-between gap-4 rounded-lg bg-[#faf8fc] p-4">
+            <div><p class="text-sm font-semibold text-brand-ink">Nhận giao dịch mới</p><p class="mt-1 text-xs leading-5 text-muted-foreground">Tắt khi dự án kết thúc.</p></div>
+            <button type="button" role="switch" aria-checked="@(p.SubmissionsOpen ? "true" : "false")" class="ui-switch" aria-label="Bật hoặc tắt nhận chứng từ" data-switch="submissions"><span></span></button>
+        </div>
+        <div class="mt-auto flex items-start gap-3 rounded-lg bg-brand-cream p-4 text-xs leading-5 text-[#6b3a08]"><i data-lucide="lock-keyhole" class="mt-0.5 size-4 shrink-0"></i><p>Ghim link hoặc ảnh QR lên đầu group Zalo để thành viên nộp ngay sau khi chi, thay vì gửi ảnh trôi trong tin nhắn.</p></div>
+    </section>
+
+    <section class="soft-card flex min-h-[520px] flex-col p-5 sm:p-6">
+        <div class="flex items-start justify-between gap-4">
+            <div><span class="grid h-10 w-10 place-items-center rounded-lg bg-brand-cream text-[#a85f0a]"><i data-lucide="eye"></i></span><h2 class="mt-4 text-lg font-semibold text-brand-ink">Cho nhà tài trợ theo dõi</h2><p class="mt-1 text-sm leading-6 text-muted-foreground">Cổng công khai chỉ hiển thị khoản đã duyệt, kèm ảnh chứng từ để nhà tài trợ đối chiếu.</p></div>
+            <span id="publicBadge" class="badge badge-outline rounded-md @(p.PublicEnabled ? onBadge : offBadge)">@(p.PublicEnabled ? "Đang bật" : "Đang tắt")</span>
+        </div>
+        <div class="mt-6 flex items-center justify-between gap-4 rounded-lg border border-[#d7c7ea] bg-secondary/65 p-4">
+            <div class="flex gap-3"><i data-lucide="shield-check" class="mt-0.5 size-[19px] shrink-0 text-primary"></i><div><p class="text-sm font-semibold text-brand-ink">Cổng minh bạch công khai</p><p class="mt-1 text-xs leading-5 text-muted-foreground">Có thể tắt bất kỳ lúc nào.</p></div></div>
+            <button type="button" role="switch" aria-checked="@(p.PublicEnabled ? "true" : "false")" class="ui-switch" aria-label="Bật hoặc tắt Cổng minh bạch" data-switch="public"><span></span></button>
+        </div>
+        <div class="mt-5"><label class="label">Link Cổng minh bạch</label><div class="mt-2 flex"><input value="@publicUrl" readonly class="input rounded-r-none font-mono text-xs md:text-sm" /><button type="button" class="btn btn-outline h-11 rounded-l-none border-l-0" data-url="@publicUrl" onclick="wigoCopy(this.dataset.url, 'link công khai')"><i data-lucide="copy"></i> Sao chép</button></div></div>
+        <div class="mt-5 border-t pt-5">
+            <p class="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Phạm vi hiển thị</p>
+            <div class="mt-3 space-y-3">
+                @foreach (var (title, detail) in new[] {
+                    ("Chỉ hiện giao dịch đã ghi nhận", "Giao dịch chờ duyệt và bị từ chối không xuất hiện."),
+                    ("Ảnh chứng từ xem được khi bấm “Xem bằng chứng”", "Nhắc thành viên che số tài khoản, mã giao dịch trước khi nộp."),
+                    ("Ẩn ghi chú nội bộ", "Nhà tài trợ chỉ xem thông tin phục vụ minh bạch.") })
+                {
+                    <div class="flex gap-3"><span class="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md bg-success-soft text-success"><i data-lucide="check" class="size-3"></i></span><div><p class="text-xs font-semibold text-brand-ink">@title</p><p class="mt-1 text-[11px] leading-4 text-muted-foreground">@detail</p></div></div>
+                }
+            </div>
+        </div>
+        <div class="mt-auto grid gap-2 pt-6 sm:grid-cols-2">
+            <a asp-controller="Portal" asp-action="Project" asp-route-projectId="@p.Id" class="btn btn-outline"><i data-lucide="eye"></i> Xem như nhà tài trợ</a>
+            <button type="button" class="btn btn-primary" data-url="@publicUrl" onclick="wigoShare(this.dataset.url, 'Cổng minh bạch WIGO')"><i data-lucide="send"></i> Gửi nhà tài trợ</button>
+        </div>
+    </section>
+</div>
+
+<section class="soft-card mt-5 p-5 sm:p-6" id="access">
+    <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+        <div class="flex gap-3">
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-secondary text-primary"><i data-lucide="user-cog"></i></span>
+            <div><h2 class="text-lg font-semibold text-brand-ink">Phân quyền truy cập</h2><p class="mt-1 text-sm leading-6 text-muted-foreground">Ai được xem, ai được duyệt giao dịch của dự án này. Có sẵn ở mọi gói — Free, Pro và Business.</p></div>
+        </div>
+        <span class="badge badge-outline w-fit rounded-md">Quyền của bạn: @WigoRoles.Label(Model.Role)</span>
+    </div>
+
+    <div class="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,.6fr)]">
+        <div class="self-start overflow-hidden rounded-lg border bg-card">
+            @if (!Model.Members.Any())
+            {
+                <div class="flex items-start gap-3 p-5"><i data-lucide="info" class="mt-0.5 size-4 shrink-0 text-primary"></i><p class="text-xs leading-5 text-muted-foreground">Dự án đang mở cho mọi người phụ trách tài chính của tổ chức. Khi bạn cấp quyền cho người đầu tiên, bạn sẽ trở thành <strong class="text-brand-ink">Trưởng dự án</strong> và chỉ những người trong danh sách mới mở được dự án.</p></div>
+            }
+            @foreach (var m in Model.Members)
+            {
+                <div class="flex flex-col gap-3 border-b px-5 py-4 last:border-b-0 sm:flex-row sm:items-center">
+                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-xs font-bold text-primary">@(string.IsNullOrWhiteSpace(m.DisplayName) ? m.Email[..1].ToUpperInvariant() : string.Concat(m.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(w => char.ToUpperInvariant(w[0]))))</span>
+                    <div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold text-brand-ink">@(m.DisplayName ?? m.Email)</p><p class="truncate text-[11px] text-muted-foreground">@m.Email</p></div>
+                    @if (canManage)
+                    {
+                        <form asp-action="ChangeMemberRole" asp-route-id="@p.Id" method="post" class="flex items-center gap-2">
+                            <input type="hidden" name="memberId" value="@m.Id" />
+                            <select name="role" class="h-9 rounded-lg border border-input bg-card px-2 text-xs" onchange="this.form.submit()">
+                                @foreach (var (value, _) in roles)
+                                {
+                                    <option value="@value" selected="@(m.Role == value)">@WigoRoles.Label(value)</option>
+                                }
+                            </select>
+                        </form>
+                        <form asp-action="RemoveMember" asp-route-id="@p.Id" method="post" onsubmit="return confirm('Thu hồi quyền của @m.Email?')">
+                            <input type="hidden" name="memberId" value="@m.Id" />
+                            <button type="submit" class="btn btn-ghost btn-icon-sm text-destructive" aria-label="Thu hồi quyền"><i data-lucide="user-minus"></i></button>
+                        </form>
+                    }
+                    else
+                    {
+                        <span class="badge badge-outline rounded-md">@m.RoleLabel</span>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="space-y-3">
+            @if (canManage)
+            {
+                <form asp-action="AddMember" asp-route-id="@p.Id" method="post" class="rounded-lg border bg-[#faf8fc] p-4">
+                    <p class="text-sm font-semibold text-brand-ink">Cấp quyền mới</p>
+                    <div class="mt-3 space-y-2"><label class="label" for="member-email">Email</label><input id="member-email" name="email" type="email" required class="input" placeholder="ketoan@nhomnangam.vn" /></div>
+                    <div class="mt-3 space-y-2"><label class="label" for="member-role">Vai trò</label><select id="member-role" name="role" class="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm">@foreach (var (value, _) in roles){<option value="@value" selected="@(value == WigoRoles.Approver)">@WigoRoles.Label(value)</option>}</select></div>
+                    <button type="submit" class="btn btn-primary mt-4 w-full"><i data-lucide="user-plus"></i> Cấp quyền</button>
+                    <p class="mt-2 text-[10px] leading-4 text-muted-foreground">Người được mời đăng ký WIGO bằng đúng email này để mở dự án.</p>
+                </form>
+            }
+            <div class="space-y-2 rounded-lg border p-4">
+                @foreach (var (value, detail) in roles)
+                {
+                    <div><p class="text-xs font-semibold text-brand-ink">@WigoRoles.Label(value)</p><p class="text-[11px] leading-4 text-muted-foreground">@detail</p></div>
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        function wigoShare(url, label) {
+            if (navigator.share) { navigator.share({ title: @Json.Serialize(p.Name), text: label, url: url }).catch(function () { }); }
+            else { wigoCopy(url, label.toLowerCase()); }
+        }
+        function wigoDownloadQr() {
+            var svg = document.querySelector('#submitQr svg');
+            if (svg) {
+                var blob = new Blob([svg.outerHTML], { type: 'image/svg+xml' });
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(blob); a.download = 'WIGO-QR-nop-chung-tu.svg'; a.click();
+                URL.revokeObjectURL(a.href);
+            }
+            wigoToast('Đã tạo mã QR', 'Có thể tải xuống và chia sẻ.', 'neutral');
+        }
+        (function () {
+            var token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+            var config = {
+                submissions: { url: @Json.Serialize(Url.Action("SetSubmissions", new { id = p.Id })), field: 'open', badge: 'submissionsBadge', on: 'Đang nhận', off: 'Đã đóng',
+                    toastOn: ['Đã mở nhận chứng từ', 'Link và mã QR đang hoạt động.'], toastOff: ['Đã dừng nhận chứng từ', 'Link nộp chứng từ đã bị khóa.'] },
+                public: { url: @Json.Serialize(Url.Action("SetPublic", new { id = p.Id })), field: 'enabled', badge: 'publicBadge', on: 'Đang bật', off: 'Đang tắt',
+                    toastOn: ['Cổng minh bạch đã bật', 'Đường dẫn công khai đang hoạt động.'], toastOff: ['Cổng minh bạch đã tắt', 'Đường dẫn công khai đã bị khóa.'] }
+            };
+            document.querySelectorAll('[data-switch]').forEach(function (sw) {
+                sw.addEventListener('click', async function () {
+                    var c = config[sw.dataset.switch], checked = sw.getAttribute('aria-checked') !== 'true';
+                    sw.setAttribute('aria-checked', checked ? 'true' : 'false');
+                    var badge = document.getElementById(c.badge);
+                    badge.textContent = checked ? c.on : c.off;
+                    badge.className = 'badge badge-outline rounded-md ' + (checked ? @Json.Serialize(onBadge) : @Json.Serialize(offBadge));
+                    var body = new FormData(); body.append(c.field, checked); body.append('__RequestVerificationToken', token);
+                    try {
+                        var res = await fetch(c.url, { method: 'POST', body: body, headers: { 'X-Requested-With': 'fetch' } });
+                        if (!res.ok) throw new Error();
+                        var t = checked ? c.toastOn : c.toastOff;
+                        wigoToast(t[0], t[1], checked ? 'success' : 'warning');
+                    } catch (e) {
+                        sw.setAttribute('aria-checked', checked ? 'false' : 'true');
+                        wigoToast('Chưa lưu được thay đổi', 'Vui lòng thử lại.', 'warning');
+                    }
+                });
+            });
+        })();
+    </script>
+}

@@ -1,0 +1,70 @@
+@model List<Wigo.ViewModels.WigoNotification>
+@*
+    Notification bell — rule-based alerts (Services/Rules/AnomalyRules) sent to the project's leads,
+    with who uploaded the transaction and when.
+*@
+@{
+    var unread = Model.Count(n => !n.IsRead);
+}
+<div class="relative" id="wigoBell">
+    <span class="hidden">@Html.AntiForgeryToken()</span>
+    <button type="button" class="btn btn-outline btn-icon relative" aria-label="Thông báo bất thường" aria-expanded="false" onclick="wigoBell.toggle()">
+        <i data-lucide="bell"></i>
+        @if (unread > 0)
+        {
+            <span id="wigoBellCount" class="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-white">@(unread > 9 ? "9+" : unread.ToString())</span>
+        }
+    </button>
+    <div id="wigoBellPanel" class="absolute top-12 right-0 z-50 hidden w-[min(380px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-primary/10 bg-card text-left shadow-[0_22px_65px_rgb(55_27_92/18%)]">
+        <div class="flex items-center justify-between border-b px-4 py-3">
+            <div><p class="text-sm font-semibold text-brand-ink">Cảnh báo bất thường</p><p class="text-[10px] text-muted-foreground">Phát hiện bằng luật, không dùng AI</p></div>
+            @if (unread > 0)
+            {
+                <button type="button" class="text-[11px] font-semibold text-primary hover:underline" onclick="wigoBell.readAll()">Đánh dấu đã đọc</button>
+            }
+        </div>
+        <div class="max-h-[60vh] divide-y overflow-y-auto">
+            @if (!Model.Any())
+            {
+                <div class="px-4 py-8 text-center text-xs text-muted-foreground"><i data-lucide="shield-check" class="mx-auto mb-2 size-6 text-success"></i>Chưa có cảnh báo nào.</div>
+            }
+            @foreach (var n in Model)
+            {
+                <a asp-controller="Expenses" asp-action="Details" asp-route-id="@n.ExpenseId" data-notification="@n.Id" class="block px-4 py-3 transition hover:bg-secondary/40 @(n.IsRead ? "" : "bg-warning-soft/40")">
+                    <div class="flex items-start gap-3">
+                        <span class="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg @(n.Severity == "high" ? "bg-danger-soft text-destructive" : "bg-warning-soft text-warning")"><i data-lucide="shield-alert" class="size-4"></i></span>
+                        <div class="min-w-0">
+                            <p class="text-xs font-semibold text-brand-ink">@n.Title</p>
+                            <p class="mt-0.5 text-[10px] text-muted-foreground">@n.ProjectName · Người nộp: <strong class="text-brand-ink">@n.UploaderName</strong> · @n.UploadedAt.ToString("dd/MM/yyyy HH:mm")</p>
+                            @foreach (var reason in n.Reasons.Take(3))
+                            {
+                                <p class="mt-1 text-[11px] leading-4 text-warning">• @reason</p>
+                            }
+                        </div>
+                    </div>
+                </a>
+            }
+        </div>
+    </div>
+</div>
+<script>
+    window.wigoBell = (function () {
+        function token() { var t = document.querySelector('#wigoBell input[name="__RequestVerificationToken"]'); return t ? t.value : ''; }
+        function post(id) {
+            var body = new FormData();
+            if (id) body.append('id', id);
+            body.append('__RequestVerificationToken', token());
+            return fetch('@Url.Action("Read", "Notifications")', { method: 'POST', body: body }).catch(function () { });
+        }
+        document.addEventListener('click', function (e) {
+            var root = document.getElementById('wigoBell');
+            if (root && !root.contains(e.target)) document.getElementById('wigoBellPanel').classList.add('hidden');
+            var link = e.target.closest && e.target.closest('[data-notification]');
+            if (link) post(link.getAttribute('data-notification'));
+        });
+        return {
+            toggle: function () { document.getElementById('wigoBellPanel').classList.toggle('hidden'); },
+            readAll: function () { post(null).then(function () { var c = document.getElementById('wigoBellCount'); if (c) c.remove(); document.querySelectorAll('[data-notification]').forEach(function (a) { a.classList.remove('bg-warning-soft/40'); }); }); }
+        };
+    })();
+</script>

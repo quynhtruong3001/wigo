@@ -1,0 +1,200 @@
+﻿@model Wigo.ViewModels.WigoExpensePageVm
+@*
+    Port of <ExpenseReview /> + <DecisionButton /> (components/product/admin-views.tsx).
+    The decision posts to Expenses/Decide (approve | more | reject).
+*@
+@{
+    var p = Model.Project;
+    var e = Model.Expense;
+    ViewData["Title"] = e.Title;
+    Layout = "_DashboardLayout";
+    ViewBag.ProjectId = p.Id;
+    ViewBag.ProjectName = p.Name;
+    ViewBag.ProjectTab = "expenses";
+    var resolved = e.Status == ExpenseStatus.Recorded || e.Status == ExpenseStatus.Rejected;
+    var alerts = e.Flags.Where(f => f.IsAlert).ToList();
+    var infos = e.Flags.Where(f => !f.IsAlert).ToList();
+    var safe = alerts.Count == 0;
+    var canApprove = WigoRoles.CanApprove(Model.Role);
+    string Tone(string action) => action switch { "approved" => "bg-success-soft text-success", "needs_more" or "flagged" => "bg-warning-soft text-warning", "rejected" => "bg-danger-soft text-destructive", _ => "bg-secondary text-primary" };
+}
+
+<div class="flex flex-col justify-between gap-5 border-b border-primary/10 pb-6 lg:flex-row lg:items-end">
+    <div class="max-w-3xl">
+        <p class="eyebrow mb-2 text-primary">@e.Code · @e.SubmittedText</p>
+        <h1 class="text-balance text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink sm:text-[34px]">@e.Title</h1>
+        <p class="mt-2 max-w-2xl text-[13px] leading-5 text-muted-foreground">Người gửi: @e.Submitter · @e.Category</p>
+    </div>
+    <div class="flex shrink-0 flex-wrap gap-2"><partial name="_ExpenseStatusBadge" model="e.Status" /></div>
+</div>
+
+<div class="mt-7 grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_380px]">
+    <div class="space-y-6">
+        <section>
+            <div class="flex items-end justify-between gap-4"><div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Chứng từ gốc</h2><p class="mt-1 text-xs leading-5 text-muted-foreground">Chỉ người phụ trách tài chính có quyền xem ảnh đầy đủ.</p></div></div>
+            @if (e.NoEvidence)
+            {
+                <div class="mt-4 flex items-start gap-3 rounded-2xl border border-[#edcf91] bg-warning-soft p-5">
+                    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-warning"><i data-lucide="file-x-2" class="size-5"></i></span>
+                    <div><p class="text-sm font-semibold text-[#69470c]">Không có chứng từ — nhập tay / giọng nói</p><p class="mt-1 text-xs leading-5 text-warning">Lý do người nộp ghi: “@(e.NoEvidenceReason ?? "không ghi lý do")”. Người nộp đã cam kết thông tin là đúng sự thật.</p></div>
+                </div>
+            }
+            else
+            {
+                <div class="mt-4 grid gap-4 md:grid-cols-2">
+                    @for (var i = 0; i < e.Evidence.Count; i++)
+                    {
+                        <partial name="_EvidenceCard" model="(e.Evidence[i], e.EvidenceUrls.ElementAtOrDefault(i), false)" />
+                    }
+                    @for (var i = e.Evidence.Count; i < e.EvidenceUrls.Count; i++)
+                    {
+                        <partial name="_EvidenceCard" model='(e.Evidence.LastOrDefault() ?? "invoice", (string?)e.EvidenceUrls[i], false)' />
+                    }
+                </div>
+            }
+        </section>
+
+        <section>
+            <div class="flex items-end justify-between gap-4">
+                <div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">@(e.NoEvidence ? "Dữ liệu người nộp nhập" : "Dữ liệu trích xuất")</h2><p class="mt-1 text-xs leading-5 text-muted-foreground">@(e.NoEvidence ? "Nhập tay / giọng nói — không có chứng từ để đối chiếu." : "Đối chiếu với chứng từ gốc.")</p></div>
+                @if (!e.NoEvidence)
+                {
+                    <span class="badge badge-outline rounded-md border-[#bbdfd1] bg-success-soft text-success"><i data-lucide="sparkles"></i> @e.Evidence.Count nguồn khớp</span>
+                }
+            </div>
+            <div class="mt-4"><partial name="_ExpenseSummary" model="e" /></div>
+        </section>
+
+        <section>
+            <div class="flex items-end justify-between gap-4"><div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Chi tiết sản phẩm</h2><p class="mt-1 text-xs leading-5 text-muted-foreground">@(e.Items.Any() ? "Tổng thành tiền được đối chiếu với tổng hóa đơn." : "Chứng từ hiện tại không có chi tiết sản phẩm.")</p></div></div>
+            @if (e.Items.Any())
+            {
+                <div class="mt-4 overflow-hidden rounded-lg border bg-card">
+                    <div class="ui-table-wrap">
+                        <table class="ui-table">
+                            <thead class="bg-[#faf9f7]"><tr><th class="px-5">Sản phẩm</th><th class="text-right">SL</th><th class="text-right">Đơn giá</th><th class="px-5 text-right">Thành tiền</th></tr></thead>
+                            <tbody>
+                                @foreach (var item in e.Items)
+                                {
+                                    <tr><td class="px-5 font-medium">@item.Name</td><td class="text-right">@item.Quantity</td><td class="money text-right">@WigoUi.Money(item.UnitPrice)</td><td class="money px-5 text-right font-semibold">@WigoUi.Money(item.Total)</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="mt-4 flex items-start gap-3 rounded-lg border border-dashed bg-card p-5"><i data-lucide="triangle-alert" class="mt-0.5 size-[18px] text-warning"></i><div><p class="text-sm font-semibold">Chưa có chi tiết</p><p class="mt-1 text-xs leading-5 text-muted-foreground">@(e.NoEvidence ? "Người nộp không nhập chi tiết sản phẩm. Bạn có thể yêu cầu mô tả bổ sung." : "Giao dịch hiện chỉ có ảnh chuyển khoản. Bạn có thể yêu cầu chứng từ hoặc mô tả bổ sung.")</p></div></div>
+            }
+        </section>
+    </div>
+
+    <aside class="xl:sticky xl:top-36 xl:self-start">
+        <div class="soft-card p-5">
+            <div class="flex items-start justify-between gap-3"><div><p class="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">Phê duyệt</p><h2 class="mt-2 text-lg font-semibold text-brand-ink">@(resolved ? "Giao dịch đã xử lý" : "Xử lý giao dịch")</h2></div><span class="grid h-10 w-10 place-items-center rounded-lg bg-secondary text-primary"><i data-lucide="clipboard-check"></i></span></div>
+
+            <div class="mt-5 rounded-lg border p-4 @(safe ? "border-[#bbdfd1] bg-success-soft" : "border-[#edcf91] bg-warning-soft")">
+                <div class="flex gap-2">
+                    <i data-lucide="@(safe ? "shield-check" : "shield-alert")" class="mt-0.5 size-[17px] shrink-0 @(safe ? "text-success" : "text-warning")"></i>
+                    <div class="min-w-0">
+                        <p class="text-xs font-semibold @(safe ? "text-success" : "text-[#69470c]")">@(safe ? "Không vi phạm luật cảnh báo" : $"Cần kiểm tra · {alerts.Count} cảnh báo")</p>
+                        @if (safe)
+                        {
+                            <p class="mt-1 text-[11px] leading-5 text-success">Đã kiểm tra: ngân sách hạng mục, trùng lặp, khoản lớn bất thường, sát ngưỡng duyệt, nhà cung cấp lặp lại, thời gian dự án. Hãy đối chiếu với chứng từ gốc.</p>
+                        }
+                        @foreach (var f in alerts)
+                        {
+                            <div class="mt-2"><p class="text-[11px] font-semibold @(f.Severity == "high" ? "text-destructive" : "text-[#69470c]")">@f.Title</p><p class="mt-0.5 text-[11px] leading-5 text-warning">@f.Reason</p></div>
+                        }
+                    </div>
+                </div>
+            </div>
+            @foreach (var f in infos)
+            {
+                <div class="mt-2 flex gap-2 rounded-lg border border-primary/10 bg-secondary/50 p-3"><i data-lucide="info" class="mt-0.5 size-4 shrink-0 text-primary"></i><p class="text-[11px] leading-5 text-brand-ink"><strong>@f.Title.</strong> @f.Reason</p></div>
+            }
+
+            @if (resolved)
+            {
+                <div class="mt-5">
+                    <div class="flex items-center gap-3 rounded-lg p-4 @(e.Status == ExpenseStatus.Recorded ? "bg-success-soft text-success" : "bg-danger-soft text-destructive")"><i data-lucide="@(e.Status == ExpenseStatus.Recorded ? "circle-check" : "x")"></i><div><p class="text-sm font-semibold">@(e.Status == ExpenseStatus.Recorded ? "Đã ghi vào sổ thu–chi" : "Không được ghi nhận")</p><p class="mt-1 text-[11px] opacity-80">Lịch sử quyết định được giữ lại để truy vết.</p></div></div>
+                    <a asp-action="Index" asp-route-projectId="@p.Id" class="btn btn-outline mt-4 w-full">Quay lại danh sách</a>
+                </div>
+            }
+            else if (!canApprove)
+            {
+                <div class="mt-5 flex items-start gap-3 rounded-lg bg-muted p-4 text-muted-foreground"><i data-lucide="eye" class="mt-0.5 size-4 shrink-0"></i><p class="text-[11px] leading-5">Bạn đang có quyền <strong class="text-brand-ink">@WigoRoles.Label(Model.Role)</strong>. Chỉ Trưởng dự án hoặc Người duyệt mới xử lý được giao dịch.</p></div>
+            }
+            else
+            {
+                <form asp-action="Decide" asp-route-id="@e.Id" method="post" id="decisionForm">
+                    <input type="hidden" name="decision" id="decisionInput" value="approve" />
+                    <div class="mt-5 grid grid-cols-3 gap-2">
+                        <button type="button" data-decision="approve"><i data-lucide="check"></i>Duyệt</button>
+                        <button type="button" data-decision="more"><i data-lucide="upload"></i>Bổ sung</button>
+                        <button type="button" data-decision="reject" data-danger="1"><i data-lucide="x"></i>Từ chối</button>
+                    </div>
+                    <div class="mt-5 space-y-2"><label class="label" for="lead-note">Ghi chú cho người gửi</label><textarea id="lead-note" name="note" class="textarea" placeholder="Không bắt buộc" data-voice="text">@e.Note</textarea></div>
+                    <button type="submit" id="decisionSubmit" class="btn btn-primary btn-lg mt-4 w-full"></button>
+                    <p class="mt-3 text-center text-[10px] leading-4 text-muted-foreground">Quyết định này sẽ được lưu vào lịch sử giao dịch.</p>
+                </form>
+            }
+        </div>
+
+        <section class="soft-card mt-5 p-5">
+            <div class="flex items-center justify-between gap-3"><div><p class="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">Nhật ký truy vết</p><h2 class="mt-1 text-sm font-semibold text-brand-ink">Ai nộp, ai duyệt, ai nhận tiền</h2></div><span class="grid h-9 w-9 place-items-center rounded-lg bg-secondary text-primary"><i data-lucide="history" class="size-4"></i></span></div>
+            <dl class="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#faf9f7] p-3 text-[11px]">
+                <div><dt class="text-muted-foreground">Người nộp</dt><dd class="mt-0.5 font-semibold text-brand-ink">@e.Submitter</dd></div>
+                <div><dt class="text-muted-foreground">@(e.IsIncome ? "Người nộp tiền" : "Người thanh toán")</dt><dd class="mt-0.5 font-semibold text-brand-ink">@e.Payer</dd></div>
+                <div><dt class="text-muted-foreground">Người nhận tiền</dt><dd class="mt-0.5 font-semibold text-brand-ink">@e.Recipient</dd></div>
+                <div><dt class="text-muted-foreground">Người duyệt</dt><dd class="mt-0.5 font-semibold text-brand-ink">@(e.ReviewedBy ?? "Chưa duyệt")</dd></div>
+                <div><dt class="text-muted-foreground">Thời điểm giao dịch</dt><dd class="mt-0.5 font-semibold text-brand-ink">@e.Date · @e.Time</dd></div>
+                <div><dt class="text-muted-foreground">Thời điểm nộp</dt><dd class="mt-0.5 font-semibold text-brand-ink">@e.SubmittedText</dd></div>
+            </dl>
+            <ol class="relative mt-4 space-y-4 border-l border-primary/15 pl-5">
+                @foreach (var step in e.Trail)
+                {
+                    <li class="relative">
+                        <span class="absolute top-0 -left-[31px] grid h-5 w-5 place-items-center rounded-full ring-4 ring-card @Tone(step.Action)"><i data-lucide="@step.Icon" class="size-3"></i></span>
+                        <p class="text-xs font-semibold text-brand-ink">@step.Label <span class="font-normal text-muted-foreground">· @step.ActorName@(step.ActorRole == "member" ? " (thành viên)" : step.ActorRole == "system" ? "" : " (người phụ trách)")</span></p>
+                        <p class="mt-0.5 text-[10px] text-muted-foreground">@step.AtText</p>
+                        @if (!string.IsNullOrWhiteSpace(step.Detail))
+                        {
+                            <p class="mt-1 text-[11px] leading-4 text-muted-foreground">@step.Detail</p>
+                        }
+                    </li>
+                }
+            </ol>
+        </section>
+    </aside>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var form = document.getElementById('decisionForm');
+            if (!form) return;
+            var labels = {
+                approve: { html: '<i data-lucide="circle-check"></i> Phê duyệt &amp; ghi nhận', variant: 'btn-primary', placeholder: 'Không bắt buộc' },
+                more: { html: '<i data-lucide="upload"></i> Gửi yêu cầu bổ sung', variant: 'btn-primary', placeholder: 'Nêu rõ ảnh hoặc thông tin cần bổ sung...' },
+                reject: { html: '<i data-lucide="x"></i> Xác nhận từ chối', variant: 'btn-destructive', placeholder: 'Không bắt buộc' }
+            };
+            var base = 'flex flex-col items-center gap-1.5 rounded-xl border px-2 py-3 text-[11px] font-semibold transition [&_svg]:h-4 [&_svg]:w-4 ';
+            function select(value) {
+                document.getElementById('decisionInput').value = value;
+                form.querySelectorAll('[data-decision]').forEach(function (b) {
+                    var on = b.dataset.decision === value;
+                    b.className = base + (on ? (b.dataset.danger ? 'border-destructive/40 bg-danger-soft text-destructive' : 'border-primary/35 bg-secondary text-primary') : 'bg-background text-muted-foreground hover:border-primary/25');
+                });
+                var submit = document.getElementById('decisionSubmit');
+                submit.className = 'btn btn-lg mt-4 w-full ' + labels[value].variant;
+                submit.innerHTML = labels[value].html;
+                document.getElementById('lead-note').placeholder = labels[value].placeholder;
+                if (window.wigoIcons) wigoIcons();
+            }
+            form.querySelectorAll('[data-decision]').forEach(function (b) { b.addEventListener('click', function () { select(b.dataset.decision); }); });
+            select('approve');
+        })();
+    </script>
+}

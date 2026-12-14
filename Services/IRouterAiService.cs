@@ -1,0 +1,33 @@
+﻿namespace Wigo.Services;
+
+public record OcrExtractionResult(
+    int FileIndex,
+    string FileName,
+    bool Success,
+    bool IsFallback,
+    string? MerchantName,
+    int MerchantConfidence,
+    string? TransactionDate,
+    int DateConfidence,
+    decimal? TotalAmount,
+    int AmountConfidence,
+    string? SuggestedDescription,
+    int DescriptionConfidence,
+    string? SuggestedType,
+    bool NeedsReview,
+    string? Message,
+    // Extra fields used by the "Kiểm tra thông tin" step (MemberReview)
+    string? InvoiceNumber = null,
+    int InvoiceConfidence = 0,
+    string? TransactionTime = null,
+    IReadOnlyList<OcrLineItem>? Items = null
+);
+
+public record OcrLineItem(string Name, int Quantity, decimal UnitPrice);
+
+public interface IRouterAiService
+{
+    Task<OcrExtractionResult> ExtractReceiptAsync(IFormFile file, int fileIndex = 0);
+    Task<List<OcrExtractionResult>> ExtractReceiptBatchAsync(IReadOnlyList<IFormFile> files);
+    Task<string> AskWigoAsync(string userMessage, string? imageBase64 = null, int? projectId = null);
+}

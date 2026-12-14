@@ -1,0 +1,37 @@
+@model string
+@*
+    Brand mark — port of <Brand /> in components/product/shared.tsx.
+    Model: "default" | "compact" | "compact-inverse" | "sidebar-inverse"
+*@
+@{
+    var variant = string.IsNullOrWhiteSpace(Model) ? "default" : Model;
+    var inverse = variant.EndsWith("inverse");
+    var compact = variant.StartsWith("compact");
+    var sidebar = variant.StartsWith("sidebar");
+}
+<a asp-controller="Home" asp-action="Index" class="flex items-center rounded-lg text-left focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2 focus-visible:outline-none @(sidebar ? "w-full gap-3" : "gap-2.5")">
+    <span class="grid shrink-0 place-items-center overflow-hidden rounded-xl border border-brand-orange/20 bg-[#fff7ea] shadow-[0_8px_24px_rgb(76_38_126/14%)] @(compact ? "h-10 w-10" : "h-12 w-12") @(inverse ? "border-white/15 bg-white/95" : "")">
+        <img src="~/brand/uii-app-icon.png" alt="Logo WIGO" width="512" height="461" class="h-full w-full object-contain" />
+    </span>
+    <span class="min-w-0 text-left @(sidebar ? "leading-none" : "")">
+        @if (sidebar)
+        {
+            <strong class="block text-xl tracking-[-0.04em] @(inverse ? "text-white" : "text-brand-ink")">WIGO</strong>
+            <span class="mt-1.5 block whitespace-nowrap text-[9px] font-bold tracking-[0.12em] @(inverse ? "text-white/75" : "text-primary")">WHERE IT GOES</span>
+        }
+        else
+        {
+            <span class="flex items-baseline gap-2">
+                <strong class="block tracking-[-0.04em] @(compact ? "text-[15px]" : "text-[22px]") @(inverse ? "text-white" : "text-brand-ink")">WIGO</strong>
+                @if (!compact)
+                {
+                    <span class="hidden text-[11px] font-bold tracking-[0.12em] sm:inline @(inverse ? "text-white/75" : "text-primary")">— WHERE IT GOES</span>
+                }
+            </span>
+        }
+        @if (!compact)
+        {
+            <span class="font-semibold tracking-[-0.01em] @(sidebar ? "mt-2 block whitespace-nowrap text-[9px]" : "mt-0.5 hidden text-xs sm:block") @(inverse ? "text-white/70" : "text-brand-ink/65")">Rõ chữ tin, trọn chữ tín</span>
+        }
+    </span>
+</a>

@@ -1,0 +1,16 @@
+@model Wigo.ViewModels.WigoProject
+@* Port of <PublicOffline /> (components/product/public-portal.tsx) *@
+@{
+    ViewData["Title"] = "Chưa công khai";
+    Layout = "_Layout";
+}
+<main class="public-workspace app-canvas min-h-screen">
+    <partial name="_PublicHeader" />
+    <div class="mx-auto grid max-w-xl place-items-center px-5 py-24 text-center">
+        <span class="grid h-14 w-14 place-items-center rounded-2xl bg-muted text-muted-foreground"><i data-lucide="clock-3"></i></span>
+        <p class="mt-5 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">Chưa công khai</p>
+        <h1 class="mt-2 text-3xl font-semibold tracking-[-0.05em] text-brand-ink">@Model.Name</h1>
+        <p class="mt-3 text-sm leading-6 text-muted-foreground">Liên hệ ban tổ chức để biết thêm thông tin.</p>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline mt-6">Về trang chủ</a>
+    </div>
+</main>

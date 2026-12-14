@@ -1,0 +1,122 @@
+﻿@model Wigo.ViewModels.WigoProjectPageVm
+@*
+    Port of <ReportView /> + <ReportLine /> + <ReadyLine /> (components/product/admin-views.tsx).
+*@
+@{
+    var p = Model.Project;
+    ViewData["Title"] = "Báo cáo";
+    Layout = "_DashboardLayout";
+    ViewBag.ProjectId = p.Id;
+    ViewBag.ProjectName = p.Name;
+    ViewBag.ProjectTab = "report";
+    var publicUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/p/{p.Id}";
+    var forced = WigoPlan.ForcesWatermark;
+    var wm = WigoPlan.Watermark(Model.Branding.ReportWatermark);
+}
+
+<div class="flex flex-col justify-between gap-5 border-b border-primary/10 pb-6 lg:flex-row lg:items-end">
+    <div class="max-w-3xl">
+        <h1 class="text-balance text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink sm:text-[34px]">Báo cáo</h1>
+        <p class="mt-2 max-w-2xl text-[13px] leading-5 text-muted-foreground">Chỉ bao gồm giao dịch đã ghi nhận.</p>
+    </div>
+</div>
+
+<div class="mt-7 grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_360px]">
+    <section class="soft-card p-4 sm:p-6">
+        <div class="flex items-center justify-between border-b pb-4"><p class="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Bản xem trước</p><span class="badge badge-outline rounded-md border-[#bbdfd1] bg-success-soft text-success">Cập nhật @Model.UpdatedAt.ToString("HH:mm")</span></div>
+        <article class="relative mx-auto mt-5 max-w-3xl overflow-hidden rounded-lg border bg-[#fffefa] p-6 sm:p-9" id="reportPreview">
+            <div id="reportWatermark" class="pointer-events-none absolute inset-0 grid place-items-center @(wm ? "" : "hidden")" aria-hidden="true"><span class="-rotate-[30deg] text-[44px] font-extrabold tracking-[-0.02em] whitespace-nowrap text-primary/[0.07] sm:text-[64px]">WIGO · BẢN MIỄN PHÍ</span></div>
+            <div class="text-center"><h2 class="text-xl font-semibold tracking-[-0.03em] text-brand-ink">Báo cáo tài chính &amp; tác động</h2><p class="mt-1 text-xs text-muted-foreground">@p.Name · @p.Organization</p></div>
+            <div class="mt-6 border-y py-5">
+                <p class="text-[11px] font-semibold text-muted-foreground uppercase">1. Tổng quan nguồn tiền</p>
+                <div class="mt-3 flex justify-between gap-4 text-xs"><span class="text-muted-foreground">Đã nhận (@p.FundingSources.Count nguồn tài trợ)</span><span class="money font-medium">@WigoUi.Money(p.Received)</span></div>
+                <div class="mt-3 flex justify-between gap-4 text-xs"><span class="text-muted-foreground">Đã chi (@p.RecordedCount giao dịch đã duyệt)</span><span class="money font-medium">@WigoUi.Money(p.Spent)</span></div>
+                <div class="mt-3 flex justify-between gap-4 text-xs"><span class="text-muted-foreground">Số dư</span><span class="money font-semibold text-brand-ink">@WigoUi.Money(p.Received - p.Spent)</span></div>
+            </div>
+            <div class="mt-6">
+                <p class="text-[11px] font-semibold text-muted-foreground uppercase">2. Chi theo hạng mục cam kết</p>
+                <div class="mt-3 overflow-hidden rounded-lg border">
+                    <div class="ui-table-wrap">
+                        <table class="ui-table">
+                            <thead><tr><th class="px-4">Hạng mục</th><th class="text-right">Ngân sách</th><th class="px-4 text-right">Đã chi</th></tr></thead>
+                            <tbody>
+                                @foreach (var c in p.Categories)
+                                {
+                                    <tr><td class="px-4 text-xs">@c.Name</td><td class="money text-right text-xs">@WigoUi.Money(c.Total)</td><td class="money px-4 text-right text-xs font-semibold">@WigoUi.Money(c.Spent)</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-6 rounded-lg bg-brand-cream p-4"><p class="text-[11px] font-semibold text-[#6b3a08] uppercase">3. Tác động do ban tổ chức nhập</p><p class="mt-2 text-sm font-semibold text-brand-ink">@(string.IsNullOrWhiteSpace(p.ImpactNote) ? "Chưa cập nhật" : p.ImpactNote)</p></div>
+            <p class="mt-6 text-[10px] leading-5 text-muted-foreground">Nguồn dữ liệu: @p.RecordedCount giao dịch đã ghi nhận.</p>
+        </article>
+        <div class="mt-5 flex flex-col justify-between gap-3 rounded-lg border bg-[#faf8fc] p-4 sm:flex-row sm:items-center">
+            <div class="flex items-start gap-3">
+                <i data-lucide="stamp" class="mt-0.5 size-[18px] shrink-0 text-primary"></i>
+                <div><p class="text-xs font-semibold text-brand-ink">Watermark trên báo cáo · <span class="text-primary">@WigoPlan.Label</span></p><p class="mt-0.5 text-[11px] leading-4 text-muted-foreground">@(forced ? "Gói Free luôn xuất báo cáo có watermark WIGO. Nâng cấp Pro/Business để tùy chọn." : "Pro/Business: chọn xuất có hoặc không có watermark.")</p></div>
+            </div>
+            <button type="button" role="switch" id="watermarkSwitch" aria-checked="@(wm ? "true" : "false")" class="ui-switch shrink-0" aria-label="Bật hoặc tắt watermark" @(forced ? "disabled" : "")><span></span></button>
+        </div>
+        <div class="mt-3 grid gap-2 sm:grid-cols-3">
+            <a id="exportPdf" asp-action="ExportPdf" asp-route-id="@p.Id" asp-route-watermark="@wm.ToString().ToLowerInvariant()" class="btn btn-primary" onclick="setTimeout(function () { wigoToast('Đang tạo báo cáo PDF', 'Thao tác đã được ghi vào lịch sử.', 'success'); }, 300)"><i data-lucide="download"></i> Xuất PDF</a>
+            <a id="exportExcel" asp-action="ExportExcel" asp-route-id="@p.Id" asp-route-watermark="@wm.ToString().ToLowerInvariant()" class="btn btn-outline" onclick="setTimeout(function () { wigoToast('Đã tải xuống báo cáo', 'File dữ liệu đã được lưu trên thiết bị.', 'success'); }, 300)"><i data-lucide="file-spreadsheet"></i> Xuất Excel</a>
+            <button type="button" class="btn btn-outline" onclick="document.getElementById('sponsorDialog').showModal()"><i data-lucide="send"></i> Gửi nhà tài trợ</button>
+        </div>
+    </section>
+    <aside class="space-y-5">
+        <section class="rounded-lg border bg-card p-5">
+            <div class="flex items-end justify-between gap-4"><div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Trạng thái dữ liệu</h2></div></div>
+            <div class="mt-4 divide-y">
+                @foreach (var (label, value, kind) in new[] {
+                    ("Giao dịch đã duyệt", $"{p.RecordedCount} / {p.RecordedCount + p.PendingCount}", "done"),
+                    ("Cần bổ sung", p.NeedsMoreCount.ToString(), "warning"),
+                    ("Đang chờ duyệt", p.PendingCount.ToString(), "wait"),
+                    ("Hạng mục đã đối soát", $"{p.Categories.Count}/{p.Categories.Count}", "done") })
+                {
+                    <div class="flex items-center gap-3 py-3.5"><span class="grid h-7 w-7 place-items-center rounded-lg @(kind == "done" ? "bg-success-soft text-success" : kind == "warning" ? "bg-warning-soft text-warning" : "bg-muted text-muted-foreground")"><i data-lucide="@(kind == "done" ? "check" : kind == "warning" ? "triangle-alert" : "clock-3")" class="size-3.5"></i></span><span class="text-xs font-medium">@label</span><strong class="money ml-auto text-xs @(kind == "warning" ? "text-warning" : "")">@value</strong></div>
+                }
+            </div>
+            <p class="mt-4 text-xs leading-5 text-muted-foreground">Còn @p.PendingCount giao dịch cần xử lý.</p>
+        </section>
+        <a asp-controller="Portal" asp-action="Project" asp-route-projectId="@p.Id" class="flex w-full items-center justify-between rounded-lg border bg-secondary/60 p-5 text-left transition hover:border-primary/30"><span><strong class="block text-sm text-brand-ink">Xem bản công khai</strong><span class="mt-1 block text-xs text-muted-foreground">Kiểm tra nội dung nhà tài trợ sẽ nhìn thấy.</span></span><i data-lucide="external-link" class="size-[18px] text-primary"></i></a>
+    </aside>
+</div>
+
+<dialog id="sponsorDialog" class="ui-dialog" aria-labelledby="sponsorTitle" onclick="if (event.target === this) this.close()">
+    <div class="flex flex-col gap-2"><h2 id="sponsorTitle" class="ui-dialog-title">Báo cáo riêng cho nhà tài trợ</h2><p class="ui-dialog-desc">Mỗi nhà tài trợ có một trang báo cáo riêng: logo tổ chức, con dấu, chữ ký và chỉ các khoản chi từ nguồn tiền của họ.</p></div>
+    <div class="mt-2 space-y-2">
+        @foreach (var f in p.FundingSources)
+        {
+            <a asp-action="SponsorReport" asp-route-id="@p.Id" asp-route-sourceId="@f.Id" class="flex items-center justify-between gap-3 rounded-lg border px-4 py-3 transition hover:border-primary/30 hover:bg-secondary/40">
+                <span><strong class="block text-sm text-brand-ink">@f.Name</strong><span class="money mt-0.5 block text-[11px] text-muted-foreground">Tài trợ @WigoUi.Money(f.Amount) · đã dùng @WigoUi.Money(f.Spent)</span></span>
+                <i data-lucide="arrow-right" class="size-4 text-primary"></i>
+            </a>
+        }
+        @if (!p.FundingSources.Any())
+        {
+            <p class="rounded-lg bg-muted p-4 text-xs text-muted-foreground">Chưa có nguồn tài trợ. Thêm nguồn ở tab Ngân sách.</p>
+        }
+    </div>
+    <div class="ui-dialog-footer"><button type="button" class="btn btn-outline" data-url="@publicUrl" onclick="try { navigator.clipboard.writeText(this.dataset.url); } catch (e) {} wigoToast('Đã sao chép đường dẫn công khai', 'Đường dẫn luôn cập nhật cho mọi nhà tài trợ.', 'success')"><i data-lucide="copy"></i> Sao chép link Cổng minh bạch</button></div>
+    <button type="button" class="btn btn-ghost btn-icon-sm absolute top-2 right-2" onclick="this.closest('dialog').close()" aria-label="Close"><i data-lucide="x"></i></button>
+</dialog>
+
+@section Scripts {
+    <script>
+        (function () {
+            var sw = document.getElementById('watermarkSwitch');
+            if (!sw || sw.disabled) return;
+            sw.addEventListener('click', function () {
+                var on = sw.getAttribute('aria-checked') !== 'true';
+                sw.setAttribute('aria-checked', on ? 'true' : 'false');
+                document.getElementById('reportWatermark').classList.toggle('hidden', !on);
+                ['exportPdf', 'exportExcel'].forEach(function (id) {
+                    var a = document.getElementById(id);
+                    a.href = a.href.replace(/watermark=(true|false)/, 'watermark=' + on);
+                });
+            });
+        })();
+    </script>
+}

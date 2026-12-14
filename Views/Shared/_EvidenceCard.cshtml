@@ -1,0 +1,36 @@
+﻿@model (string Kind, string? Url, bool Muted)
+@*
+    Port of <EvidenceCard /> (components/product/shared.tsx). Kind: transfer | invoice | ecommerce | invoice_pdf.
+    When Url is set (admin view), the card links to the stored original.
+*@
+@{
+    var icon = Model.Kind == "transfer" ? "file-image" : Model.Kind == "ecommerce" ? "shopping-bag" : "file-text";
+    var label = Model.Kind == "transfer" ? "Ảnh chuyển khoản" : Model.Kind == "ecommerce" ? "Đơn hàng trực tuyến" : Model.Kind == "invoice_pdf" ? "Hóa đơn điện tử" : "Hóa đơn / biên nhận";
+    var fallback = Model.Kind == "transfer" ? "chuyen-khoan.jpg" : Model.Kind == "ecommerce" ? "don-hang.png" : Model.Kind == "invoice_pdf" ? "hoa-don-dien-tu.pdf" : "hoa-don.jpg";
+    var fileName = string.IsNullOrEmpty(Model.Url) ? fallback : System.Text.RegularExpressions.Regex.Replace(System.IO.Path.GetFileName(Model.Url), "^[0-9a-f]{64}_", "");
+    string? size = null;
+    if (!string.IsNullOrEmpty(Model.Url))
+    {
+        var env = Context.RequestServices.GetService(typeof(Microsoft.AspNetCore.Hosting.IWebHostEnvironment)) as Microsoft.AspNetCore.Hosting.IWebHostEnvironment;
+        var path = env == null ? null : System.IO.Path.Combine(env.WebRootPath, Model.Url.TrimStart('/').Replace('/', System.IO.Path.DirectorySeparatorChar));
+        if (path != null && System.IO.File.Exists(path)) { var bytes = new System.IO.FileInfo(path).Length; size = bytes >= 1048576 ? (bytes / 1048576.0).ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + " MB" : Math.Max(1, bytes / 1024) + " KB"; }
+    }
+}
+<div class="lift-card relative min-h-52 overflow-hidden rounded-2xl border border-primary/10 bg-card p-4 shadow-[0_14px_36px_rgb(55_27_92/6%)] @(Model.Muted ? "opacity-70" : "")">
+    <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2 text-xs font-semibold text-brand-ink"><span class="grid h-8 w-8 place-items-center rounded-md border border-primary/10 bg-secondary text-primary"><i data-lucide="@icon" class="size-4"></i></span>@label</div>
+        <span class="badge badge-outline rounded-md text-[10px]">Đã tải lên</span>
+    </div>
+    @if (!string.IsNullOrEmpty(Model.Url))
+    {
+        <a href="@Model.Url" target="_blank" rel="noopener" class="subtle-grid mt-4 grid min-h-32 place-items-center rounded-xl border border-dashed border-primary/20 bg-brand-lavender/35 px-5 text-center hover:bg-brand-lavender/60">
+            <div><i data-lucide="@icon" class="mx-auto size-7 text-primary/55" stroke-width="1.5"></i><p class="mt-2 text-xs font-medium text-brand-ink">@fileName</p><p class="mt-1 text-[11px] text-muted-foreground">Ảnh gốc được bảo vệ@(size != null ? " · " + size : "")</p></div>
+        </a>
+    }
+    else
+    {
+        <div class="subtle-grid mt-4 grid min-h-32 place-items-center rounded-xl border border-dashed border-primary/20 bg-brand-lavender/35 px-5 text-center">
+            <div><i data-lucide="@icon" class="mx-auto size-7 text-primary/55" stroke-width="1.5"></i><p class="mt-2 text-xs font-medium text-brand-ink">@fileName</p><p class="mt-1 text-[11px] text-muted-foreground">Ảnh gốc được bảo vệ</p></div>
+        </div>
+    }
+</div>

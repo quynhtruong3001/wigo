@@ -1,0 +1,37 @@
+@*
+    Organisation-level "Báo cáo" page (sidebar item in admin-shell.tsx), styled with the
+    ReportView / ShareView cards of the React app.
+*@
+@{
+    ViewData["Title"] = "Báo cáo";
+    Layout = "_DashboardLayout";
+    var projectId = ViewData["ProjectId"] ?? 1;
+    var exportController = "Reports";
+}
+
+<div class="flex flex-col justify-between gap-5 border-b border-primary/10 pb-6 lg:flex-row lg:items-end">
+    <div class="max-w-3xl">
+        <h1 class="text-balance text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink sm:text-[34px]">Báo cáo &amp; xuất đối soát</h1>
+        <p class="mt-2 max-w-2xl text-[13px] leading-5 text-muted-foreground">Chỉ bao gồm giao dịch đã ghi nhận. Tải sao kê Excel hoặc PDF để gửi nhà tài trợ.</p>
+    </div>
+</div>
+
+<div class="mt-7 grid gap-5 xl:grid-cols-2">
+    <section class="soft-card flex min-h-[280px] flex-col p-5 sm:p-6">
+        <span class="grid h-10 w-10 place-items-center rounded-lg bg-success-soft text-success"><i data-lucide="file-spreadsheet" class="size-5"></i></span>
+        <h2 class="mt-4 text-lg font-semibold text-brand-ink">Bảng kê Excel (.xlsx)</h2>
+        <p class="mt-1 text-sm leading-6 text-muted-foreground">Toàn bộ giao dịch Thu · Chi, mã chứng từ, thời gian và trạng thái duyệt để đối soát nội bộ.</p>
+        <div class="mt-auto pt-6"><a asp-controller="@exportController" asp-action="ExportExcel" asp-route-projectId="@projectId" class="btn btn-outline w-full sm:w-auto"><i data-lucide="file-spreadsheet"></i> Tải file Excel</a></div>
+    </section>
+    <section class="soft-card flex min-h-[280px] flex-col p-5 sm:p-6">
+        <span class="grid h-10 w-10 place-items-center rounded-lg bg-secondary text-primary"><i data-lucide="file-text" class="size-5"></i></span>
+        <h2 class="mt-4 text-lg font-semibold text-brand-ink">Sao kê minh bạch PDF (.pdf)</h2>
+        <p class="mt-1 text-sm leading-6 text-muted-foreground">Tổng hợp Thu, Chi, tồn quỹ và bảng chi tiết có dấu thời gian để gửi ban cố vấn hoặc nhà tài trợ.</p>
+        <div class="mt-auto pt-6"><a asp-controller="@exportController" asp-action="ExportPdf" asp-route-projectId="@projectId" class="btn btn-primary w-full sm:w-auto"><i data-lucide="download"></i> Tải báo cáo PDF</a></div>
+    </section>
+</div>
+
+<div class="mt-5 flex items-start gap-3 rounded-lg bg-brand-cream p-4 text-xs leading-5 text-[#6b3a08]">
+    <i data-lucide="lock-keyhole" class="mt-0.5 size-4"></i>
+    <p>Báo cáo chỉ gồm các khoản đã được ghi nhận. Khoản đang chờ duyệt và bị từ chối không được tính.</p>
+</div>

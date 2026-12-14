@@ -1,0 +1,59 @@
+@model Wigo.ViewComponents.SidebarViewModel
+@*
+    Port of SidebarContent + SidebarButton (components/product/admin-shell.tsx).
+*@
+@{
+    var onProjects = Model.Controller == "Projects" && Model.Action == "Index";
+    var onQueue = Model.Controller == "Expenses" && (Model.Action == "Index" || Model.Action == "Details");
+    var onReports = Model.Controller == "Projects" && Model.Action == "Report";
+    const string navBase = "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] transition";
+    const string navActive = "bg-white text-primary shadow-[0_8px_24px_rgb(20_7_45/22%)]";
+    const string navIdle = "text-white/62 hover:bg-sidebar-accent hover:text-white";
+    var queueHref = Url.Action("Index", "Expenses", new { projectId = Model.WorkingProjectId });
+    var reportHref = Model.WorkingProjectId.HasValue ? Url.Action("Report", "Projects", new { id = Model.WorkingProjectId }) : Url.Action("Index", "Projects");
+}
+<div class="flex h-full min-h-0 flex-col p-4">
+    <div class="px-2 py-1"><partial name="_Brand" model='"sidebar-inverse"' /></div>
+    <div class="mt-7 rounded-2xl border border-white/10 bg-white/[.06] p-3 backdrop-blur-sm">
+        <p class="text-[10px] font-semibold tracking-[0.08em] text-white/45 uppercase">Tổ chức</p>
+        <div class="mt-2 flex items-center gap-2"><span class="grid h-8 w-8 place-items-center rounded-xl bg-brand-orange text-xs font-bold text-brand-ink">NA</span><div class="min-w-0 flex-1"><p class="truncate text-xs font-semibold">Nhóm Nắng Ấm</p><p class="mt-0.5 text-[10px] text-white/45">@Model.Plan · @Model.ProjectCount dự án</p></div><i data-lucide="chevron-down" class="size-3.5 text-white/40"></i></div>
+    </div>
+
+    <nav class="mt-6 space-y-1.5">
+        <a asp-controller="Projects" asp-action="Index" class="@navBase @(onProjects ? navActive : navIdle)">
+            <span class="[&_svg]:h-[17px] [&_svg]:w-[17px]"><i data-lucide="folder-kanban"></i></span><span class="flex-1 font-medium">Tất cả dự án</span>
+        </a>
+        <a href="@queueHref" class="@navBase @(onQueue ? navActive : navIdle)">
+            <span class="[&_svg]:h-[17px] [&_svg]:w-[17px]"><i data-lucide="receipt-text"></i></span><span class="flex-1 font-medium">Hàng chờ Thu · Chi</span><span class="rounded-md px-1.5 py-0.5 text-[10px] font-bold @(onQueue ? "bg-warning-soft text-warning" : "bg-white/10 text-brand-yellow")">@Model.PendingTotal</span>
+        </a>
+        <a href="@reportHref" class="@navBase @(onReports ? navActive : navIdle)">
+            <span class="[&_svg]:h-[17px] [&_svg]:w-[17px]"><i data-lucide="chart-column"></i></span><span class="flex-1 font-medium">Báo cáo</span>
+        </a>
+    </nav>
+
+    <div class="mt-7 min-h-0">
+        <div class="flex items-center justify-between px-2"><p class="text-[10px] font-semibold tracking-[0.08em] text-white/35 uppercase">Dự án gần đây</p><i data-lucide="panel-left" class="size-[13px] text-white/30"></i></div>
+        <div class="mt-2 space-y-1">
+            @foreach (var p in Model.RecentProjects)
+            {
+                var isActive = Model.ActiveProjectId == p.Id.ToString();
+                var dot = p.Status == ProjectStatus.Active ? "bg-[#56b38f]" : p.Status == ProjectStatus.Preparing ? "bg-[#7fa8d6]" : "bg-white/25";
+                <a asp-controller="Projects" asp-action="Details" asp-route-id="@p.Id" class="flex w-full items-center gap-3 rounded-md px-2.5 py-2.5 text-left text-xs transition hover:bg-sidebar-accent @(isActive ? "bg-sidebar-accent text-white" : "text-white/60")">
+                    <span class="h-1.5 w-1.5 rounded-full @dot"></span>
+                    <span class="min-w-0 flex-1 truncate">@p.Name</span>
+                    @if (p.PendingCount > 0)
+                    {
+                        <span class="text-[10px] font-semibold text-brand-yellow">@p.PendingCount</span>
+                    }
+                </a>
+            }
+        </div>
+    </div>
+
+    <div class="mt-auto space-y-1 border-t border-white/10 pt-4">
+        <a asp-controller="Home" asp-action="Index" class="@navBase @navIdle"><span class="[&_svg]:h-[17px] [&_svg]:w-[17px]"><i data-lucide="panel-left"></i></span><span class="flex-1 font-medium">Trang chủ</span></a>
+        <form asp-controller="Account" asp-action="Logout" method="post">
+            <button type="submit" class="@navBase @navIdle"><span class="[&_svg]:h-[17px] [&_svg]:w-[17px]"><i data-lucide="log-out"></i></span><span class="flex-1 font-medium">Đăng xuất</span></button>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,27 @@
+@model Wigo.ViewModels.ExpenseItemViewModel
+@*
+    Delete confirmation — styled like the confirm dialogs in admin-views.tsx.
+*@
+@{
+    ViewData["Title"] = "Xóa giao dịch";
+    Layout = "_DashboardLayout";
+}
+
+<div class="mx-auto mt-6 max-w-md">
+    <div class="soft-card grid gap-4 p-5">
+        <div class="flex flex-col gap-2">
+            <h1 class="text-base leading-none font-semibold text-brand-ink">Xóa giao dịch?</h1>
+            <p class="text-sm text-muted-foreground">Thao tác này xóa giao dịch và chứng từ liên quan. Không thể hoàn tác.</p>
+        </div>
+        <div class="grid gap-3 rounded-xl border bg-card p-4 text-sm sm:grid-cols-2">
+            <div><p class="text-[11px] font-medium text-muted-foreground">Mã</p><p class="mt-1 font-semibold text-brand-ink">@WigoUi.Code(Model.Id)</p></div>
+            <div><p class="text-[11px] font-medium text-muted-foreground">Dự án</p><p class="mt-1 font-semibold text-brand-ink">@Model.ProjectName</p></div>
+            <div><p class="text-[11px] font-medium text-muted-foreground">Số tiền</p><p class="money mt-1 font-semibold text-brand-ink">@WigoUi.SignedMoney(Model.Amount)</p></div>
+            <div><p class="text-[11px] font-medium text-muted-foreground">Trạng thái</p><div class="mt-1"><partial name="_ExpenseStatusBadge" model="Model.Status" /></div></div>
+        </div>
+        <form asp-action="Delete" asp-controller="Expenses" asp-route-id="@Model.Id" method="post" class="-mx-5 -mb-5 flex flex-col-reverse gap-2 rounded-b-[1.25rem] border-t bg-muted/50 p-4 sm:flex-row sm:justify-end">
+            <a asp-action="Index" asp-controller="Expenses" class="btn btn-outline">Hủy</a>
+            <button type="submit" class="btn bg-destructive text-white hover:bg-destructive/90"><i data-lucide="trash-2"></i> Xóa giao dịch</button>
+        </form>
+    </div>
+</div>

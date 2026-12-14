@@ -1,0 +1,548 @@
+﻿@model Wigo.ViewModels.WigoProject
+@*
+    Member flow on one URL, exactly like the React screens:
+      step 1  <MemberSubmit />  (components/product/member-flow.tsx)
+      step 2  <MemberReview />  — filled from /Expenses/ExtractOcrBatch, confidence < 85% must be confirmed
+      closed  "Dự án đã dừng nhận chứng từ" when the project stopped accepting submissions
+    The files stay in the two <input type="file"> fields, so the final POST sends them together with the reviewed data.
+*@
+@{
+    ViewData["Title"] = "Nộp giao dịch";
+    Layout = "_Layout";
+    var memberName = ViewData["MemberName"] as string ?? "";
+    var categories = Model.Categories.Select(c => c.Name).ToList();
+    var sources = Model.FundingSources.Select(f => f.Name).ToList();
+}
+
+@if (!Model.SubmissionsOpen)
+{
+    <main class="app-canvas min-h-screen">
+        <partial name="_MemberHeader" model="(string?)null" />
+        <div class="mx-auto grid max-w-lg place-items-center px-5 py-24 text-center">
+            <span class="grid h-14 w-14 place-items-center rounded-2xl bg-warning-soft text-warning"><i data-lucide="clock-3"></i></span>
+            <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink">Dự án đã dừng nhận chứng từ</h1>
+            <p class="mt-3 text-sm leading-6 text-muted-foreground">Liên hệ người phụ trách nếu bạn cần bổ sung chứng từ.</p>
+            <a asp-controller="Home" asp-action="Index" class="btn btn-outline mt-6">Về trang chủ</a>
+        </div>
+    </main>
+    return;
+}
+
+<form asp-action="Create" asp-controller="Expenses" method="post" enctype="multipart/form-data" id="memberForm">
+<input type="hidden" name="ProjectId" value="@Model.Id" />
+<input type="hidden" name="TransactionType" id="txType" value="chi" />
+<input type="hidden" name="ItemsJson" id="itemsJson" />
+<input type="hidden" name="NoEvidence" id="noEvidence" value="false" />
+
+<!-- ======================= Step 1 · MemberSubmit ======================= -->
+<main class="app-canvas min-h-screen" id="stepSubmit">
+    <partial name="_MemberHeader" model='"Bước 1 / 2"' />
+    <div class="mx-auto grid max-w-5xl gap-6 px-4 py-6 sm:px-5 lg:grid-cols-[300px_minmax(0,1fr)] lg:px-8 lg:py-10">
+        <aside class="lg:sticky lg:top-8 lg:self-start">
+            <span class="badge badge-outline rounded-md border-[#bbdfd1] bg-success-soft text-success"><i data-lucide="shield-check"></i> Đã đăng nhập bằng số điện thoại</span>
+            <h1 class="mt-4 text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink lg:text-[32px]">Nộp giao dịch</h1>
+            <p class="mt-3 text-[13px] leading-6 text-muted-foreground">Tải chứng từ và kiểm tra thông tin trước khi gửi.</p>
+            <div class="soft-card mt-5 p-4"><p class="eyebrow text-muted-foreground">Bạn đang nộp cho</p><div class="mt-3 flex items-center gap-3"><span class="grid h-10 w-10 place-items-center rounded-xl border border-primary/10 bg-secondary text-xs font-bold text-primary">@Model.Initials</span><div><p class="text-sm font-semibold text-brand-ink">@Model.Name</p><p class="mt-0.5 text-xs text-muted-foreground">@Model.Organization</p></div></div></div>
+            <div class="warm-gradient mt-3 flex items-start gap-3 rounded-2xl border border-brand-orange/15 px-4 py-3 text-[11px] leading-5 text-[#6b3a08]"><i data-lucide="lock-keyhole" class="mt-0.5 size-[15px] shrink-0"></i><p>Ảnh gốc chỉ người phụ trách xem. Bản công khai luôn che dữ liệu nhạy cảm.</p></div>
+        </aside>
+
+        <section class="soft-card p-5 sm:p-7">
+            <div class="border-b pb-5"><h2 class="text-xl font-semibold tracking-[-0.03em] text-brand-ink">Thông tin giao dịch</h2><div class="mt-4 grid grid-cols-2 rounded-xl bg-muted/70 p-1"><button type="button" id="tabChi" class="rounded-lg px-4 py-2.5 text-sm font-semibold transition bg-card text-primary shadow-sm" onclick="wigoMember.setType('chi')">Khoản chi</button><button type="button" id="tabThu" class="rounded-lg px-4 py-2.5 text-sm font-semibold transition text-muted-foreground" onclick="wigoMember.setType('thu')">Khoản thu</button></div></div>
+            <div class="mt-6 grid gap-5 sm:grid-cols-2">
+                <div class="space-y-2"><label class="label" for="submitter">Tên người gửi</label><input id="submitter" name="SubmitterName" class="input" value="@memberName" placeholder="Nguyễn Minh Anh" data-voice="text" /></div>
+                <div class="space-y-2"><label class="label" for="payer" data-label-chi="Người thanh toán" data-label-thu="Người nộp tiền">Người thanh toán</label><input id="payer" name="PayerName" class="input" value="@memberName" placeholder="Nguyễn Minh Anh" data-voice="text" /></div>
+                <div class="space-y-2 sm:col-span-2">
+                    <label class="label" for="activity" data-label-chi="Hoạt động sử dụng khoản chi" data-label-thu="Hoạt động tạo khoản thu">Hoạt động sử dụng khoản chi</label>
+                    <select id="activity" name="Activity" class="h-11 w-full rounded-xl border border-input bg-card/90 px-3.5 text-sm text-brand-ink shadow-[0_3px_12px_rgb(55_27_92/3%)] outline-none transition-all focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15"></select>
+                    <p class="text-[11px] leading-5 text-muted-foreground">Chọn hoạt động đã được người phụ trách tạo cho dự án.</p>
+                </div>
+                <div class="space-y-2 sm:col-span-2"><label class="label" for="purpose" data-label-chi="Mục đích khoản chi" data-label-thu="Nội dung khoản thu">Mục đích khoản chi</label><textarea id="purpose" name="Purpose" class="textarea min-h-20" data-voice="text" data-default-chi="Mua dụng cụ trang trí sân khấu cho đêm hội" data-default-thu="Doanh thu bán bánh gây quỹ">Mua dụng cụ trang trí sân khấu cho đêm hội</textarea></div>
+            </div>
+
+            <div class="mt-7 border-t pt-6">
+                <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-end"><div><h3 class="text-sm font-semibold text-brand-ink">Chứng từ</h3><p class="mt-1 text-xs text-muted-foreground">Chọn nhiều file để xử lý cùng lúc.</p></div><span id="fileCountBadge" class="badge badge-outline w-fit rounded-md bg-brand-cream text-[#8c520b]">Tối đa 20 file</span></div>
+                <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                    @foreach (var (id, name, label, detail, instruction, icon, accept) in new[] {
+                        ("transfer-upload", "TransferFiles", "Ảnh chuyển khoản", "Chọn nhiều ảnh cùng lúc", "Chụp màn hình biên lai, thấy rõ số tiền và thời gian.", "camera", "image/*"),
+                        ("invoice-upload", "InvoiceFiles", "Hóa đơn / biên nhận", "Ảnh, PDF hoặc ảnh đơn TMĐT", "Chụp trọn tờ hóa đơn, từ tên cửa hàng đến dòng tổng tiền.", "file-image", "image/*,.pdf,application/pdf") })
+                    {
+                        <div>
+                            <label for="@id" data-upload-box class="group grid min-h-40 place-items-center rounded-2xl border border-dashed p-4 text-center transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-secondary/30 border-primary/16 bg-white/60">
+                                <input id="@id" name="@name" type="file" accept="@accept" multiple class="sr-only" data-kind="@(id == "transfer-upload" ? "transfer" : "invoice")" data-label="@label" data-detail="@detail" />
+                                <span><span class="mx-auto grid h-11 w-11 place-items-center rounded-2xl border border-primary/10 bg-secondary text-primary shadow-sm [&_svg]:h-5 [&_svg]:w-5" data-upload-icon data-icon="@icon"><i data-lucide="@icon"></i></span><strong class="mt-3 block text-sm text-brand-ink" data-upload-title>@label</strong><span class="mt-1 block text-[11px] text-muted-foreground" data-upload-detail>@detail</span></span>
+                            </label>
+                            <p class="mt-2 px-1 text-[11px] leading-5 text-muted-foreground"><strong class="text-brand-ink">Lưu ý:</strong> @instruction</p>
+                        </div>
+                    }
+                </div>
+                <div class="mt-3 flex items-start gap-3 rounded-2xl border border-success/15 bg-success-soft/70 p-3.5"><i data-lucide="fingerprint" class="mt-0.5 size-[17px] shrink-0 text-success"></i><div><p class="text-xs font-semibold text-success">Tự động kiểm tra file trùng</p><p class="mt-1 text-[11px] leading-5 text-muted-foreground">File trùng với chứng từ đã nộp sẽ bị từ chối.</p></div></div>
+                <div id="duplicateWarning" role="alert" class="mt-3 hidden items-start gap-2 rounded-2xl border border-destructive/15 bg-danger-soft p-3 text-[11px] leading-5 text-destructive"><i data-lucide="x" class="mt-0.5 size-[15px] shrink-0"></i><span></span></div>
+                <div id="noFileWarning" class="mt-3 flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-[11px] leading-5 text-warning"><i data-lucide="triangle-alert" class="mt-0.5 size-[15px] shrink-0"></i>Bạn cần tải ít nhất một chứng từ để tiếp tục.</div>
+            </div>
+
+            <div class="mt-6 flex items-start gap-2.5 rounded-2xl border border-primary/10 bg-brand-lavender/55 p-3.5 text-[11px] leading-5 text-muted-foreground"><i data-lucide="sparkles" class="mt-0.5 size-[15px] shrink-0 text-primary"></i><p>Bạn có thể sửa dữ liệu trích xuất ở bước tiếp theo.</p></div>
+            <button type="button" id="readBtn" class="btn btn-primary btn-lg mt-4 w-full" disabled onclick="wigoMember.read()"><i data-lucide="sparkles"></i> <span>Đọc chứng từ</span> <i data-lucide="arrow-right"></i></button>
+            <button type="button" id="noEvidenceBtn" class="btn btn-outline btn-lg mt-2 w-full" onclick="wigoMember.manual()"><i data-lucide="mic"></i> Không có minh chứng · Nhập tay / giọng nói</button>
+            <p class="mt-2 text-center text-[11px] leading-5 text-muted-foreground">Mua ở chợ, mất hóa đơn, chi tiền mặt không biên nhận… vẫn ghi được — người phụ trách sẽ thấy cảnh báo “Không có chứng từ”.</p>
+        </section>
+    </div>
+
+    <!-- MemberHelpChat -->
+    <div class="fixed right-4 bottom-4 z-40 sm:right-6 sm:bottom-6">
+        <section id="memberHelp" class="mb-3 hidden w-[min(360px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-primary/12 bg-card shadow-[0_22px_65px_rgb(55_27_92/20%)]">
+            <div class="brand-gradient flex items-center justify-between p-4 text-white"><div class="flex items-center gap-2.5"><span class="grid h-8 w-8 place-items-center rounded-xl bg-white/12"><i data-lucide="bot" class="size-[17px]"></i></span><div><p class="text-sm font-semibold">Hỗ trợ nộp chứng từ</p><p class="text-[10px] text-white/65">Hướng dẫn nhanh</p></div></div><button type="button" onclick="wigoMember.help(false)" aria-label="Đóng trợ lý" class="grid h-8 w-8 place-items-center rounded-lg hover:bg-white/10"><i data-lucide="x" class="size-4"></i></button></div>
+            <div class="p-4"><p id="memberHelpAnswer" class="rounded-xl bg-brand-lavender/65 p-3 text-xs leading-5 text-brand-ink">Chọn nội dung cần hỗ trợ.</p><div class="mt-3 grid gap-2">
+                @foreach (var (q, a) in new[] { ("Chụp ảnh thế nào?", "Chụp đủ bốn góc; bảo đảm số tiền, thời gian và tên cửa hàng đọc được."), ("Vì sao bị chặn trùng?", "File có nội dung giống chứng từ đã nộp sẽ bị từ chối."), ("Ai phê duyệt giao dịch?", "Người phụ trách tài chính kiểm tra và quyết định.") })
+                {
+                    <button type="button" data-answer="@a" onclick="document.getElementById('memberHelpAnswer').textContent = this.dataset.answer" class="rounded-xl border border-primary/10 px-3 py-2.5 text-left text-[11px] font-semibold text-brand-ink transition hover:border-primary/30 hover:bg-secondary/60">@q</button>
+                }
+            </div></div>
+        </section>
+        <button type="button" id="memberHelpToggle" onclick="wigoMember.help()" class="brand-gradient ml-auto flex h-12 items-center gap-2 rounded-full px-4 text-sm font-semibold text-white shadow-[0_14px_36px_rgb(55_27_92/28%)] transition hover:-translate-y-0.5" aria-expanded="false"><i data-lucide="message-circle" class="size-[18px]"></i> Hỏi WIGO</button>
+    </div>
+</main>
+
+<!-- ======================= Step 2 · MemberReview ======================= -->
+<main class="app-canvas hidden min-h-screen" id="stepReview">
+    <header class="sticky top-0 z-30 border-b border-primary/8 bg-card/75 backdrop-blur-xl">
+        <div class="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-5 lg:px-8">
+            <div class="flex items-center gap-3"><button type="button" class="btn btn-ghost btn-icon" onclick="wigoMember.back()" aria-label="Quay lại"><i data-lucide="arrow-left"></i></button><partial name="_Brand" model='"compact"' /></div>
+            <div class="flex items-center gap-2 sm:gap-3"><span class="rounded-full border border-primary/10 bg-brand-lavender px-3 py-1 text-[10px] font-bold tracking-[0.04em] text-primary uppercase">Bước 2 / 2</span><a asp-action="MyExpenses" class="btn btn-ghost btn-sm"><i data-lucide="receipt-text"></i> <span class="hidden sm:inline">Giao dịch của tôi</span></a></div>
+        </div>
+        <div class="h-0.5 bg-muted"><div class="shine-line h-full w-full transition-all"></div></div>
+    </header>
+    <div class="mx-auto max-w-6xl px-5 py-8 lg:px-8 lg:py-12">
+        <div class="flex flex-col justify-between gap-4 border-b pb-6 sm:flex-row sm:items-end">
+            <div><span id="ocrBadge" class="badge badge-outline rounded-md border-[#bbdfd1] bg-success-soft text-success"><i data-lucide="sparkles"></i> Đã xử lý <span id="processedCount">0</span> chứng từ</span><span id="manualBadge" class="badge badge-outline hidden rounded-md border-[#edcf91] bg-warning-soft text-warning"><i data-lucide="mic"></i> Không có minh chứng</span><h1 id="reviewTitle" class="mt-4 text-3xl font-semibold tracking-[-0.05em] text-brand-ink">Kiểm tra thông tin</h1><p id="reviewLead" class="mt-2 text-sm leading-6 text-muted-foreground">Xác nhận các trường dưới 85% trước khi gửi.</p></div>
+            <div id="confirmCounter" class="rounded-lg border border-[#edcf91] bg-warning-soft px-4 py-2 text-xs font-semibold text-warning">Cần xác nhận 0 mục</div>
+        </div>
+
+        <div class="mt-7 grid gap-6 lg:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)]">
+            <section id="manualPanel" class="hidden">
+                <div class="soft-card p-5">
+                    <div class="flex items-center justify-between"><h2 class="text-sm font-semibold text-brand-ink">Nói một câu, WIGO điền giúp</h2><span id="voiceSupport" class="badge badge-outline rounded-full text-[10px]">vi-VN</span></div>
+                    <p class="mt-1 text-[11px] leading-5 text-muted-foreground">Ví dụ: “Mua 120 phần bánh trung thu ở Hỷ Lâm Môn hết 4 triệu 680 nghìn ngày 28 tháng 8, chuyển khoản cho chị Lan”.</p>
+                    <button type="button" id="voiceBig" onclick="wigoMember.voice()" class="mx-auto mt-5 grid h-24 w-24 place-items-center rounded-full bg-primary text-white shadow-[0_18px_40px_rgb(91_45_170/35%)] transition hover:scale-105" aria-label="Bắt đầu nói"><i data-lucide="mic" class="size-9"></i></button>
+                    <p id="voiceState" class="mt-3 text-center text-xs font-semibold text-primary">Bấm để nói</p>
+                    <div class="mt-4 rounded-xl border border-dashed border-primary/20 bg-brand-lavender/30 p-3"><p class="text-[10px] font-bold tracking-[0.05em] text-muted-foreground uppercase">Bạn đã nói</p><p id="voiceTranscript" class="mt-1 min-h-10 text-sm leading-6 text-brand-ink">—</p></div>
+                    <div id="voiceParsed" class="mt-3 flex flex-wrap gap-1.5"></div>
+                    <p class="mt-3 text-[11px] leading-5 text-muted-foreground">Mỗi ô bên phải cũng có nút <i data-lucide="mic" class="inline size-3"></i> để nói riêng từng trường.</p>
+                </div>
+                <div class="mt-4 rounded-2xl border border-[#edcf91] bg-warning-soft/70 p-4">
+                    <label class="label" for="noEvidenceReason">Lý do không có chứng từ</label>
+                    <select id="noEvidenceReasonPick" class="mt-2 h-11 w-full rounded-xl border border-input bg-card px-3 text-sm" onchange="wigoMember.reason(this.value)">
+                        <option value="">Chọn lý do…</option>
+                        <option>Mua ở chợ / người bán không xuất hóa đơn</option>
+                        <option>Chi tiền mặt, không có biên nhận</option>
+                        <option>Làm mất hóa đơn</option>
+                        <option>Chuyển khoản nhưng không lưu được ảnh</option>
+                        <option value="other">Khác…</option>
+                    </select>
+                    <textarea id="noEvidenceReason" name="NoEvidenceReason" class="textarea mt-2 min-h-16 bg-card" placeholder="Mô tả thêm (có thể nói)" data-voice="text"></textarea>
+                    <label class="mt-3 flex items-start gap-2 text-[11px] leading-5 text-[#69470c]"><input type="checkbox" id="commitment" name="Commitment" value="true" class="mt-1 accent-primary" onchange="wigoMember.refreshManual()" /> Tôi cam kết thông tin khoản này là đúng sự thật và chịu trách nhiệm giải trình khi được hỏi.</label>
+                </div>
+            </section>
+
+            <section id="ocrPanel">
+                <div class="flex items-center justify-between"><h2 class="text-sm font-semibold text-brand-ink">Danh sách xác nhận theo lô</h2><button type="button" class="btn btn-ghost btn-sm" onclick="wigoMember.back()"><i data-lucide="rotate-ccw"></i> Đổi file</button></div>
+                <div class="mt-4 space-y-3" id="evidenceList"></div>
+                <div class="mt-4 flex gap-3 rounded-2xl border border-primary/12 bg-secondary/65 p-4"><i data-lucide="badge-check" class="mt-0.5 size-[18px] shrink-0 text-primary"></i><div><p class="text-xs font-semibold text-brand-ink">AI đã xử lý song song</p><p class="mt-1 text-[11px] leading-5 text-muted-foreground">Các file đã được kiểm tra trùng và gom vào một lượt xác nhận.</p></div></div>
+            </section>
+
+            <section class="soft-card p-5 sm:p-6">
+                <div class="flex items-center justify-between border-b pb-4"><div><p class="text-[10px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Dữ liệu trích xuất</p><h2 class="mt-1 text-lg font-semibold text-brand-ink">Thông tin <span data-type-label>khoản chi</span></h2></div><span class="grid h-10 w-10 place-items-center rounded-2xl bg-secondary text-primary"><i data-lucide="sparkles"></i></span></div>
+                <div class="mt-5 grid gap-5 sm:grid-cols-2">
+                    <div class="space-y-2" data-field="vendor"><div class="flex items-center justify-between gap-3"><label class="label" data-label-chi="Đơn vị bán hàng" data-label-thu="Nguồn thu / người chuyển">Đơn vị bán hàng</label><span data-conf class="text-[10px] font-semibold"></span></div><input name="Vendor" class="input" data-voice="text" /></div>
+                    <div class="space-y-2" data-field="date"><div class="flex items-center justify-between gap-3"><label class="label">Ngày giao dịch</label><span data-conf class="text-[10px] font-semibold"></span></div><input name="TransactionDate" class="input" placeholder="dd/mm/yyyy" data-voice="date" /></div>
+                    <div class="space-y-2" data-field="time"><div class="flex items-center justify-between gap-3"><label class="label">Giờ giao dịch</label><span data-conf class="text-[10px] font-semibold"></span></div><input name="TransactionTime" class="input" placeholder="hh:mm" data-voice="time" /></div>
+                    <div class="space-y-2" data-field="amount"><div class="flex items-center justify-between gap-3"><label class="label">Tổng tiền</label><span data-conf class="text-[10px] font-semibold"></span></div><input name="Amount" class="input font-semibold" placeholder="690.000₫" data-voice="money" /></div>
+                    <div class="space-y-2" data-field="invoice"><div class="flex items-center justify-between gap-3"><label class="label">Số hóa đơn</label><span data-conf class="text-[10px] font-semibold"></span></div><input name="InvoiceNumber" class="input" data-voice="text" /></div>
+                    <div class="space-y-2" data-field="category"><div class="flex items-center justify-between gap-3"><label class="label" data-label-chi="Hạng mục gợi ý" data-label-thu="Nguồn thu gợi ý">Hạng mục gợi ý</label><span data-conf class="text-[10px] font-semibold"></span></div><input name="Category" class="input" list="categoryOptions" data-voice="text" /></div>
+                    <div class="space-y-2" data-field="funding"><div class="flex items-center justify-between gap-3"><label class="label">Nguồn tài trợ</label><span data-conf class="text-[10px] font-semibold"></span></div><input name="FundingSource" class="input" list="fundingOptions" value="@(sources.LastOrDefault())" data-voice="text" /></div>
+                    <div class="space-y-2" data-field="recipient"><div class="flex items-center justify-between gap-3"><label class="label" data-label-chi="Người nhận tiền" data-label-thu="Người giữ tiền thu">Người nhận tiền</label><span class="text-[10px] font-semibold text-muted-foreground">Nhật ký truy vết</span></div><input name="RecipientName" id="recipient" class="input" placeholder="Cửa hàng / người nhận" data-voice="text" /></div>
+                </div>
+                <datalist id="categoryOptions">@foreach (var c in categories){<option value="@c"></option>}</datalist>
+                <datalist id="fundingOptions">@foreach (var f in sources){<option value="@f"></option>}</datalist>
+
+                <div class="mt-6">
+                    <div class="flex items-end justify-between"><div><label class="label">Chi tiết sản phẩm</label><p class="mt-1 text-[11px] text-muted-foreground">Bạn có thể sửa tên hoặc số lượng nếu chưa chính xác.</p></div><button type="button" class="btn btn-ghost btn-sm" onclick="wigoMember.addItem()"><i data-lucide="plus"></i> Thêm dòng</button></div>
+                    <div class="mt-3 overflow-hidden rounded-lg border"><div class="ui-table-wrap"><table class="ui-table"><thead class="bg-[#faf9f7]"><tr><th class="px-4">Sản phẩm</th><th class="text-right">SL</th><th class="px-4 text-right">Thành tiền</th></tr></thead><tbody id="itemRows"></tbody></table></div></div>
+                </div>
+
+                <div class="mt-5 rounded-2xl border border-primary/12 bg-brand-lavender/40 p-4">
+                    <div class="flex items-center justify-between gap-3"><div class="flex items-center gap-2"><i data-lucide="shield-check" class="size-[18px] text-primary"></i><p class="text-xs font-semibold text-brand-ink">Kiểm tra trước khi gửi</p></div><span class="badge badge-outline rounded-full border-primary/15 bg-card text-[10px] text-primary">3 mục</span></div>
+                    <div class="mt-3 grid gap-2 sm:grid-cols-3">
+                        <div class="rounded-xl border border-primary/8 bg-card/85 p-3"><p class="text-[10px] font-bold tracking-[0.05em] text-muted-foreground uppercase">Nghi trùng</p><p id="guardDup" class="mt-1 text-[11px] font-semibold text-success">Không phát hiện</p></div>
+                        <div class="rounded-xl border border-primary/8 bg-card/85 p-3"><p class="text-[10px] font-bold tracking-[0.05em] text-muted-foreground uppercase">Ngân sách</p><p id="guardBudget" class="mt-1 text-[11px] font-semibold text-success">Còn trong hạn mức</p></div>
+                        <div class="rounded-xl border border-primary/8 bg-card/85 p-3"><p class="text-[10px] font-bold tracking-[0.05em] text-muted-foreground uppercase">Hạng mục</p><p id="guardCategory" class="mt-1 text-[11px] font-semibold text-warning">Cần xác nhận</p></div>
+                    </div>
+                </div>
+                <div id="confirmWarning" class="mt-5 flex items-start gap-2 rounded-xl bg-warning-soft p-3 text-[11px] leading-5 text-warning"><i data-lucide="triangle-alert" class="mt-0.5 size-[15px] shrink-0"></i><span>Vui lòng kiểm tra lại và xác nhận các trường có độ tin cậy dưới 85%.</span></div>
+                <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><button type="button" id="backBtn" class="btn btn-outline btn-lg" onclick="wigoMember.back()">Đổi chứng từ</button><button type="submit" id="sendBtn" class="btn btn-primary btn-lg" disabled><i data-lucide="check"></i> <span>Gửi <span data-type-label>khoản chi</span></span></button></div>
+            </section>
+        </div>
+    </div>
+</main>
+</form>
+
+<div id="processingOverlay" class="fixed inset-0 z-[90] hidden place-items-center bg-brand-ink/40 p-4 backdrop-blur-sm"><div class="flex items-center gap-3 rounded-2xl border border-white/20 bg-card px-5 py-4 shadow-2xl"><i data-lucide="loader-circle" class="size-5 animate-spin text-primary"></i><p id="processingLabel" class="text-sm font-semibold text-brand-ink"></p></div></div>
+
+@section Scripts {
+    <script>
+        window.wigoMember = (function () {
+            var form = document.getElementById('memberForm');
+            var STORAGE = 'wigo-receipt-fingerprints-v1';
+            var activities = {
+                chi: ['Đêm hội Trung thu 30/09', 'Chuẩn bị quà tặng trẻ em', 'Vận chuyển và hậu cần', 'Truyền thông dự án'],
+                thu: ['Bán hàng gây quỹ', 'Đấu giá gây quỹ', 'Quyên góp cá nhân', 'Tài trợ doanh nghiệp']
+            };
+            var categories = @Json.Serialize(Model.Categories.Select(c => new { name = c.Name, left = c.Total - c.Spent }));
+            var inputs = Array.prototype.slice.call(form.querySelectorAll('input[type=file]'));
+            var picked = { 'transfer-upload': [], 'invoice-upload': [] }; // [{file, hash}]
+            var results = [];
+            var confirmed = {};
+
+            function type() { return document.getElementById('txType').value; }
+            function label() { return type() === 'thu' ? 'khoản thu' : 'khoản chi'; }
+
+            function setType(t) {
+                document.getElementById('txType').value = t;
+                var base = 'rounded-lg px-4 py-2.5 text-sm font-semibold transition ';
+                document.getElementById('tabChi').className = base + (t === 'chi' ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground');
+                document.getElementById('tabThu').className = base + (t === 'thu' ? 'bg-success-soft text-success shadow-sm' : 'text-muted-foreground');
+                document.querySelectorAll('[data-label-chi]').forEach(function (el) { el.textContent = el.dataset['label' + (t === 'thu' ? 'Thu' : 'Chi')]; });
+                var select = document.getElementById('activity');
+                select.innerHTML = activities[t].map(function (a) { return '<option>' + a + '</option>'; }).join('');
+                var purpose = document.getElementById('purpose');
+                purpose.value = purpose.dataset['default' + (t === 'thu' ? 'Thu' : 'Chi')];
+                document.querySelectorAll('[data-type-label]').forEach(function (el) { el.textContent = label(); });
+                refreshButton();
+            }
+
+            // ---- duplicate guard (same SHA-256 fingerprint as the React app) ----
+            async function fingerprint(file) {
+                if (!window.crypto || !crypto.subtle) return file.name + ':' + file.size + ':' + file.lastModified;
+                var digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+                return Array.from(new Uint8Array(digest), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+            }
+            function stored() { try { return JSON.parse(localStorage.getItem(STORAGE) || '[]'); } catch (e) { return []; } }
+            function remember() {
+                try {
+                    var all = stored();
+                    Object.keys(picked).forEach(function (k) { picked[k].forEach(function (x) { if (all.indexOf(x.hash) === -1) all.push(x.hash); }); });
+                    localStorage.setItem(STORAGE, JSON.stringify(all));
+                } catch (e) { /* the guard still compares files inside this submission */ }
+            }
+            function syncInput(input) {
+                var dt = new DataTransfer();
+                picked[input.id].forEach(function (x) { dt.items.add(x.file); });
+                input.files = dt.files;
+            }
+            async function onPick(input, files) {
+                var known = new Set(stored());
+                Object.keys(picked).forEach(function (k) { picked[k].forEach(function (x) { known.add(x.hash); }); });
+                var dupes = [];
+                for (var i = 0; i < files.length; i++) {
+                    var h = await fingerprint(files[i]);
+                    if (known.has(h)) dupes.push(files[i].name); else { known.add(h); picked[input.id].push({ file: files[i], hash: h }); }
+                }
+                syncInput(input);
+                var warn = document.getElementById('duplicateWarning');
+                if (dupes.length) {
+                    warn.querySelector('span').textContent = dupes.join(', ') + ' trùng hoàn toàn với file đã chọn hoặc tải lên trước đó.';
+                    warn.classList.remove('hidden'); warn.classList.add('flex');
+                    wigoToast('Đã chặn chứng từ trùng', 'WIGO không thêm file trùng vào hồ sơ.', 'warning');
+                } else { warn.classList.add('hidden'); warn.classList.remove('flex'); }
+                renderBox(input);
+                refreshButton();
+            }
+            function renderBox(input) {
+                var box = input.closest('[data-upload-box]'), list = picked[input.id], n = list.length;
+                box.className = 'group grid min-h-40 place-items-center rounded-2xl border border-dashed p-4 text-center transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-secondary/30 ' + (n ? 'border-primary/35 bg-secondary/45' : 'border-primary/16 bg-white/60');
+                box.querySelector('[data-upload-title]').textContent = n ? n + ' file đã chọn' : input.dataset.label;
+                box.querySelector('[data-upload-detail]').textContent = n ? list.slice(-2).map(function (x) { return x.file.name; }).join(' · ') : input.dataset.detail;
+                var icon = box.querySelector('[data-upload-icon]');
+                icon.innerHTML = '<i data-lucide="' + (n ? 'circle-check' : icon.dataset.icon) + '"></i>';
+                wigoIcons();
+            }
+            function fileCount() { return picked['transfer-upload'].length + picked['invoice-upload'].length; }
+            function refreshButton() {
+                var n = fileCount(), btn = document.getElementById('readBtn');
+                btn.disabled = n === 0;
+                btn.querySelector('span').textContent = 'Đọc ' + (n || '') + ' chứng từ';
+                document.getElementById('fileCountBadge').textContent = n ? n + ' file' : 'Tối đa 20 file';
+                var none = document.getElementById('noFileWarning');
+                none.classList.toggle('hidden', n > 0); none.classList.toggle('flex', n === 0);
+            }
+            inputs.forEach(function (input) {
+                input.addEventListener('change', function () {
+                    var files = Array.prototype.slice.call(input.files);
+                    syncInput(input); // keep previously accepted files, like the React state
+                    onPick(input, files);
+                });
+            });
+
+            // ---- step 2 ----
+            function money(v) { return new Intl.NumberFormat('vi-VN').format(v) + '₫'; }
+            function parseMoney(v) { return Number(String(v || '').replace(/[^0-9]/g, '')) || 0; }
+            function toVnDate(v) {
+                if (!v) return '';
+                var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v);
+                return m ? m[3] + '/' + m[2] + '/' + m[1] : v;
+            }
+            function setField(name, value, confidence) {
+                var wrap = form.querySelector('[data-field="' + name + '"]');
+                var input = wrap.querySelector('input');
+                if (value !== undefined && value !== null && value !== '') input.value = value;
+                var caution = confidence < 85;
+                var conf = wrap.querySelector('[data-conf]');
+                conf.className = 'text-[10px] font-semibold ' + (caution ? 'text-warning' : 'text-success');
+                conf.textContent = confidence + '% · ' + (caution ? 'Vui lòng kiểm tra lại' : 'Tin cậy cao');
+                var box = wrap.querySelector('[data-confirm]');
+                if (box) box.remove();
+                input.classList.toggle('border-[#dcb55f]', caution);
+                delete confirmed[name];
+                if (caution) {
+                    confirmed[name] = false;
+                    var lbl = document.createElement('label');
+                    lbl.setAttribute('data-confirm', '');
+                    lbl.className = 'flex cursor-pointer items-center gap-2 text-[11px] font-medium text-warning';
+                    lbl.innerHTML = '<input type="checkbox" class="accent-primary" />Tôi đã đối chiếu với ảnh gốc';
+                    lbl.querySelector('input').addEventListener('change', function (e) { confirmed[name] = e.target.checked; refreshConfirm(); });
+                    input.addEventListener('input', function () { if (confirmed[name] !== undefined) { confirmed[name] = false; lbl.querySelector('input').checked = false; refreshConfirm(); } });
+                    wrap.appendChild(lbl);
+                }
+            }
+            var manualMode = false;
+            function refreshConfirm() {
+                if (manualMode) { refreshManual(); return; }
+                var missing = Object.keys(confirmed).filter(function (k) { return !confirmed[k]; }).length;
+                document.getElementById('confirmCounter').textContent = 'Cần xác nhận ' + missing + ' mục';
+                document.getElementById('confirmCounter').classList.toggle('hidden', false);
+                var warn = document.getElementById('confirmWarning');
+                warn.classList.toggle('hidden', missing === 0); warn.classList.toggle('flex', missing > 0);
+                document.getElementById('sendBtn').disabled = missing > 0 || !parseMoney(form.Amount.value);
+                var catOk = confirmed.category === undefined || confirmed.category;
+                var g = document.getElementById('guardCategory');
+                g.textContent = catOk ? 'Đã xác nhận' : 'Cần xác nhận';
+                g.className = 'mt-1 text-[11px] font-semibold ' + (catOk ? 'text-success' : 'text-warning');
+                refreshBudget();
+            }
+            function refreshBudget() {
+                var name = form.Category.value, amount = parseMoney(form.Amount.value);
+                var cat = categories.find(function (c) { return c.name === name; });
+                var over = type() === 'chi' && cat && amount > cat.left;
+                var g = document.getElementById('guardBudget');
+                g.textContent = over ? 'Vượt hạn mức hạng mục' : 'Còn trong hạn mức';
+                g.className = 'mt-1 text-[11px] font-semibold ' + (over ? 'text-warning' : 'text-success');
+            }
+            function itemRow(item) {
+                var tr = document.createElement('tr');
+                tr.innerHTML = '<td class="px-4 text-xs font-medium"><input class="w-full bg-transparent outline-none" data-item="name"></td><td class="text-right text-xs"><input class="w-12 bg-transparent text-right outline-none" data-item="quantity" inputmode="numeric"></td><td class="money px-4 text-right text-xs font-semibold"><input class="w-28 bg-transparent text-right font-semibold outline-none" data-item="total"></td>';
+                tr.querySelector('[data-item=name]').value = item.name || '';
+                tr.querySelector('[data-item=quantity]').value = item.quantity || 1;
+                tr.querySelector('[data-item=total]').value = money((item.quantity || 1) * (item.unitPrice || 0));
+                document.getElementById('itemRows').appendChild(tr);
+            }
+            function addItem() { itemRow({ name: '', quantity: 1, unitPrice: 0 }); }
+            function collectItems() {
+                var items = [];
+                document.querySelectorAll('#itemRows tr').forEach(function (tr) {
+                    var name = tr.querySelector('[data-item=name]').value.trim();
+                    var qty = Math.max(1, parseMoney(tr.querySelector('[data-item=quantity]').value));
+                    var total = parseMoney(tr.querySelector('[data-item=total]').value);
+                    if (name) items.push({ name: name, quantity: qty, unitPrice: Math.round(total / qty) });
+                });
+                return JSON.stringify(items);
+            }
+
+            function renderEvidence() {
+                var all = picked['transfer-upload'].map(function (x) { return { name: x.file.name, kind: 'transfer' }; })
+                    .concat(picked['invoice-upload'].map(function (x) { return { name: x.file.name, kind: 'invoice' }; }));
+                document.getElementById('processedCount').textContent = all.length;
+                var list = document.getElementById('evidenceList');
+                list.innerHTML = '';
+                all.forEach(function (item, i) {
+                    var r = results.find(function (x) { return x.fileName === item.name; });
+                    var check = r ? r.needsReview : i === all.length - 1;
+                    var el = document.createElement('div');
+                    el.className = 'flex items-center gap-3 rounded-2xl border border-primary/10 bg-card p-3';
+                    el.innerHTML = '<span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl ' + (check ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success') + '"><i data-lucide="' + (item.kind === 'transfer' ? 'camera' : 'file-image') + '" class="size-[18px]"></i></span>' +
+                        '<div class="min-w-0 flex-1"><p class="truncate text-xs font-semibold text-brand-ink"></p><p class="mt-1 text-[10px] text-muted-foreground">' + (item.kind === 'transfer' ? 'Ảnh chuyển khoản' : item.name.toLowerCase().endsWith('.pdf') ? 'Hóa đơn điện tử PDF' : 'Hóa đơn / đơn TMĐT') + '</p></div>' +
+                        '<span class="badge badge-outline rounded-full text-[10px] ' + (check ? 'border-warning/25 bg-warning-soft text-warning' : 'border-success/20 bg-success-soft text-success') + '">' + (check ? 'Cần kiểm tra' : 'Đã đọc') + '</span>';
+                    el.querySelector('p').textContent = item.name;
+                    list.appendChild(el);
+                });
+            }
+
+            async function read() {
+                var n = fileCount();
+                if (!n) return;
+                remember();
+                var overlay = document.getElementById('processingOverlay');
+                document.getElementById('processingLabel').textContent = 'Đang xử lý song song ' + n + ' chứng từ cho ' + label();
+                overlay.classList.remove('hidden'); overlay.classList.add('grid');
+                results = [];
+                try {
+                    var body = new FormData();
+                    Object.keys(picked).forEach(function (k) { picked[k].forEach(function (x) { body.append('files', x.file); }); });
+                    body.append('__RequestVerificationToken', form.querySelector('input[name="__RequestVerificationToken"]').value);
+                    var res = await fetch('@Url.Action("ExtractOcrBatch", "Expenses")', { method: 'POST', body: body });
+                    var data = await res.json();
+                    results = (data && data.items) || [];
+                } catch (e) { results = []; }
+                overlay.classList.add('hidden'); overlay.classList.remove('grid');
+
+                var pick = function (key) { var r = results.find(function (x) { return x[key] !== null && x[key] !== undefined && x[key] !== ''; }); return r || {}; };
+                var main = pick('totalAmount'), merchant = pick('merchantName'), date = pick('transactionDate'), invoice = pick('invoiceNumber'), time = pick('transactionTime');
+                var now = new Date();
+                setField('vendor', merchant.merchantName, merchant.merchantConfidence || 0);
+                setField('date', toVnDate(date.transactionDate) || now.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }), date.dateConfidence || 0);
+                setField('time', time.transactionTime || '', time.transactionTime ? (date.dateConfidence || 0) : 0);
+                setField('amount', main.totalAmount ? money(main.totalAmount) : '', main.amountConfidence || 0);
+                setField('invoice', invoice.invoiceNumber || '', invoice.invoiceConfidence || 0);
+                var guess = categories.length ? categories[0].name : '';
+                var text = (document.getElementById('purpose').value + ' ' + (main.suggestedDescription || '')).toLowerCase();
+                categories.forEach(function (c) { if (c.name.toLowerCase().split(/[ &,]+/).some(function (w) { return w.length > 3 && text.indexOf(w) !== -1; })) guess = c.name; });
+                if (type() === 'thu') guess = document.getElementById('activity').value;
+                setField('category', guess, 81);
+                setField('funding', form.FundingSource.value, form.FundingSource.value ? 90 : 0);
+
+                document.getElementById('itemRows').innerHTML = '';
+                results.forEach(function (r) { (r.items || []).forEach(itemRow); });
+                if (!document.querySelectorAll('#itemRows tr').length) addItem();
+
+                setMode(false);
+                renderEvidence();
+                refreshConfirm();
+                document.getElementById('stepSubmit').classList.add('hidden');
+                document.getElementById('stepReview').classList.remove('hidden');
+                wigoIcons();
+                window.scrollTo(0, 0);
+            }
+
+            function back() {
+                document.getElementById('stepReview').classList.add('hidden');
+                document.getElementById('stepSubmit').classList.remove('hidden');
+                window.scrollTo(0, 0);
+            }
+
+            // ---- "Không có minh chứng": manual / voice entry ----
+            function setMode(manual) {
+                manualMode = manual;
+                if (!manual) { var d = document.getElementById('guardDup'); d.textContent = 'Không phát hiện'; d.className = 'mt-1 text-[11px] font-semibold text-success'; }
+                document.getElementById('noEvidence').value = manual ? 'true' : 'false';
+                document.getElementById('manualPanel').classList.toggle('hidden', !manual);
+                document.getElementById('ocrPanel').classList.toggle('hidden', manual);
+                document.getElementById('manualBadge').classList.toggle('hidden', !manual);
+                document.getElementById('ocrBadge').classList.toggle('hidden', manual);
+                document.getElementById('reviewTitle').textContent = manual ? 'Nhập tay / giọng nói' : 'Kiểm tra thông tin';
+                document.getElementById('reviewLead').textContent = manual ? 'Không có chứng từ — điền thông tin hoặc bấm micro để nói. Người phụ trách sẽ thấy lý do bạn ghi.' : 'Xác nhận các trường dưới 85% trước khi gửi.';
+                document.getElementById('backBtn').textContent = manual ? 'Quay lại' : 'Đổi chứng từ';
+                document.getElementById('confirmCounter').classList.toggle('hidden', manual);
+            }
+            function manual() {
+                setMode(true);
+                confirmed = {};
+                form.querySelectorAll('[data-confirm]').forEach(function (x) { x.remove(); });
+                form.querySelectorAll('[data-conf]').forEach(function (x) { x.textContent = ''; });
+                form.querySelectorAll('[data-field] input').forEach(function (x) { x.classList.remove('border-[#dcb55f]'); });
+                if (!form.TransactionDate.value) form.TransactionDate.value = new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                if (!document.querySelectorAll('#itemRows tr').length) addItem();
+                var sup = document.getElementById('voiceSupport');
+                sup.textContent = window.wigoVoice && wigoVoice.supported ? 'Giọng nói: sẵn sàng' : 'Trình duyệt chưa hỗ trợ giọng nói';
+                document.getElementById('stepSubmit').classList.add('hidden');
+                document.getElementById('stepReview').classList.remove('hidden');
+                refreshManual();
+                wigoIcons();
+                window.scrollTo(0, 0);
+            }
+            function reason(value) {
+                var box = document.getElementById('noEvidenceReason');
+                if (value && value !== 'other') box.value = value;
+                if (value === 'other') { box.value = ''; box.focus(); }
+                refreshManual();
+            }
+            function refreshManual() {
+                var ok = parseMoney(form.Amount.value) > 0
+                    && document.getElementById('noEvidenceReason').value.trim().length > 2
+                    && document.getElementById('commitment').checked
+                    && document.getElementById('purpose').value.trim().length > 0;
+                document.getElementById('sendBtn').disabled = !ok;
+                var warn = document.getElementById('confirmWarning');
+                warn.classList.toggle('hidden', ok); warn.classList.toggle('flex', !ok);
+                warn.querySelector('span').textContent = 'Cần có tổng tiền, nội dung, lý do không có chứng từ và xác nhận cam kết.';
+                var inBudget = categories.some(function (c) { return c.name === form.Category.value; });
+                var g = document.getElementById('guardCategory');
+                g.textContent = type() === 'thu' ? 'Khoản thu' : inBudget ? 'Thuộc ngân sách' : 'Ngoài danh sách hạng mục';
+                g.className = 'mt-1 text-[11px] font-semibold ' + (type() === 'thu' || inBudget ? 'text-success' : 'text-warning');
+                var d = document.getElementById('guardDup');
+                d.textContent = 'Người phụ trách sẽ đối chiếu';
+                d.className = 'mt-1 text-[11px] font-semibold text-warning';
+                refreshBudget();
+            }
+            function chip(label, value) {
+                if (!value) return '';
+                var el = document.createElement('span');
+                el.className = 'rounded-full border border-primary/15 bg-card px-2.5 py-1 text-[10px] font-semibold text-brand-ink';
+                el.textContent = label + ': ' + value;
+                return el.outerHTML;
+            }
+            function fill(name, value) {
+                if (!value) return;
+                var el = form.elements[name];
+                el.value = value;
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            function voice() {
+                if (!window.wigoVoice) return;
+                var big = document.getElementById('voiceBig'), state = document.getElementById('voiceState');
+                big.classList.add('animate-pulse', 'bg-destructive');
+                state.textContent = 'Đang nghe… nói xong sẽ tự dừng';
+                wigoVoice.listen({
+                    onInterim: function (t) { document.getElementById('voiceTranscript').textContent = t; },
+                    onResult: function (t) {
+                        document.getElementById('voiceTranscript').textContent = t;
+                        var r = wigoVoice.parseSentence(t, { categories: categories.map(function (c) { return c.name; }) });
+                        if (r.type !== type()) setType(r.type);
+                        if (r.purpose) document.getElementById('purpose').value = r.purpose;
+                        fill('Vendor', r.vendor);
+                        fill('Amount', r.amount ? money(r.amount) : '');
+                        fill('TransactionDate', r.date);
+                        fill('TransactionTime', r.time);
+                        fill('Category', r.category);
+                        fill('RecipientName', r.recipient || r.vendor);
+                        document.getElementById('voiceParsed').innerHTML = [chip('Nội dung', r.purpose), chip('Số tiền', r.amount ? money(r.amount) : ''), chip('Nơi mua', r.vendor), chip('Ngày', r.date), chip('Giờ', r.time), chip('Hạng mục', r.category), chip('Người nhận', r.recipient)].join('');
+                        if (!r.amount) wigoToast('Chưa nghe rõ số tiền', 'Bạn có thể nói riêng ở ô “Tổng tiền”.', 'warning');
+                        refreshManual();
+                    },
+                    onEnd: function () { big.classList.remove('animate-pulse', 'bg-destructive'); state.textContent = 'Bấm để nói lại'; }
+                });
+            }
+            // recipient follows the vendor until the member edits it
+            var recipientTouched = false;
+            document.getElementById('recipient').addEventListener('input', function (e) { if (e.isTrusted) recipientTouched = true; });
+            form.Vendor.addEventListener('input', function () { if (!recipientTouched && type() === 'chi') form.RecipientName.value = form.Vendor.value; });
+            document.getElementById('noEvidenceReason').addEventListener('input', refreshManual);
+            document.getElementById('purpose').addEventListener('input', function () { if (manualMode) refreshManual(); });
+
+            function help(force) {
+                var box = document.getElementById('memberHelp');
+                var open = force === undefined ? box.classList.contains('hidden') : force;
+                box.classList.toggle('hidden', !open);
+                document.getElementById('memberHelpToggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+
+            form.addEventListener('submit', function (e) {
+                if (document.getElementById('stepReview').classList.contains('hidden')) { e.preventDefault(); return; }
+                document.getElementById('itemsJson').value = collectItems();
+                if (manualMode) inputs.forEach(function (input) { input.value = ''; }); // no files: "Không có minh chứng"
+            });
+            form.Amount.addEventListener('input', refreshConfirm);
+            form.Category.addEventListener('input', function () { if (manualMode) refreshManual(); else refreshBudget(); });
+
+            setType('chi');
+            return { setType: setType, read: read, back: back, addItem: addItem, help: help, manual: manual, voice: voice, reason: reason, refreshManual: refreshManual };
+        })();
+    </script>
+}

@@ -1,0 +1,302 @@
+@*
+    WIGO design system — shared <head> content for every layout and full-page view.
+
+    Ported from the tranbaoanh (Next.js) project:
+      - tokens / utilities  : app/globals.css
+      - component classes   : components/ui/*.tsx (shadcn Button, Input, Badge, Table, Dialog, Sheet…)
+    Tailwind v4 runs in the browser (wwwroot/lib/tailwindcss-browser) so the exact same utility
+    classes used in the React source (border-primary/10, ring-3, size-4, rgb(…/20%) shadows…) work
+    unchanged in the Razor views. Icons use Lucide (same set as lucide-react): <i data-lucide="name"></i>.
+
+    NOTE: inside this file every CSS at-rule is written as @@rule because Razor treats a single @ as code.
+*@
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>@(ViewData["Title"] is string t && !string.IsNullOrWhiteSpace(t) ? $"{t} · WIGO" : "WIGO — WHERE IT GOES")</title>
+<meta name="description" content="Rõ chữ tin, trọn chữ tín — quản lý Thu · Chi và chứng từ cho các dự án cộng đồng." />
+<link rel="icon" href="~/brand/favicon.png" />
+<link rel="apple-touch-icon" href="~/brand/uii-app-icon.png" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+<script src="~/lib/tailwindcss-browser/tailwindcss.browser.js" asp-append-version="true"></script>
+<script src="~/lib/lucide/lucide.min.js" asp-append-version="true" defer></script>
+<script src="~/lib/qrcode-generator/qrcode.js" asp-append-version="true" defer></script>
+<script src="~/js/wigo-voice.js" asp-append-version="true" defer></script>
+<script src="~/js/wigo-ledger.js" asp-append-version="true" defer></script>
+<script>
+    window.wigoIcons = function () { if (window.lucide) window.lucide.createIcons({ attrs: { 'stroke-width': 2 } }); };
+    // QRCodeSVG from qrcode.react: level L, no margin. Usage: <div data-qr="url" data-qr-size="108" data-qr-color="#452968"></div>
+    window.wigoQr = function () {
+        if (!window.qrcode) return;
+        document.querySelectorAll('[data-qr]').forEach(function (el) {
+            var qr = qrcode(0, 'L');
+            qr.addData(el.dataset.qr); qr.make();
+            var n = qr.getModuleCount(), size = Number(el.dataset.qrSize || 128), fg = el.dataset.qrColor || '#000000', d = '';
+            for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (qr.isDark(r, c)) d += 'M' + c + ' ' + r + 'h1v1H' + c + 'z';
+            el.innerHTML = '<svg height="' + size + '" width="' + size + '" viewBox="0 0 ' + n + ' ' + n + '" role="img"><path fill="#FFFFFF" d="M0,0 h' + n + 'v' + n + 'H0z" shape-rendering="crispEdges"></path><path fill="' + fg + '" d="' + d + '" shape-rendering="crispEdges"></path></svg>';
+        });
+    };
+    document.addEventListener('DOMContentLoaded', function () { window.wigoIcons(); window.wigoQr(); });
+</script>
+
+<style type="text/tailwindcss">
+    @@custom-variant dark (&:is(.dark *));
+
+    :root {
+        --background: #f8f5ff;
+        --foreground: #2d2540;
+        --card: #fffdfb;
+        --card-foreground: #2d2540;
+        --popover: #ffffff;
+        --popover-foreground: #241d2f;
+        --primary: #5b2daa;
+        --primary-foreground: #ffffff;
+        --secondary: #f1eaff;
+        --secondary-foreground: #472079;
+        --muted: #f2eef5;
+        --muted-foreground: #716981;
+        --accent: #fff0ea;
+        --accent-foreground: #7b3b2e;
+        --destructive: #b83b45;
+        --border: #e5dcef;
+        --input: #d9cde7;
+        --ring: #6d45d8;
+        --radius: 0.875rem;
+        --sidebar: #25134e;
+        --sidebar-foreground: #f8f5fc;
+        --sidebar-primary: #f5a623;
+        --sidebar-primary-foreground: #2b193e;
+        --sidebar-accent: #3b216d;
+        --sidebar-accent-foreground: #ffffff;
+        --sidebar-border: rgb(255 255 255 / 10%);
+        --sidebar-ring: #f7a925;
+
+        --brand-purple: #5b2daa;
+        --brand-purple-deep: #25134e;
+        --brand-indigo: #6d45d8;
+        --brand-ink: #2d2540;
+        --brand-orange: #f5a623;
+        --brand-coral: #f18a73;
+        --brand-yellow: #fbce30;
+        --brand-cream: #fff7e8;
+        --brand-lavender: #f3eeff;
+        --brand-peach: #fff0ea;
+        --success: #247451;
+        --success-soft: #ddf7e7;
+        --warning: #9b650c;
+        --warning-soft: #fff4d9;
+        --danger-soft: #fae9ea;
+        --info: #315f92;
+        --info-soft: #eaf1f8;
+    }
+
+    @@theme inline {
+        --font-sans: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
+        --font-heading: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
+        --color-background: var(--background);
+        --color-foreground: var(--foreground);
+        --color-card: var(--card);
+        --color-card-foreground: var(--card-foreground);
+        --color-popover: var(--popover);
+        --color-popover-foreground: var(--popover-foreground);
+        --color-primary: var(--primary);
+        --color-primary-foreground: var(--primary-foreground);
+        --color-secondary: var(--secondary);
+        --color-secondary-foreground: var(--secondary-foreground);
+        --color-muted: var(--muted);
+        --color-muted-foreground: var(--muted-foreground);
+        --color-accent: var(--accent);
+        --color-accent-foreground: var(--accent-foreground);
+        --color-destructive: var(--destructive);
+        --color-border: var(--border);
+        --color-input: var(--input);
+        --color-ring: var(--ring);
+        --color-sidebar: var(--sidebar);
+        --color-sidebar-foreground: var(--sidebar-foreground);
+        --color-sidebar-primary: var(--sidebar-primary);
+        --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+        --color-sidebar-accent: var(--sidebar-accent);
+        --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+        --color-sidebar-border: var(--sidebar-border);
+        --color-sidebar-ring: var(--sidebar-ring);
+        --color-brand-purple: var(--brand-purple);
+        --color-brand-purple-deep: var(--brand-purple-deep);
+        --color-brand-indigo: var(--brand-indigo);
+        --color-brand-ink: var(--brand-ink);
+        --color-brand-orange: var(--brand-orange);
+        --color-brand-coral: var(--brand-coral);
+        --color-brand-yellow: var(--brand-yellow);
+        --color-brand-cream: var(--brand-cream);
+        --color-brand-lavender: var(--brand-lavender);
+        --color-brand-peach: var(--brand-peach);
+        --color-success: var(--success);
+        --color-success-soft: var(--success-soft);
+        --color-warning: var(--warning);
+        --color-warning-soft: var(--warning-soft);
+        --color-danger-soft: var(--danger-soft);
+        --color-info: var(--info);
+        --color-info-soft: var(--info-soft);
+        --radius-sm: calc(var(--radius) * 0.6);
+        --radius-md: calc(var(--radius) * 0.8);
+        --radius-lg: var(--radius);
+        --radius-xl: calc(var(--radius) * 1.4);
+        --radius-2xl: calc(var(--radius) * 1.8);
+        --radius-3xl: calc(var(--radius) * 2.2);
+        --radius-4xl: calc(var(--radius) * 2.6);
+    }
+
+    @@layer base {
+        * { @@apply border-border outline-ring/50; box-sizing: border-box; }
+        html { @@apply bg-background font-sans; scroll-behavior: smooth; }
+        body {
+            @@apply m-0 bg-background text-foreground antialiased;
+            min-width: 320px;
+            font-family: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
+            text-rendering: optimizeLegibility;
+            font-feature-settings: "kern" 1, "ss01" 1, "tnum" 1;
+        }
+        button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+        button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
+        ::selection { background: #e2d4ff; color: #281a3d; }
+        :focus-visible { scroll-margin: 1rem; }
+        /* lucide placeholders: keep layout stable before icons are swapped in */
+        i[data-lucide] { display: inline-block; width: 1rem; height: 1rem; flex-shrink: 0; }
+    }
+
+    /* ---------- shadcn/ui primitives (components/ui/*.tsx) ---------- */
+    @@layer components {
+        /* Button — components/ui/button.tsx (use: btn + btn-primary|btn-outline|btn-ghost|btn-secondary|btn-destructive [+ btn-sm|btn-lg|btn-icon|btn-icon-sm]) */
+        .btn {
+            @@apply inline-flex shrink-0 items-center justify-center rounded-xl border border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-all duration-200 outline-none select-none;
+            @@apply focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 disabled:pointer-events-none disabled:opacity-50;
+            @@apply h-9 gap-1.5 px-3.5;
+        }
+        .btn svg { pointer-events: none; flex-shrink: 0; }
+        .btn svg:not([class*='size-']) { width: 1rem; height: 1rem; }
+        .btn[aria-disabled="true"] { pointer-events: none; opacity: .5; }
+        .btn-primary { @@apply bg-primary text-primary-foreground shadow-[0_9px_24px_rgb(91_45_170/20%)] hover:-translate-y-0.5 hover:bg-brand-purple-deep hover:shadow-[0_12px_30px_rgb(55_27_92/24%)]; }
+        .btn-outline { @@apply border-primary/16 bg-card/85 hover:-translate-y-0.5 hover:border-primary/35 hover:bg-secondary hover:text-secondary-foreground; }
+        .btn-secondary { @@apply bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]; }
+        .btn-ghost { @@apply hover:bg-muted hover:text-foreground; }
+        .btn-destructive { @@apply bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20; }
+        .btn-link { @@apply text-primary underline-offset-4 hover:underline; }
+        .btn-sm { @@apply h-8 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem]; }
+        .btn-sm svg:not([class*='size-']) { width: .875rem; height: .875rem; }
+        .btn-lg { @@apply h-11 gap-2 px-4; }
+        .btn-icon { @@apply size-9 gap-0 px-0; }
+        .btn-icon-sm { @@apply size-7 gap-0 rounded-[min(var(--radius-md),12px)] px-0; }
+
+        /* Input / Textarea / Select / Label */
+        .input {
+            @@apply h-11 w-full min-w-0 rounded-xl border border-input bg-card/90 px-3.5 py-2 text-base shadow-[0_3px_12px_rgb(55_27_92/3%)] transition-all outline-none placeholder:text-muted-foreground md:text-sm;
+            @@apply focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/30 disabled:opacity-60;
+        }
+        .input[readonly] { @@apply text-brand-ink; }
+        .input.input-validation-error, .textarea.input-validation-error { @@apply border-destructive ring-3 ring-destructive/20; }
+        .textarea {
+            @@apply flex min-h-24 w-full rounded-xl border border-input bg-card/90 px-3.5 py-2.5 text-base shadow-[0_3px_12px_rgb(55_27_92/3%)] transition-all outline-none placeholder:text-muted-foreground md:text-sm;
+            @@apply focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15 disabled:cursor-not-allowed disabled:opacity-50;
+            field-sizing: content;
+        }
+        .select { @@apply h-11 w-full rounded-xl border border-input bg-card/90 px-3.5 text-sm text-brand-ink shadow-[0_3px_12px_rgb(55_27_92/3%)] outline-none transition-all focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15; }
+        .label { @@apply flex items-center gap-2 text-sm leading-none font-medium select-none; }
+        .field-error { @@apply mt-1 block text-xs font-medium text-destructive; }
+        .field-error:empty { display: none; }
+        .validation-summary-valid { display: none; }
+
+        /* Badge — components/ui/badge.tsx */
+        .badge { @@apply inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-4xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all; }
+        .badge svg { pointer-events: none; width: .75rem !important; height: .75rem !important; }
+        .badge-outline { @@apply border-border text-foreground; }
+
+        /* Table — components/ui/table.tsx (wrap in <div class="ui-table-wrap">) */
+        .ui-table-wrap { @@apply relative w-full overflow-x-auto; }
+        .ui-table { @@apply w-full caption-bottom text-sm; }
+        .ui-table thead tr { @@apply border-b; }
+        .ui-table tbody tr { @@apply border-b transition-colors hover:bg-muted/50; }
+        .ui-table tbody tr:last-child { @@apply border-0; }
+        .ui-table th { @@apply h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground; }
+        .ui-table td { @@apply p-2 align-middle whitespace-nowrap; }
+        .th-caps { @@apply text-[10px] font-bold tracking-[0.05em] text-muted-foreground uppercase; }
+
+        /* Progress — components/ui/progress.tsx */
+        .progress { @@apply relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted; }
+        .progress > span { @@apply h-full bg-primary transition-all; }
+
+        /* Switch — components/ui/switch.tsx: <button type="button" role="switch" aria-checked="true" class="ui-switch"><span></span></button> */
+        .ui-switch { @@apply relative inline-flex h-[18.4px] w-[32px] shrink-0 items-center rounded-full border border-transparent bg-input transition-all outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50; }
+        .ui-switch[aria-checked="true"] { @@apply bg-primary; }
+        .ui-switch > span { @@apply pointer-events-none block size-4 rounded-full bg-background ring-0 transition-transform; }
+        .ui-switch[aria-checked="true"] > span { transform: translateX(calc(100% - 2px)); }
+
+        /* Dialog — native <dialog class="ui-dialog"> styled like components/ui/dialog.tsx */
+        .ui-dialog {
+            @@apply fixed top-1/2 left-1/2 z-50 m-0 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border-0 bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none sm:max-w-sm;
+        }
+        .ui-dialog:not([open]) { display: none; }
+        .ui-dialog::backdrop { background: rgb(0 0 0 / 10%); backdrop-filter: blur(4px); }
+        .ui-dialog[open] { animation: dialog-in 120ms ease-out; }
+        .ui-dialog-title { @@apply font-heading text-base leading-none font-medium; }
+        .ui-dialog-desc { @@apply text-sm text-muted-foreground; }
+        .ui-dialog-footer { @@apply -mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end; }
+
+        /* Sheet — native <dialog class="ui-sheet ui-sheet-right|ui-sheet-left"> (components/ui/sheet.tsx) */
+        .ui-sheet { @@apply fixed z-50 m-0 flex h-dvh max-h-none flex-col gap-4 border-0 bg-popover bg-clip-padding p-0 text-sm text-popover-foreground shadow-lg outline-none; }
+        .ui-sheet:not([open]) { display: none; }
+        .ui-sheet::backdrop { background: rgb(0 0 0 / 10%); backdrop-filter: blur(4px); }
+        .ui-sheet-right { @@apply inset-y-0 right-0 left-auto w-full max-w-none border-l sm:max-w-md; animation: sheet-in-right 200ms ease-in-out; }
+        .ui-sheet-left { @@apply inset-y-0 right-auto left-0 w-3/4 border-r sm:max-w-sm; animation: sheet-in-left 200ms ease-in-out; }
+    }
+
+    /* ---------- app/globals.css utilities ---------- */
+    @@layer utilities {
+        .text-balance { text-wrap: balance; }
+        .money { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+        .surface-panel { border: 1px solid var(--border); border-radius: 1.25rem; background: rgb(255 253 251 / 92%); box-shadow: 0 18px 48px rgb(55 27 92 / 8%); }
+        .eyebrow { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.085em; text-transform: uppercase; }
+        .audit-grid { background-image: linear-gradient(to right, rgb(91 45 170 / 4%) 1px, transparent 1px); background-size: 72px 100%; }
+        .subtle-grid {
+            background-image: linear-gradient(to right, rgb(69 41 104 / 4%) 1px, transparent 1px), linear-gradient(to bottom, rgb(69 41 104 / 4%) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+        .app-canvas {
+            background:
+                radial-gradient(circle at 7% 4%, rgb(241 138 115 / 16%), transparent 28rem),
+                radial-gradient(circle at 92% 2%, rgb(109 69 216 / 14%), transparent 32rem),
+                linear-gradient(180deg, #fbf9ff 0%, #f8f5ff 46%, #fffaf3 100%);
+        }
+        .soft-card { border: 1px solid rgb(91 45 170 / 11%); border-radius: 1.25rem; background: rgb(255 253 251 / 94%); box-shadow: 0 18px 55px rgb(55 27 92 / 9%); }
+        .lift-card { transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease; }
+        .lift-card:hover { transform: translateY(-4px); border-color: rgb(91 45 170 / 24%); box-shadow: 0 24px 65px rgb(55 27 92 / 13%); }
+        .brand-gradient { background: linear-gradient(135deg, #25134e 0%, #5b2daa 58%, #6d45d8 100%); }
+        .warm-gradient { background: linear-gradient(135deg, #fff7e8 0%, #fff0ea 100%); }
+        .route-enter { animation: route-enter 220ms ease-out both; }
+        .float-slow { animation: float-slow 5s ease-in-out infinite; }
+        .shine-line { background: linear-gradient(90deg, #5b2daa, #6d45d8 48%, #f5a623 100%); }
+
+        .admin-workspace .rounded-lg.border.bg-card,
+        .public-workspace .rounded-lg.border.bg-card { border-color: rgb(91 45 170 / 10%); border-radius: 1.125rem; box-shadow: 0 14px 38px rgb(55 27 92 / 6%); }
+        .admin-workspace table, .public-workspace table { background: rgb(255 253 251 / 82%); }
+        .admin-workspace tbody tr, .public-workspace tbody tr { transition: background-color 160ms ease; }
+        .admin-workspace tbody tr:hover, .public-workspace tbody tr:hover { background: rgb(243 238 255 / 52%); }
+    }
+
+    @@keyframes route-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    @@keyframes float-slow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    @@keyframes dialog-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.95); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+    @@keyframes sheet-in-right { from { opacity: 0; transform: translateX(2.5rem); } to { opacity: 1; transform: translateX(0); } }
+    @@keyframes sheet-in-left { from { opacity: 0; transform: translateX(-2.5rem); } to { opacity: 1; transform: translateX(0); } }
+    @@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+
+    @@media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    }
+
+    @@media print {
+        .no-print { display: none !important; }
+    }
+</style>

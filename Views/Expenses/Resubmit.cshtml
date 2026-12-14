@@ -1,0 +1,42 @@
+@model Wigo.ViewModels.WigoExpensePageVm
+@* Port of <MemberResubmit /> (components/product/member-flow.tsx) *@
+@{
+    var e = Model.Expense;
+    ViewData["Title"] = "Bổ sung chứng từ";
+    Layout = "_Layout";
+    ViewData["MemberBackHref"] = Url.Action("MyExpenses");
+}
+<main class="app-canvas min-h-screen">
+    <partial name="_MemberHeader" model='"Bổ sung chứng từ"' />
+    <div class="mx-auto max-w-xl px-5 py-10">
+        <form asp-action="Resubmit" asp-route-id="@e.Id" method="post" enctype="multipart/form-data" class="soft-card block p-6 sm:p-7">
+            <span class="badge badge-outline rounded-full border-[#edcf91] bg-warning-soft text-warning">@e.Code · Cần bổ sung</span>
+            <h1 class="mt-4 text-2xl font-semibold tracking-[-0.04em] text-brand-ink">Bổ sung ảnh cho “@e.Title”</h1>
+            <p class="mt-2 text-sm leading-6 text-muted-foreground">Ảnh mới được lưu cùng chứng từ ban đầu.</p>
+            @if (!string.IsNullOrWhiteSpace(e.Note))
+            {
+                <div class="mt-5 rounded-2xl bg-warning-soft p-4 text-xs leading-5 text-warning"><strong class="block text-[#69470c]">Ghi chú từ người phụ trách</strong><p class="mt-1">@e.Note</p></div>
+            }
+            <div class="mt-6">
+                <label for="extra-upload" id="extraBox" class="group grid min-h-40 place-items-center rounded-2xl border border-dashed p-4 text-center transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-secondary/30 border-primary/16 bg-white/60">
+                    <input id="extra-upload" name="files" type="file" accept="image/*" multiple class="sr-only" />
+                    <span><span class="mx-auto grid h-11 w-11 place-items-center rounded-2xl border border-primary/10 bg-secondary text-primary shadow-sm [&_svg]:h-5 [&_svg]:w-5" id="extraIcon"><i data-lucide="image-plus"></i></span><strong class="mt-3 block text-sm text-brand-ink" id="extraTitle">Ảnh bổ sung</strong><span class="mt-1 block text-[11px] text-muted-foreground" id="extraDetail">Chụp rõ tổng tiền, ngày và tên đơn vị</span></span>
+                </label>
+            </div>
+            <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><a asp-action="MyExpenses" class="btn btn-outline btn-lg">Hủy</a><button type="submit" id="extraSubmit" class="btn btn-primary btn-lg" disabled><i data-lucide="upload"></i> Gửi ảnh bổ sung</button></div>
+        </form>
+    </div>
+</main>
+@section Scripts {
+    <script>
+        document.getElementById('extra-upload').addEventListener('change', function () {
+            var n = this.files.length, box = document.getElementById('extraBox');
+            box.className = 'group grid min-h-40 place-items-center rounded-2xl border border-dashed p-4 text-center transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-secondary/30 ' + (n ? 'border-primary/35 bg-secondary/45' : 'border-primary/16 bg-white/60');
+            document.getElementById('extraTitle').textContent = n ? n + ' file đã chọn' : 'Ảnh bổ sung';
+            document.getElementById('extraDetail').textContent = n ? Array.prototype.slice.call(this.files, -2).map(function (f) { return f.name; }).join(' · ') : 'Chụp rõ tổng tiền, ngày và tên đơn vị';
+            document.getElementById('extraIcon').innerHTML = '<i data-lucide="' + (n ? 'circle-check' : 'image-plus') + '"></i>';
+            document.getElementById('extraSubmit').disabled = n === 0;
+            wigoIcons();
+        });
+    </script>
+}

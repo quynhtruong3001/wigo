@@ -1,0 +1,195 @@
+@model Wigo.ViewModels.WigoProjectPageVm
+@*
+    Port of <ProjectOverview />, <EmptyProject />, <EditProjectDialog /> and the archive/delete dialogs
+    (components/product/admin-views.tsx).
+*@
+@{
+    var p = Model.Project;
+    ViewData["Title"] = p.Name;
+    Layout = "_DashboardLayout";
+    ViewBag.ProjectId = p.Id;
+    ViewBag.ProjectName = p.Name;
+    ViewBag.ProjectTab = "overview";
+    var pending = Model.Expenses.Where(e => e.IsUnresolved).Take(4).ToList();
+}
+
+@if (!p.Categories.Any())
+{
+    <div>
+        <div class="flex flex-col justify-between gap-5 border-b border-primary/10 pb-6 lg:flex-row lg:items-end">
+            <div class="max-w-3xl">
+                <p class="eyebrow mb-2 text-primary">Dự án nháp</p>
+                <h1 class="text-balance text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink sm:text-[34px]">@p.Name</h1>
+                <p class="mt-2 max-w-2xl text-[13px] leading-5 text-muted-foreground">Thiết lập ngân sách và chia sẻ trước khi nhận giao dịch.</p>
+            </div>
+        </div>
+        <div class="mt-8 grid place-items-center rounded-lg border border-dashed bg-card py-20 text-center">
+            <span class="grid h-14 w-14 place-items-center rounded-lg bg-secondary text-primary"><i data-lucide="wallet-cards" class="size-6"></i></span>
+            <h2 class="mt-5 text-lg font-semibold text-brand-ink">Chưa có hạng mục ngân sách</h2>
+            <p class="mt-2 max-w-md text-sm leading-6 text-muted-foreground">Tạo hạng mục và chọn nguồn tài trợ cho từng khoản chi.</p>
+            <div class="mt-6 flex gap-2">
+                <a asp-action="Index" class="btn btn-outline">Để sau</a>
+                <a asp-action="Budget" asp-route-id="@p.Id" class="btn btn-primary">Thiết lập ngân sách <i data-lucide="arrow-right"></i></a>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="flex flex-col justify-between gap-5 border-b border-primary/10 pb-6 lg:flex-row lg:items-end">
+        <div class="max-w-3xl">
+            <p class="eyebrow mb-2 text-primary">@(p.IsArchived ? "Đã lưu trữ" : "Đang hoạt động")</p>
+            <h1 class="text-balance text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink sm:text-[34px]">@p.Name</h1>
+            <p class="mt-2 max-w-2xl text-[13px] leading-5 text-muted-foreground">@p.Organization · @p.Period</p>
+        </div>
+        <div class="flex shrink-0 flex-wrap gap-2">
+            <a asp-action="Share" asp-route-id="@p.Id" class="btn btn-outline"><i data-lucide="share-2"></i> Chia sẻ</a>
+            <a asp-controller="Expenses" asp-action="Index" asp-route-projectId="@p.Id" class="btn btn-primary"><i data-lucide="receipt-text"></i> Xem hàng chờ</a>
+            <div class="relative" id="projectMenuWrap">
+                <button type="button" class="btn btn-outline btn-icon" onclick="document.getElementById('projectMenu').classList.toggle('hidden')" aria-label="Thao tác với dự án"><i data-lucide="ellipsis"></i></button>
+                <div id="projectMenu" class="absolute top-12 right-0 z-30 hidden w-56 overflow-hidden rounded-xl border bg-card p-1.5 shadow-[0_18px_50px_rgb(40_26_61/18%)]">
+                    <button type="button" class="w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold hover:bg-muted" onclick="wigoMenu('editDialog')">Sửa thông tin dự án</button>
+                    @if (p.IsArchived)
+                    {
+                        <form asp-action="ToggleArchive" asp-route-id="@p.Id" asp-route-returnTo="details" method="post"><button type="submit" class="w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-success hover:bg-success-soft">Mở lại dự án</button></form>
+                    }
+                    else
+                    {
+                        <button type="button" class="w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold hover:bg-muted" onclick="wigoMenu('archiveDialog')">Đóng sổ và lưu trữ</button>
+                    }
+                    <div class="my-1 h-px bg-border"></div>
+                    <button type="button" class="w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-destructive hover:bg-danger-soft" onclick="wigoMenu('deleteDialog')">Xóa dự án</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (p.IsArchived)
+    {
+        <div class="mt-5 flex flex-col justify-between gap-3 rounded-2xl border border-primary/12 bg-secondary/45 p-4 sm:flex-row sm:items-center">
+            <div><p class="text-sm font-semibold text-brand-ink">Số liệu đã được chốt</p><p class="mt-1 text-xs text-muted-foreground">Không nhận giao dịch mới. Báo cáo và cổng công khai vẫn hoạt động.</p></div>
+            <form asp-action="ToggleArchive" asp-route-id="@p.Id" asp-route-returnTo="details" method="post"><button type="submit" class="btn btn-outline">Mở lại dự án</button></form>
+        </div>
+    }
+
+    <section class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <partial name="_Metric" model='new MetricCard("Tổng ngân sách", WigoUi.Money(p.Budget), $"{p.FundingSources.Count} nguồn tài trợ")' />
+        <partial name="_Metric" model='new MetricCard("Đã chi được duyệt", WigoUi.Money(p.Spent), $"{p.RecordedCount} khoản đã ghi nhận", "green")' />
+        <partial name="_Metric" model='new MetricCard("Ngân sách còn lại", WigoUi.Money(p.Budget - p.Spent), $"{WigoUi.Percent(p.Budget - p.Spent, p.Budget)}% tổng quỹ")' />
+        <partial name="_Metric" model='new MetricCard("Chờ quyết định", $"{p.UnresolvedCount} khoản", "Cần bạn kiểm tra", "orange")' />
+    </section>
+
+    <section class="mt-4 flex flex-col justify-between gap-4 rounded-2xl border border-primary/10 bg-card/80 px-5 py-4 shadow-[0_10px_28px_rgb(55_27_92/5%)] sm:flex-row sm:items-center">
+        <div class="flex items-start gap-3"><span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-lavender text-primary"><i data-lucide="wallet-cards" class="size-[18px]"></i></span><div><p class="text-sm font-semibold text-brand-ink">Nguồn tài trợ</p><div class="mt-2 flex flex-wrap gap-2">@foreach (var source in p.FundingSources){<span class="badge badge-outline rounded-full border-primary/15 bg-secondary/60 text-primary">@source.Name</span>}</div></div></div>
+        <a asp-action="Budget" asp-route-id="@p.Id" class="btn btn-outline btn-sm">Xem phân bổ nguồn <i data-lucide="arrow-right"></i></a>
+    </section>
+
+    <div class="mt-9">
+        <section>
+            <div class="flex items-end justify-between gap-4">
+                <div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Chi theo hạng mục</h2><p class="mt-1 text-xs leading-5 text-muted-foreground">Chỉ gồm các khoản đã ghi nhận.</p></div>
+                <a asp-action="Budget" asp-route-id="@p.Id" class="btn btn-ghost btn-sm">Chi tiết <i data-lucide="arrow-right"></i></a>
+            </div>
+            <div class="mt-4 overflow-hidden rounded-lg border bg-card">
+                @for (var i = 0; i < p.Categories.Count; i++)
+                {
+                    var c = p.Categories[i];
+                    <div class="px-5 py-4 @(i != p.Categories.Count - 1 ? "border-b" : "")"><div class="flex items-end justify-between gap-4"><div><p class="text-sm font-semibold text-brand-ink">@c.Name</p><p class="money mt-1 text-[11px] text-muted-foreground">@WigoUi.Money(c.Spent) / @WigoUi.Money(c.Total)</p></div><p class="money text-sm font-semibold @(c.Percent >= 85 ? "text-warning" : "text-brand-ink")">@c.Percent%</p></div><div class="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"><div class="h-full rounded-full transition-all duration-500" style="width:@Math.Min(c.Percent, 100)%;background:@c.Color"></div></div></div>
+                }
+            </div>
+        </section>
+
+        <div class="mt-4 flex flex-col justify-between gap-4 rounded-xl border border-success/15 bg-success-soft/60 p-4 sm:flex-row sm:items-center">
+            <div class="flex items-start gap-3"><i data-lucide="shield-check" class="mt-0.5 size-[17px] shrink-0 text-success"></i><div><p class="text-xs font-semibold text-success">Kiểm tra file trùng đang bật</p><p class="mt-1 text-[11px] leading-5 text-muted-foreground">File trùng hoàn toàn với chứng từ đã nộp sẽ bị từ chối.</p></div></div>
+            <a asp-controller="Expenses" asp-action="Index" asp-route-projectId="@p.Id" class="btn btn-outline shrink-0 bg-card">Mở danh sách chờ <i data-lucide="arrow-right"></i></a>
+        </div>
+    </div>
+
+    <section class="mt-10">
+        <div class="flex items-end justify-between gap-4">
+            <div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Chờ duyệt</h2></div>
+            <a asp-controller="Expenses" asp-action="Index" asp-route-projectId="@p.Id" class="btn btn-ghost btn-sm">Xem tất cả <i data-lucide="arrow-right"></i></a>
+        </div>
+        <div class="mt-4 overflow-hidden rounded-lg border bg-card">
+            @for (var i = 0; i < pending.Count; i++)
+            {
+                var e = pending[i];
+                <a asp-controller="Expenses" asp-action="Details" asp-route-id="@e.Id" class="grid w-full gap-3 px-5 py-4 text-left transition hover:bg-[#faf8fc] sm:grid-cols-[100px_minmax(0,1fr)_150px_120px_20px] sm:items-center @(i != pending.Count - 1 ? "border-b" : "")"><span class="text-xs font-semibold text-muted-foreground">@e.Code</span><span><strong class="block text-sm text-brand-ink">@e.Title</strong><span class="mt-1 block text-[11px] text-muted-foreground">@e.Submitter · @e.SubmittedText</span></span><strong class="money text-sm">@WigoUi.Money(e.Amount)</strong><partial name="_ExpenseStatusBadge" model="e.Status" /><i data-lucide="chevron-right" class="hidden size-4 text-muted-foreground sm:block"></i></a>
+            }
+        </div>
+    </section>
+
+    <section class="mt-10" id="history">
+        <div class="flex items-end justify-between gap-4">
+            <div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Lịch sử thao tác</h2><p class="mt-1 text-xs leading-5 text-muted-foreground">Ai làm gì, lúc nào — có sẵn ở mọi gói (Free, Pro, Business).</p></div>
+            <span class="badge badge-outline rounded-md border-[#bbdfd1] bg-success-soft text-success"><i data-lucide="history"></i> @Model.History.Count thao tác gần nhất</span>
+        </div>
+        <div class="mt-4 overflow-hidden rounded-lg border bg-card">
+            @if (!Model.History.Any())
+            {
+                <p class="px-5 py-8 text-center text-xs text-muted-foreground">Chưa có thao tác nào được ghi lại. Các thao tác từ bây giờ sẽ xuất hiện tại đây.</p>
+            }
+            @for (var i = 0; i < Model.History.Count; i++)
+            {
+                var h = Model.History[i];
+                var tone = h.Tone switch { "success" => "bg-success-soft text-success", "warning" => "bg-warning-soft text-warning", "danger" => "bg-danger-soft text-destructive", _ => "bg-secondary text-primary" };
+                <div class="flex items-start gap-3 px-5 py-3 @(i != Model.History.Count - 1 ? "border-b" : "") @(i >= 8 ? "hidden" : "")" data-history-row>
+                    <span class="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg @tone"><i data-lucide="@h.Icon" class="size-3.5"></i></span>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-xs text-brand-ink"><strong>@h.ActorName</strong> · @h.Label@if (h.ExpenseId != null){<a asp-controller="Expenses" asp-action="Details" asp-route-id="@h.ExpenseId" class="ml-1 font-semibold text-primary hover:underline">@WigoUi.Code(h.ExpenseId.Value)</a>}</p>
+                        @if (!string.IsNullOrWhiteSpace(h.Detail))
+                        {
+                            <p class="mt-0.5 truncate text-[11px] text-muted-foreground" title="@h.Detail">@h.Detail</p>
+                        }
+                    </div>
+                    <span class="shrink-0 text-[10px] text-muted-foreground">@h.AtText</span>
+                </div>
+            }
+        </div>
+        @if (Model.History.Count > 8)
+        {
+            <button type="button" class="btn btn-ghost btn-sm mt-2" onclick="document.querySelectorAll('[data-history-row]').forEach(function (r) { r.classList.remove('hidden'); }); this.remove();"><i data-lucide="chevron-down"></i> Xem thêm @(Model.History.Count - 8) thao tác</button>
+        }
+    </section>
+
+    <dialog id="editDialog" class="ui-dialog" aria-labelledby="editTitle" onclick="if (event.target === this) this.close()">
+        <form asp-action="Edit" asp-route-id="@p.Id" method="post" class="grid gap-4">
+            <div class="flex flex-col gap-2"><h2 id="editTitle" class="ui-dialog-title">Sửa thông tin dự án</h2><p class="ui-dialog-desc">Cập nhật tên và thời gian thực hiện.</p></div>
+            <div class="grid gap-4 py-2">
+                <div class="space-y-2"><label class="label">Tên dự án</label><input name="Name" class="input" value="@p.Name" /></div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div class="space-y-2"><label class="label">Ngày bắt đầu</label><input name="StartDate" class="input" value="@p.StartText" /></div>
+                    <div class="space-y-2"><label class="label">Ngày kết thúc</label><input name="EndDate" class="input" value="@(p.EndDate?.ToString("dd/MM/yyyy"))" /></div>
+                </div>
+                <div class="space-y-2"><label class="label">Ngưỡng duyệt (₫)</label><input name="ApprovalThreshold" class="input" inputmode="numeric" value="@((long)p.ApprovalThreshold)" /><p class="text-[11px] leading-5 text-muted-foreground">Khoản từ ngưỡng này cần người có quyền duyệt xác nhận. Nhiều khoản sát ngưỡng của cùng một người sẽ bị cảnh báo.</p></div>
+            </div>
+            <div class="ui-dialog-footer"><button type="button" class="btn btn-outline" onclick="this.closest('dialog').close()">Hủy</button><button type="submit" class="btn btn-primary">Lưu thay đổi</button></div>
+        </form>
+        <button type="button" class="btn btn-ghost btn-icon-sm absolute top-2 right-2" onclick="this.closest('dialog').close()" aria-label="Close"><i data-lucide="x"></i></button>
+    </dialog>
+
+    <dialog id="archiveDialog" class="ui-dialog" aria-labelledby="archiveTitle" onclick="if (event.target === this) this.close()">
+        <div class="flex flex-col gap-2"><h2 id="archiveTitle" class="ui-dialog-title">Đóng sổ và lưu trữ?</h2><p class="ui-dialog-desc">Dự án sẽ ngừng nhận giao dịch mới. Chứng từ, lịch sử duyệt, báo cáo và link công khai vẫn được giữ nguyên.</p></div>
+        <form asp-action="ToggleArchive" asp-route-id="@p.Id" asp-route-returnTo="details" method="post" class="ui-dialog-footer"><button type="button" class="btn btn-outline" onclick="this.closest('dialog').close()">Hủy</button><button type="submit" class="btn btn-primary"><i data-lucide="lock-keyhole"></i> Đóng sổ và lưu trữ</button></form>
+        <button type="button" class="btn btn-ghost btn-icon-sm absolute top-2 right-2" onclick="this.closest('dialog').close()" aria-label="Close"><i data-lucide="x"></i></button>
+    </dialog>
+
+    <dialog id="deleteDialog" class="ui-dialog" aria-labelledby="deleteTitle" onclick="if (event.target === this) this.close()">
+        <div class="flex flex-col gap-2"><h2 id="deleteTitle" class="ui-dialog-title">Xóa dự án?</h2><p class="ui-dialog-desc">Thao tác này xóa dự án và toàn bộ giao dịch liên quan. Không thể hoàn tác.</p></div>
+        <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="ui-dialog-footer"><button type="button" class="btn btn-outline" onclick="this.closest('dialog').close()">Hủy</button><button type="submit" class="btn bg-destructive text-white hover:bg-destructive/90">Xóa dự án</button></form>
+        <button type="button" class="btn btn-ghost btn-icon-sm absolute top-2 right-2" onclick="this.closest('dialog').close()" aria-label="Close"><i data-lucide="x"></i></button>
+    </dialog>
+}
+
+@section Scripts {
+    <script>
+        function wigoMenu(dialogId) {
+            document.getElementById('projectMenu').classList.add('hidden');
+            document.getElementById(dialogId).showModal();
+        }
+        document.addEventListener('click', function (e) {
+            var menu = document.getElementById('projectMenu');
+            if (menu && !menu.classList.contains('hidden') && !e.target.closest('#projectMenuWrap')) menu.classList.add('hidden');
+        });
+    </script>
+}

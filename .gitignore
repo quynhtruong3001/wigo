@@ -1,0 +1,8 @@
+.opencode/
+.specify/
+bin/
+obj/
+appsettings.Development.json
+appsettings.json
+appsettings.Production.json
+*.sql

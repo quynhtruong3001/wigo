@@ -1,0 +1,117 @@
+namespace Wigo.Models;
+
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using Wigo.Models.Enums;
+
+public class Expense
+{
+    [Key]
+    public int Id { get; set; }
+
+    [Required]
+    public int ProjectId { get; set; }
+
+    [ForeignKey("ProjectId")]
+    public virtual Project Project { get; set; } = null!;
+
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal Amount { get; set; }
+
+    [Column(TypeName = "nchar(3)")]
+    public string Currency { get; set; } = "VNĐ";
+
+    [StringLength(500)]
+    public string? Description { get; set; }
+
+    [StringLength(200)]
+    public string? ReceiptUrl { get; set; }
+    [StringLength(100)]
+    public string? DocumentType { get; set; } = "Hóa đơn / biên nhận";
+
+    [Column(TypeName = "nvarchar(MAX)")]
+    public string? OcrData { get; set; }
+
+    [Required]
+    public ExpenseStatus Status { get; set; }
+
+    [Required]
+    public DateTime CreatedDate { get; set; }
+
+    [ForeignKey("CreatedByUserId")]
+    public string? CreatedByUserId { get; set; }
+
+    public virtual User? CreatedByUser { get; set; }
+
+    // ---- WIGO UI fields (see tranbaoanh lib/demo-types.ts → Expense) ----
+
+    [StringLength(100)]
+    public string? SubmitterName { get; set; }
+
+    [StringLength(100)]
+    public string? PayerName { get; set; }
+
+    /// <summary>Đơn vị bán hàng / nguồn thu.</summary>
+    [StringLength(200)]
+    public string? Vendor { get; set; }
+
+    [StringLength(100)]
+    public string? InvoiceNumber { get; set; }
+
+    /// <summary>Budget category name (BudgetCategory.Name) or income source label.</summary>
+    [StringLength(100)]
+    public string? Category { get; set; }
+
+    [StringLength(150)]
+    public string? FundingSourceName { get; set; }
+
+    [StringLength(200)]
+    public string? Activity { get; set; }
+
+    /// <summary>Date/time printed on the receipt (CreatedDate is when it was submitted).</summary>
+    public DateTime? TransactionDate { get; set; }
+
+    /// <summary>Comma separated: transfer,invoice,ecommerce,invoice_pdf</summary>
+    [StringLength(100)]
+    public string? EvidenceKinds { get; set; }
+
+    /// <summary>All uploaded files, separated by '|'. ReceiptUrl keeps the first one.</summary>
+    [Column(TypeName = "nvarchar(MAX)")]
+    public string? EvidenceUrls { get; set; }
+
+    /// <summary>JSON array of { name, quantity, unitPrice }.</summary>
+    [Column(TypeName = "nvarchar(MAX)")]
+    public string? ItemsJson { get; set; }
+
+    /// <summary>Note from the finance lead shown to the submitter.</summary>
+    [StringLength(500)]
+    public string? ReviewNote { get; set; }
+
+    /// <summary>none | duplicate | budget | category | missing</summary>
+    [StringLength(20)]
+    public string? Risk { get; set; }
+
+    // ---- Traceability ("Nhật ký truy vết") ----
+
+    /// <summary>Submitted through "Không có minh chứng" (manual / voice entry).</summary>
+    public bool NoEvidence { get; set; }
+
+    [StringLength(500)]
+    public string? NoEvidenceReason { get; set; }
+
+    /// <summary>Ai nhận tiền: the payee of a khoản chi, or the person who received a khoản thu.</summary>
+    [StringLength(150)]
+    public string? RecipientName { get; set; }
+
+    [StringLength(150)]
+    public string? ReviewedByName { get; set; }
+
+    [StringLength(450)]
+    public string? ReviewedByUserId { get; set; }
+
+    /// <summary>UTC.</summary>
+    public DateTime? ReviewedAt { get; set; }
+
+    [StringLength(45)]
+    public string? SubmitterIp { get; set; }
+}

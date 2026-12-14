@@ -1,0 +1,175 @@
+@model Wigo.ViewModels.WigoSponsorReportVm
+@*
+    Báo cáo riêng cho một nhà tài trợ — logo tổ chức, con dấu và chữ ký nằm ở trang này
+    (thay cho "gắn logo / đóng dấu" trên báo cáo chung). Free: luôn có watermark.
+    "In / Lưu PDF" uses the browser's print dialog with the A4 print styles below.
+*@
+@{
+    var p = Model.Project;
+    var s = Model.Source;
+    var b = Model.Branding;
+    ViewData["Title"] = $"Báo cáo cho {s.Name}";
+    Layout = "_Layout";
+    var origin = $"{Context.Request.Scheme}://{Context.Request.Host}";
+    var portalUrl = $"{origin}/p/{p.Id}";
+    var remaining = s.Amount - s.Spent;
+    var byCategory = Model.Expenses.GroupBy(e => e.Category).Select(g => (Name: g.Key, Total: g.Sum(e => e.Amount), Count: g.Count())).OrderByDescending(x => x.Total).ToList();
+    var initials = string.Concat(b.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(w => char.ToUpperInvariant(w[0])));
+}
+@section Head {
+    <style>
+        @@page { size: A4; margin: 14mm; }
+        @@media print {
+            body { background: #fff !important; }
+            .sponsor-sheet { box-shadow: none !important; border: 0 !important; margin: 0 !important; max-width: none !important; padding: 0 !important; }
+        }
+    </style>
+}
+
+<main class="min-h-screen bg-[#f4f1f8] px-4 py-6 print:bg-white print:p-0 sm:py-10">
+    <div class="mx-auto mb-5 flex max-w-[860px] flex-col justify-between gap-3 print:hidden sm:flex-row sm:items-center">
+        <a asp-action="Report" asp-route-id="@p.Id" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Về Báo cáo</a>
+        <div class="flex flex-wrap gap-2">
+            @if (Model.CanEdit)
+            {
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('brandingDialog').showModal()"><i data-lucide="stamp"></i> Logo &amp; con dấu</button>
+            }
+            @if (!WigoPlan.ForcesWatermark)
+            {
+                <a asp-action="SponsorReport" asp-route-id="@p.Id" asp-route-sourceId="@s.Id" asp-route-watermark="@((!Model.Watermark).ToString().ToLowerInvariant())" class="btn btn-outline"><i data-lucide="droplet"></i> @(Model.Watermark ? "Bỏ watermark" : "Thêm watermark")</a>
+            }
+            <button type="button" class="btn btn-primary" onclick="window.print()"><i data-lucide="printer"></i> In / Lưu PDF</button>
+        </div>
+    </div>
+    @if (WigoPlan.ForcesWatermark)
+    {
+        <p class="mx-auto mb-4 max-w-[860px] rounded-lg bg-brand-cream px-4 py-2.5 text-[11px] text-[#6b3a08] print:hidden">@WigoPlan.Label: báo cáo luôn có watermark WIGO. Gói Pro/Business có thể xuất bản không watermark.</p>
+    }
+
+    <article class="sponsor-sheet relative mx-auto max-w-[860px] overflow-hidden rounded-2xl border bg-white p-8 text-brand-ink shadow-[0_20px_60px_rgb(55_27_92/10%)] sm:p-12">
+        @if (Model.Watermark)
+        {
+            <div class="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-around" aria-hidden="true">
+                @for (var i = 0; i < 3; i++)
+                {
+                    <span class="-rotate-[28deg] text-[54px] font-extrabold whitespace-nowrap text-primary/[0.06] sm:text-[72px]">WIGO · BẢN MIỄN PHÍ</span>
+                }
+            </div>
+        }
+
+        <div class="relative z-10">
+            <header class="flex items-start justify-between gap-6 border-b-2 border-primary pb-6">
+                <div class="flex items-center gap-4">
+                    @if (!string.IsNullOrWhiteSpace(b.LogoUrl))
+                    {
+                        <img src="@b.LogoUrl" alt="Logo @b.Name" class="h-16 w-16 rounded-lg object-contain" />
+                    }
+                    else
+                    {
+                        <span class="grid h-16 w-16 place-items-center rounded-lg bg-secondary text-lg font-bold text-primary">@initials</span>
+                    }
+                    <div><p class="text-lg font-bold tracking-[-0.02em]">@b.Name</p><p class="text-xs text-muted-foreground">@p.Name</p></div>
+                </div>
+                <div class="text-right"><p class="text-[10px] font-bold tracking-[0.08em] text-muted-foreground uppercase">Báo cáo sử dụng tài trợ</p><p class="mt-1 text-xs">Ngày lập: @Model.GeneratedAt.ToString("dd/MM/yyyy")</p><p class="text-xs text-muted-foreground">Số liệu đến @Model.GeneratedAt.ToString("HH:mm dd/MM")</p></div>
+            </header>
+
+            <section class="mt-7">
+                <p class="text-sm">Kính gửi: <strong class="text-base">@s.Name</strong></p>
+                <p class="mt-2 text-[13px] leading-6 text-muted-foreground">@b.Name trân trọng báo cáo việc sử dụng khoản tài trợ cho dự án <strong class="text-brand-ink">@p.Name</strong> (@p.Period@(string.IsNullOrWhiteSpace(p.Location) ? "" : ", " + p.Location)). Báo cáo chỉ gồm các khoản chi đã được ghi nhận và được chi từ nguồn tài trợ của Quý đơn vị.</p>
+            </section>
+
+            <section class="mt-6 grid grid-cols-3 gap-3">
+                @foreach (var (label, value) in new[] { ("Số tiền tài trợ", s.Amount), ("Đã sử dụng", s.Spent), ("Còn lại", remaining) })
+                {
+                    <div class="rounded-xl border border-primary/15 p-4"><p class="text-[10px] font-bold tracking-[0.06em] text-muted-foreground uppercase">@label</p><p class="money mt-1.5 text-lg font-bold">@WigoUi.Money(value)</p></div>
+                }
+            </section>
+
+            <section class="mt-7">
+                <h2 class="text-[13px] font-bold tracking-[0.04em] text-primary uppercase">1. Sử dụng theo hạng mục</h2>
+                <table class="mt-3 w-full border-collapse text-[12px]">
+                    <thead><tr class="border-b-2 border-primary/20 text-left text-[10px] text-muted-foreground uppercase"><th class="py-2">Hạng mục</th><th class="py-2 text-right">Số khoản</th><th class="py-2 text-right">Số tiền</th><th class="py-2 text-right">Tỷ lệ</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in byCategory)
+                        {
+                            <tr class="border-b border-primary/10"><td class="py-2 font-medium">@c.Name</td><td class="py-2 text-right">@c.Count</td><td class="money py-2 text-right font-semibold">@WigoUi.Money(c.Total)</td><td class="py-2 text-right">@WigoUi.Percent(c.Total, s.Amount)%</td></tr>
+                        }
+                        @if (!byCategory.Any())
+                        {
+                            <tr><td colspan="4" class="py-4 text-center text-muted-foreground">Chưa có khoản chi nào được ghi nhận từ nguồn này.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+
+            <section class="mt-7">
+                <h2 class="text-[13px] font-bold tracking-[0.04em] text-primary uppercase">2. Chi tiết khoản chi &amp; bằng chứng</h2>
+                <table class="mt-3 w-full border-collapse text-[11px]">
+                    <thead><tr class="border-b-2 border-primary/20 text-left text-[10px] text-muted-foreground uppercase"><th class="py-2">Mã · Ngày</th><th class="py-2">Nội dung</th><th class="py-2">Người nhận tiền</th><th class="py-2 text-right">Số tiền</th><th class="py-2 text-right">Bằng chứng</th></tr></thead>
+                    <tbody>
+                        @foreach (var e in Model.Expenses)
+                        {
+                            <tr class="border-b border-primary/10 align-top">
+                                <td class="py-2"><strong>@e.Code</strong><br /><span class="text-muted-foreground">@e.Date</span></td>
+                                <td class="py-2">@e.Title<br /><span class="text-muted-foreground">@e.Category · duyệt bởi @(e.ReviewedBy ?? "người phụ trách")</span></td>
+                                <td class="py-2">@e.Recipient</td>
+                                <td class="money py-2 text-right font-semibold">@WigoUi.Money(e.Amount)</td>
+                                <td class="py-2 text-right">@if (e.NoEvidence){<span class="text-warning">Không có chứng từ</span>}else{<a href="@origin/Portal/Expense/@e.Id" class="font-semibold text-primary underline">@(Math.Max(e.Evidence.Count, e.EvidenceUrls.Count)) file</a>}</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot><tr><td colspan="3" class="py-2 text-right font-semibold">Tổng</td><td class="money py-2 text-right font-bold">@WigoUi.Money(Model.Expenses.Sum(e => e.Amount))</td><td></td></tr></tfoot>
+                </table>
+                <div class="mt-4 flex items-center gap-4 rounded-xl bg-[#faf8fc] p-4">
+                    <div data-qr="@portalUrl" data-qr-size="76" data-qr-color="#452968" class="h-[76px] w-[76px] shrink-0"></div>
+                    <p class="text-[11px] leading-5 text-muted-foreground">Quét mã hoặc mở <strong class="text-brand-ink">@portalUrl</strong> để xem Cổng minh bạch luôn cập nhật và ảnh chứng từ của từng khoản.</p>
+                </div>
+            </section>
+
+            <section class="mt-10 grid grid-cols-2 gap-8">
+                <div class="text-[11px] leading-5 text-muted-foreground"><p class="font-semibold text-brand-ink">Ghi chú</p><p>Số liệu được tổng hợp tự động từ sổ Thu · Chi của WIGO; mỗi khoản đều có lịch sử nộp, duyệt và người nhận tiền.</p></div>
+                <div class="text-center">
+                    <p class="text-[11px] font-bold tracking-[0.06em] uppercase">Xác nhận của @b.Name</p>
+                    <div class="relative mx-auto mt-2 grid h-32 place-items-center">
+                        @if (!string.IsNullOrWhiteSpace(b.StampUrl))
+                        {
+                            <img src="@b.StampUrl" alt="Con dấu" class="absolute h-32 w-32 object-contain opacity-90" />
+                        }
+                        else
+                        {
+                            <span class="grid h-28 w-28 place-items-center rounded-full border-[3px] border-double border-[#c0392b]/70 p-2 text-center text-[9px] leading-3 font-bold text-[#c0392b]/80 uppercase">@b.Name<br />✓ Đã xác nhận<br />@Model.GeneratedAt.ToString("dd/MM/yyyy")</span>
+                        }
+                    </div>
+                    <p class="text-sm font-bold">@(b.SignerName ?? "Người phụ trách tài chính")</p>
+                    <p class="text-[11px] text-muted-foreground">@(b.SignerTitle ?? "Trưởng ban tài chính")</p>
+                </div>
+            </section>
+
+            <footer class="mt-10 border-t pt-3 text-center text-[10px] text-muted-foreground">@(Model.Watermark ? "Tạo bằng WIGO — Gói Free (có watermark)" : $"Tạo bằng WIGO — {WigoPlan.Label}")</footer>
+        </div>
+    </article>
+</main>
+
+@if (Model.CanEdit)
+{
+    <dialog id="brandingDialog" class="ui-dialog" aria-labelledby="brandingTitle" onclick="if (event.target === this) this.close()">
+        <form asp-action="SaveBranding" asp-route-id="@p.Id" asp-route-sourceId="@s.Id" method="post" enctype="multipart/form-data" class="grid gap-4">
+            <div class="flex flex-col gap-2"><h2 id="brandingTitle" class="ui-dialog-title">Logo, con dấu &amp; người ký</h2><p class="ui-dialog-desc">Áp dụng cho mọi báo cáo nhà tài trợ của tổ chức.</p></div>
+            <div class="space-y-2"><label class="label">Tên tổ chức</label><input name="Name" class="input" value="@b.Name" /></div>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div class="space-y-2"><label class="label">Logo (PNG/JPG/SVG)</label><input name="logo" type="file" accept="image/*" class="block w-full text-xs" /></div>
+                <div class="space-y-2"><label class="label">Con dấu / chữ ký (PNG nền trong)</label><input name="stamp" type="file" accept="image/*" class="block w-full text-xs" /></div>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div class="space-y-2"><label class="label">Người ký</label><input name="SignerName" class="input" value="@b.SignerName" placeholder="Trần Bảo Anh" data-voice="text" /></div>
+                <div class="space-y-2"><label class="label">Chức vụ</label><input name="SignerTitle" class="input" value="@b.SignerTitle" placeholder="Trưởng ban tài chính" data-voice="text" /></div>
+            </div>
+            @if (!WigoPlan.ForcesWatermark)
+            {
+                <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="ReportWatermark" value="true" class="accent-primary" @(b.ReportWatermark ? "checked" : "") /> Mặc định gắn watermark</label>
+            }
+            <div class="ui-dialog-footer"><button type="button" class="btn btn-outline" onclick="this.closest('dialog').close()">Hủy</button><button type="submit" class="btn btn-primary">Lưu</button></div>
+        </form>
+        <button type="button" class="btn btn-ghost btn-icon-sm absolute top-2 right-2" onclick="this.closest('dialog').close()" aria-label="Close"><i data-lucide="x"></i></button>
+    </dialog>
+}

@@ -1,0 +1,114 @@
+@model Wigo.ViewModels.ExpenseReviewViewModel
+@*
+    Approval page — same approval panel as <ExpenseReview /> (components/product/admin-views.tsx).
+*@
+@{
+    ViewData["Title"] = "Duyệt giao dịch";
+    Layout = "_DashboardLayout";
+    var isIncome = Model.Amount > 0;
+    var transactionLabel = isIncome ? "khoản thu" : "khoản chi";
+    var current = Model.NewStatus == 0 ? ExpenseStatus.Recorded : Model.NewStatus;
+}
+
+<div class="flex flex-col justify-between gap-5 border-b border-primary/10 pb-6 lg:flex-row lg:items-end">
+    <div class="max-w-3xl">
+        <p class="eyebrow mb-2 text-primary">@WigoUi.Code(Model.Id) · @Model.CreatedDateFormatted</p>
+        <h1 class="text-balance text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink sm:text-[34px]">@(string.IsNullOrWhiteSpace(Model.Description) ? "Duyệt giao dịch" : Model.Description)</h1>
+        <p class="mt-2 max-w-2xl text-[13px] leading-5 text-muted-foreground">Dự án: @Model.ProjectName</p>
+    </div>
+    <div class="flex shrink-0 flex-wrap gap-2">
+        <partial name="_ExpenseStatusBadge" model="Model.Status" />
+        <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline btn-sm"><i data-lucide="eye"></i> Xem chứng từ</a>
+    </div>
+</div>
+
+<div class="mt-7 grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_380px]">
+    <section>
+        <div>
+            <h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Dữ liệu trích xuất</h2>
+            <p class="mt-1 text-xs leading-5 text-muted-foreground">Đối chiếu với chứng từ gốc.</p>
+        </div>
+        <div class="mt-4 grid gap-4 rounded-2xl border border-primary/10 bg-card p-5 shadow-[0_14px_36px_rgb(55_27_92/6%)] sm:grid-cols-2">
+            <div><p class="text-[11px] font-medium text-muted-foreground">Dự án</p><p class="mt-1 text-sm font-semibold text-brand-ink">@Model.ProjectName</p></div>
+            <div><p class="text-[11px] font-medium text-muted-foreground">Trạng thái hiện tại</p><p class="mt-1 text-sm font-semibold text-brand-ink">@WigoUi.StatusLabel(Model.Status)</p></div>
+            <div class="sm:col-span-2"><p class="text-[11px] font-medium text-muted-foreground">Nội dung</p><p class="mt-1 text-sm font-semibold whitespace-pre-wrap text-brand-ink">@Model.Description</p></div>
+            <div><p class="text-[11px] font-medium text-muted-foreground">Loại giao dịch</p><p class="mt-1 text-sm font-semibold text-brand-ink">@(isIncome ? "Khoản thu" : "Khoản chi")</p></div>
+            <div><p class="text-[11px] font-medium text-muted-foreground">Ngày gửi</p><p class="mt-1 text-sm font-semibold text-brand-ink">@Model.CreatedDateFormatted</p></div>
+            <div class="border-t pt-4 sm:col-span-2">
+                <p class="text-[11px] font-medium text-muted-foreground">Tổng tiền</p>
+                <p class="money mt-1 text-2xl font-semibold text-brand-ink">@WigoUi.Money(Math.Abs(Model.Amount))</p>
+            </div>
+        </div>
+    </section>
+
+    <aside class="xl:sticky xl:top-24 xl:self-start">
+        <form asp-action="Review" asp-controller="Expenses" asp-route-id="@Model.Id" method="post" id="reviewForm" class="soft-card block p-5">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <p class="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">Phê duyệt</p>
+                    <h2 class="mt-2 text-lg font-semibold text-brand-ink">Xử lý giao dịch</h2>
+                </div>
+                <span class="grid h-10 w-10 place-items-center rounded-lg bg-secondary text-primary"><i data-lucide="clipboard-check" class="size-5"></i></span>
+            </div>
+
+            <div asp-validation-summary="All" class="mt-4 rounded-lg border border-destructive/15 bg-danger-soft p-3 text-[11px] text-destructive"></div>
+
+            <input asp-for="Id" type="hidden" />
+            <input asp-for="NewStatus" type="hidden" id="NewStatusInput" value="@current" />
+            <input asp-for="ProjectName" type="hidden" />
+            <input asp-for="Currency" type="hidden" />
+            <input asp-for="StatusLabel" type="hidden" />
+            <input asp-for="CreatedDateFormatted" type="hidden" />
+            <input asp-for="Amount" type="hidden" />
+
+            <div class="mt-5 grid grid-cols-3 gap-2">
+                <button type="button" data-decision="@ExpenseStatus.Recorded"><i data-lucide="check"></i>Duyệt</button>
+                <button type="button" data-decision="@ExpenseStatus.NeedsMore"><i data-lucide="upload"></i>Bổ sung</button>
+                <button type="button" data-decision="@ExpenseStatus.Rejected" data-danger="1"><i data-lucide="x"></i>Từ chối</button>
+            </div>
+
+            <div class="mt-5 space-y-2">
+                <label class="label" for="lead-note">Ghi chú cho người gửi</label>
+                <textarea id="lead-note" name="Description" class="textarea" placeholder="Không bắt buộc"></textarea>
+            </div>
+
+            <button type="submit" id="decisionSubmit" class="btn btn-primary btn-lg mt-4 w-full"><i data-lucide="circle-check"></i> <span>Phê duyệt &amp; ghi nhận</span></button>
+            <p class="mt-3 text-center text-[10px] leading-4 text-muted-foreground">Quyết định này sẽ được lưu vào lịch sử giao dịch.</p>
+        </form>
+    </aside>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var form = document.getElementById('reviewForm');
+            var label = @Json.Serialize(transactionLabel);
+            var decisions = {
+                Recorded: { text: 'Phê duyệt & ghi nhận', variant: 'btn-primary', placeholder: 'Không bắt buộc', note: 'Người phụ trách đã kiểm tra và chấp nhận ' + label + '.' },
+                NeedsMore: { text: 'Gửi yêu cầu bổ sung', variant: 'btn-primary', placeholder: 'Nêu rõ ảnh hoặc thông tin cần bổ sung...', note: 'Vui lòng bổ sung ảnh rõ hơn để người phụ trách kiểm tra.' },
+                Rejected: { text: 'Xác nhận từ chối', variant: 'btn-destructive', placeholder: 'Không bắt buộc', note: 'Giao dịch không thuộc phạm vi dự án.' }
+            };
+            var base = 'flex flex-col items-center gap-1.5 rounded-xl border px-2 py-3 text-[11px] font-semibold transition [&_svg]:h-4 [&_svg]:w-4 ';
+            function select(value) {
+                if (!decisions[value]) value = 'Recorded';
+                document.getElementById('NewStatusInput').value = value;
+                form.querySelectorAll('[data-decision]').forEach(function (btn) {
+                    var active = btn.dataset.decision === value;
+                    btn.className = base + (active ? (btn.dataset.danger ? 'border-destructive/40 bg-danger-soft text-destructive' : 'border-primary/35 bg-secondary text-primary') : 'bg-background text-muted-foreground hover:border-primary/25');
+                });
+                var d = decisions[value], submit = document.getElementById('decisionSubmit');
+                submit.className = 'btn btn-lg mt-4 w-full ' + d.variant;
+                submit.querySelector('span').textContent = d.text;
+                document.getElementById('lead-note').placeholder = d.placeholder;
+            }
+            form.querySelectorAll('[data-decision]').forEach(function (btn) {
+                btn.addEventListener('click', function () { select(btn.dataset.decision); });
+            });
+            form.addEventListener('submit', function () {
+                var note = document.getElementById('lead-note');
+                if (!note.value.trim()) note.value = decisions[document.getElementById('NewStatusInput').value].note;
+            });
+            select(document.getElementById('NewStatusInput').value);
+        })();
+    </script>
+}

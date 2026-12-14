@@ -1,0 +1,28 @@
+@model Wigo.ViewModels.RegisterViewModel
+@* Port of <AdminLogin /> — register mode (components/product/launcher.tsx) *@
+@{
+    ViewData["Title"] = "Tạo tài khoản";
+    Layout = "_AuthLayout";
+}
+<form asp-action="Register" asp-controller="Account" method="post" class="rounded-[28px] border border-primary/10 bg-card/92 p-5 shadow-[0_28px_80px_rgb(55_27_92/13%)] backdrop-blur-xl sm:p-8" onsubmit="this.ConfirmPassword.value = this.Password.value">
+    <div class="text-center">
+        <span class="brand-gradient mx-auto grid h-12 w-12 place-items-center rounded-2xl text-white shadow-[0_12px_26px_rgb(91_45_170/22%)]"><i data-lucide="user-plus"></i></span>
+        <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink sm:text-[28px]">Tạo tài khoản WIGO</h1>
+        <p class="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">Tạo không gian quản lý cho tổ chức của bạn.</p>
+    </div>
+
+    <button type="button" class="btn btn-outline btn-lg mt-7 w-full bg-white hover:bg-white" onclick="wigoToast('Chưa bật đăng ký Google', 'Hãy dùng email và mật khẩu, hoặc nhờ quản trị viên cấu hình Google.', 'neutral')"><partial name="~/Views/Account/_GoogleMark.cshtml" /> Đăng ký bằng Google</button>
+    <div class="my-5 flex items-center gap-3"><span class="h-px flex-1 bg-border"></span><span class="text-[11px] font-medium text-muted-foreground">hoặc dùng email</span><span class="h-px flex-1 bg-border"></span></div>
+
+    <div asp-validation-summary="All" class="mb-4 rounded-xl border border-destructive/15 bg-danger-soft p-3 text-xs leading-5 text-destructive"></div>
+    <div class="space-y-4">
+        <div class="space-y-2"><label class="label" for="name">Tên của bạn</label><input id="name" name="Name" autocomplete="name" value="@Model.Name" placeholder="Nguyễn Bảo Anh" class="input" required /></div>
+        <div class="space-y-2"><label class="label" for="email">Email</label><div class="relative"><i data-lucide="mail" class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"></i><input id="email" name="Email" type="email" autocomplete="email" value="@Model.Email" placeholder="tenban@email.com" class="input pl-10" required /></div></div>
+        <div class="space-y-2"><div class="flex items-center justify-between gap-3"><label class="label" for="password">Mật khẩu</label></div><div class="relative"><i data-lucide="lock-keyhole" class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"></i><input id="password" name="Password" type="password" autocomplete="new-password" placeholder="Tối thiểu 8 ký tự" class="input pl-10" minlength="8" required /></div></div>
+        <input type="hidden" name="ConfirmPassword" />
+        <input type="hidden" name="Role" value="FinanceLead" />
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-lg mt-6 w-full"><i data-lucide="user-plus"></i> Tạo tài khoản</button>
+    <div class="mt-5 text-center text-xs text-muted-foreground"><a asp-action="Login" class="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline"><i data-lucide="arrow-left" class="size-[13px]"></i> Quay lại đăng nhập</a></div>
+</form>

@@ -1,0 +1,25 @@
+@model Wigo.ViewModels.WigoEditProjectInput
+@*
+    Full-page version of <EditProjectDialog /> (Projects/Details opens it as a dialog).
+*@
+@{
+    ViewData["Title"] = "Sửa thông tin dự án";
+    Layout = "_DashboardLayout";
+    ViewBag.ProjectId = Model.Id;
+    ViewBag.ProjectName = Model.Name;
+    ViewBag.ProjectTab = "overview";
+}
+<div class="mx-auto max-w-lg">
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="relative grid w-full gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10">
+        <div class="flex flex-col gap-2"><h1 class="ui-dialog-title">Sửa thông tin dự án</h1><p class="ui-dialog-desc">Cập nhật tên và thời gian thực hiện.</p></div>
+        <div class="grid gap-4 py-2">
+            <div class="space-y-2"><label class="label">Tên dự án</label><input name="Name" class="input" value="@Model.Name" /></div>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div class="space-y-2"><label class="label">Ngày bắt đầu</label><input name="StartDate" class="input" value="@Model.StartDate" /></div>
+                <div class="space-y-2"><label class="label">Ngày kết thúc</label><input name="EndDate" class="input" value="@Model.EndDate" /></div>
+            </div>
+            <div class="space-y-2"><label class="label">Ngưỡng duyệt (₫)</label><input name="ApprovalThreshold" class="input" inputmode="numeric" value="@Model.ApprovalThreshold" /></div>
+        </div>
+        <div class="ui-dialog-footer"><a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline">Hủy</a><button type="submit" class="btn btn-primary">Lưu thay đổi</button></div>
+    </form>
+</div>

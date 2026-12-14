@@ -1,0 +1,51 @@
+@*
+    Toast — port of <Toast /> in components/product/shared.tsx.
+    Shows TempData["SuccessMessage"] / ["WarningMessage"] / ["ErrorMessage"] (set by controllers) and
+    exposes window.wigoToast(title, detail, tone) for client-side feedback (tone: success | warning | neutral).
+*@
+@{
+    string? title = null; string? detail = null; var tone = "success";
+    if (TempData["SuccessMessage"] is string s && !string.IsNullOrWhiteSpace(s)) { title = s; }
+    else if (TempData["WarningMessage"] is string w && !string.IsNullOrWhiteSpace(w)) { title = w; tone = "warning"; }
+    else if (TempData["ErrorMessage"] is string e && !string.IsNullOrWhiteSpace(e)) { title = e; tone = "warning"; }
+    if (TempData["ToastDetail"] is string d) { detail = d; }
+    if (TempData["ToastTitle"] is string tt && !string.IsNullOrWhiteSpace(tt)) { title = tt; tone = TempData["ToastTone"] as string ?? "success"; }
+}
+<div id="wigoToast" role="status" aria-live="polite" class="pointer-events-none fixed top-4 right-4 z-[100] w-[calc(100%-2rem)] max-w-sm"></div>
+<script>
+    window.wigoToast = function (title, detail, tone) {
+        tone = tone || 'success';
+        var host = document.getElementById('wigoToast');
+        if (!host) return;
+        var iconName = tone === 'warning' ? 'triangle-alert' : tone === 'neutral' ? 'rotate-ccw' : 'check';
+        var iconTone = tone === 'warning' ? 'bg-warning-soft text-warning' : tone === 'neutral' ? 'bg-muted text-muted-foreground' : 'bg-success-soft text-success';
+        var el = document.createElement('div');
+        el.className = 'pointer-events-auto flex items-start gap-3 rounded-2xl border border-primary/10 bg-card p-4 shadow-[0_18px_55px_rgb(40_26_61/18%)]';
+        el.style.animation = 'toast-in 180ms ease-out';
+        var icon = document.createElement('span');
+        icon.className = 'grid h-9 w-9 shrink-0 place-items-center rounded-md ' + iconTone;
+        icon.innerHTML = '<i data-lucide="' + iconName + '" class="size-[17px]"></i>';
+        var body = document.createElement('div');
+        body.className = 'min-w-0';
+        var t = document.createElement('p'); t.className = 'text-sm font-semibold text-brand-ink'; t.textContent = title;
+        body.appendChild(t);
+        if (detail) { var p = document.createElement('p'); p.className = 'mt-1 text-xs leading-5 text-muted-foreground'; p.textContent = detail; body.appendChild(p); }
+        el.appendChild(icon); el.appendChild(body);
+        host.innerHTML = ''; host.appendChild(el);
+        if (window.wigoIcons) window.wigoIcons();
+        clearTimeout(window.__wigoToastTimer);
+        window.__wigoToastTimer = setTimeout(function () { host.innerHTML = ''; }, 2600);
+    };
+    window.wigoCopy = function (value, label) {
+        var done = function () { window.wigoToast('Đã sao chép ' + (label || 'đường dẫn'), 'Đã lưu vào bộ nhớ tạm.', 'success'); };
+        try { navigator.clipboard.writeText(value).then(done, done); } catch (e) { done(); }
+    };
+</script>
+@if (title != null)
+{
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            window.wigoToast(@Json.Serialize(title), @Json.Serialize(detail), @Json.Serialize(tone));
+        });
+    </script>
+}

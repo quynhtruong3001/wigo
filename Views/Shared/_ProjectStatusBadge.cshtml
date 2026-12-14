@@ -1,0 +1,11 @@
+@model string
+@* Port of <ProjectStatusBadge /> — model: "active" | "preparing" | "archived" *@
+@{
+    var (label, css) = Model switch
+    {
+        "active" => ("Đang chạy", "border-[#bbdfd1] bg-success-soft text-success"),
+        "preparing" => ("Chuẩn bị", "border-[#c9d7e7] bg-info-soft text-info"),
+        _ => ("Đã lưu trữ", "border-[#ddd8cf] bg-[#f3f1ed] text-[#625c53]")
+    };
+}
+<span class="badge badge-outline h-6 rounded-md px-2 text-[11px] font-semibold @css">@label</span>

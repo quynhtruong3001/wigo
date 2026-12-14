@@ -1,0 +1,272 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using Wigo.Helpers;
+using Wigo.Models.Enums;
+using Wigo.ViewModels;
+
+namespace Wigo.Services.Rules;
+
+public record LedgerEvidence(string Url, string Kind, string Label, bool IsPdf);
+
+public record LedgerItem(int Id, string Code, string Title, string Date, decimal Amount, bool IsIncome, string Vendor, string Category,
+    string StatusLabel, string DetailUrl, bool NoEvidence, IReadOnlyList<LedgerEvidence> Evidence, IReadOnlyList<string> Flags);
+
+public record LedgerGroup(string Label, decimal Total, int Count, bool IsIncome, IReadOnlyList<LedgerItem> Items);
+
+/// <summary>Every answer carries its transactions and a way to open their evidence.</summary>
+public record LedgerAnswer(string Text, IReadOnlyList<LedgerGroup> Groups, IReadOnlyList<string> Suggestions);
+
+/// <summary>How the answer links out (public portal vs. admin).</summary>
+public record LedgerLinks(Func<WigoExpense, string> Detail, Func<WigoExpense, int, string> Evidence);
+
+/// <summary>
+/// Chatbot tra cứu sổ Thu · Chi. Deterministic: the question is matched against categories, vendors,
+/// funding sources, months and a few intents, and the answer is computed from the ledger — never invented.
+/// </summary>
+public static class LedgerQuery
+{
+    private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
+    private static string M(decimal v) => v.ToString("#,0", Vi) + "₫";
+
+    private static readonly HashSet<string> Stop = new(new[]
+    {
+        "cho", "cua", "va", "the", "nao", "bao", "nhieu", "tien", "chi", "thu", "da", "duoc", "co", "khong", "la", "mot", "nhung",
+        "cac", "tong", "bao", "voi", "trong", "tai", "o", "em", "du", "an", "nay", "do", "gi", "ra", "vao", "het", "mua", "xem",
+        "hang", "muc", "tung", "khoan", "nao", "lon", "nhat", "con", "lai", "dau", "tu", "nhan", "dung", "giao", "dich", "nguon",
+    });
+
+    public static readonly string[] PublicSuggestions =
+    {
+        "Đã chi bao nhiêu cho từng hạng mục?",
+        "Tiền tài trợ đã nhận từ đâu?",
+        "Khoản chi nào lớn nhất?",
+        "Còn lại bao nhiêu tiền?",
+    };
+
+    public static readonly string[] AdminSuggestions =
+    {
+        "Giao dịch nào chờ lâu nhất?",
+        "Có khoản nào bất thường?",
+        "Đã chi bao nhiêu cho từng hạng mục?",
+        "Khoản nào không có chứng từ?",
+    };
+
+    /// <param name="admin">Admin sees every status and the rule-based flags; the public portal only recorded rows.</param>
+    public static LedgerAnswer Ask(string? question, WigoProject project, IReadOnlyList<WigoExpense> expenses, LedgerLinks links,
+        bool admin, IReadOnlyDictionary<int, List<AnomalyFlag>>? flags = null)
+    {
+        var q = Normalize(question ?? string.Empty);
+        var suggestions = admin ? AdminSuggestions : PublicSuggestions;
+        var scope = (admin ? expenses.Where(e => e.Status != ExpenseStatus.Rejected) : expenses.Where(e => e.Status == ExpenseStatus.Recorded)).ToList();
+        var recorded = scope.Where(e => e.Status == ExpenseStatus.Recorded).ToList();
+        string scopeNote = admin ? "" : " Chỉ tính các khoản đã được ban tổ chức ghi nhận.";
+
+        LedgerItem Item(WigoExpense e) => new(
+            e.Id, e.Code, e.Title, e.Date, e.Amount, e.IsIncome, e.Vendor, e.Category, WigoUi.StatusLabel(e.Status), links.Detail(e), e.NoEvidence,
+            e.NoEvidence ? Array.Empty<LedgerEvidence>() : Evidence(e, links),
+            admin && flags != null && flags.TryGetValue(e.Id, out var f) ? f.Where(x => x.IsAlert).Select(x => x.Title + ": " + x.Reason).ToList() : Array.Empty<string>());
+
+        LedgerGroup Group(string label, IEnumerable<WigoExpense> rows, bool? income = null)
+        {
+            var list = rows.OrderByDescending(e => e.TransactionDate).ToList();
+            return new LedgerGroup(label, list.Sum(e => e.Amount), list.Count, income ?? list.All(e => e.IsIncome) && list.Count > 0, list.Select(Item).ToList());
+        }
+
+        string Line(LedgerGroup g) => $"{g.Label}: {M(g.Total)}, gồm {g.Count} khoản";
+
+        if (string.IsNullOrWhiteSpace(q))
+            return new LedgerAnswer("Bạn muốn tra cứu khoản nào? Có thể hỏi theo hạng mục, nhà cung cấp, nguồn tài trợ hoặc tháng.", Array.Empty<LedgerGroup>(), suggestions);
+
+        // ---------- filters that narrow every intent ----------
+        var month = Regex.Match(q, @"thang\s*(\d{1,2})");
+        if (month.Success && int.TryParse(month.Groups[1].Value, out var m) && m is >= 1 and <= 12)
+        {
+            scope = scope.Where(e => e.TransactionDate.Month == m).ToList();
+            recorded = recorded.Where(e => e.TransactionDate.Month == m).ToList();
+            scopeNote = $" Trong tháng {m}." + scopeNote;
+        }
+
+        bool Has(params string[] words) => words.Any(w => Regex.IsMatch(q, $@"(^|\s){Regex.Escape(w)}(\s|$)"));
+        var wantsIncome = Has("thu", "tien vao", "tai tro", "nhan", "ung ho", "quyen gop", "doanh thu", "nguon");
+        var wantsCost = Has("chi", "tien ra", "mua", "thue", "da dung", "su dung", "tieu", "chi phi");
+
+        // ---------- admin-only intents ----------
+        if (admin)
+        {
+            if (Has("bat thuong", "canh bao", "rui ro", "nghi", "trung", "dang ngo", "gian lan"))
+            {
+                var flagged = scope.Where(e => flags != null && flags.TryGetValue(e.Id, out var f) && f.Any(x => x.IsAlert)).ToList();
+                var groups = flagged.GroupBy(e => flags![e.Id].First(x => x.IsAlert).Title)
+                    .Select(g => Group(g.Key, g)).OrderByDescending(g => g.Count).ToList();
+                var text = groups.Count == 0
+                    ? "Không có giao dịch nào vi phạm luật cảnh báo (ngân sách, trùng lặp, sát ngưỡng duyệt, nhà cung cấp lặp lại, ngoài thời gian dự án)."
+                    : $"Có {flagged.Count} giao dịch bị luật cảnh báo (mở từng nhóm để xem lý do):\n" + string.Join("\n", groups.Select(g => "• " + Line(g))) + ".";
+                return new LedgerAnswer(text, groups, suggestions);
+            }
+            if (Has("cho duyet", "cho", "lau nhat", "chua duyet", "hang cho"))
+            {
+                var pending = scope.Where(e => e.Status == ExpenseStatus.Pending).OrderBy(e => e.SubmittedAt).ToList();
+                var g = new LedgerGroup("Chờ duyệt (cũ nhất trước)", pending.Sum(e => e.Amount), pending.Count, false, pending.Select(Item).ToList());
+                var text = pending.Count == 0 ? "Không còn giao dịch chờ duyệt." : $"{pending.Count} giao dịch chờ duyệt. Lâu nhất: {pending[0].Code} “{pending[0].Title}” nộp lúc {pending[0].SubmittedText}.";
+                return new LedgerAnswer(text, pending.Count == 0 ? Array.Empty<LedgerGroup>() : new[] { g }, suggestions);
+            }
+            if (Has("bo sung", "can bo sung"))
+            {
+                var more = scope.Where(e => e.Status == ExpenseStatus.NeedsMore).ToList();
+                return new LedgerAnswer(more.Count == 0 ? "Không có giao dịch cần bổ sung." : $"{more.Count} giao dịch đang chờ người nộp bổ sung.",
+                    more.Count == 0 ? Array.Empty<LedgerGroup>() : new[] { Group("Cần bổ sung", more) }, suggestions);
+            }
+            if (Has("bao cao"))
+            {
+                var unresolved = scope.Where(e => e.IsUnresolved).ToList();
+                var text = unresolved.Count == 0
+                    ? $"Báo cáo đã sẵn sàng: {recorded.Count} giao dịch đã ghi nhận, không còn khoản chờ xử lý."
+                    : $"Còn {unresolved.Count} giao dịch chưa xử lý; báo cáo hiện chỉ gồm {recorded.Count} khoản đã ghi nhận.";
+                return new LedgerAnswer(text, unresolved.Count == 0 ? Array.Empty<LedgerGroup>() : new[] { Group("Chưa xử lý", unresolved) }, suggestions);
+            }
+        }
+
+        if (Has("khong co chung tu", "thieu chung tu", "khong chung tu", "nhap tay", "khong minh chung"))
+        {
+            var none = scope.Where(e => e.NoEvidence).ToList();
+            return new LedgerAnswer(none.Count == 0 ? "Tất cả giao dịch đều có chứng từ." : $"{none.Count} giao dịch được nhập tay, không kèm chứng từ.{scopeNote}",
+                none.Count == 0 ? Array.Empty<LedgerGroup>() : new[] { Group("Không có chứng từ", none) }, suggestions);
+        }
+
+        // ---------- entity matches ----------
+        var vendor = scope.Select(e => e.Vendor).Where(v => !string.IsNullOrWhiteSpace(v) && v != "—").Distinct()
+            .Select(v => (Name: v, Key: Normalize(v))).Where(v => v.Key.Length >= 3 && q.Contains(v.Key)).OrderByDescending(v => v.Key.Length).FirstOrDefault();
+        if (vendor.Name != null)
+        {
+            var rows = scope.Where(e => e.Vendor == vendor.Name).ToList();
+            var g = Group(vendor.Name, rows);
+            return new LedgerAnswer($"{Line(g)}.{scopeNote}", new[] { g }, suggestions);
+        }
+
+        var source = project.FundingSources.Select(f => (f.Name, Key: Normalize(f.Name))).Where(f => f.Key.Length >= 3 && q.Contains(f.Key)).FirstOrDefault();
+        if (source.Name != null)
+        {
+            var fs = project.FundingSources.First(f => f.Name == source.Name);
+            var rows = recorded.Where(e => !e.IsIncome && e.FundingSource == source.Name).ToList();
+            var g = Group($"Chi từ {source.Name}", rows, false);
+            return new LedgerAnswer($"{source.Name} tài trợ {M(fs.Amount)}; đã sử dụng {M(g.Total)} qua {g.Count} khoản, còn {M(fs.Amount - g.Total)}.{scopeNote}", new[] { g }, suggestions);
+        }
+
+        var categoryNames = scope.Select(e => e.Category).Concat(project.Categories.Select(c => c.Name)).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToList();
+        var matched = categoryNames
+            .Select(c => (Name: c, Score: Score(q, c)))
+            .Where(x => x.Score > 0).OrderByDescending(x => x.Score).ToList();
+        if (matched.Count > 0)
+        {
+            var best = matched[0].Score;
+            var groups = matched.Where(x => x.Score == best).Select(x => Group(x.Name, scope.Where(e => e.Category == x.Name))).ToList();
+            var lines = groups.Select(g =>
+            {
+                var cat = project.Categories.FirstOrDefault(c => c.Name == g.Label);
+                return cat == null || g.IsIncome ? Line(g) : $"{Line(g)} (ngân sách {M(cat.Total)}, còn {M(Math.Max(0, cat.Total - g.Items.Where(i => i.StatusLabel == WigoUi.StatusLabel(ExpenseStatus.Recorded)).Sum(i => i.Amount)))})";
+            });
+            return new LedgerAnswer(string.Join("\n", lines) + "." + scopeNote, groups, suggestions);
+        }
+
+        // ---------- transaction titles / item names ("bánh trung thu", "poster") ----------
+        var significant = q.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length >= 3 && !Stop.Contains(w)).Distinct().ToList();
+        var titleHits = scope.Where(e =>
+        {
+            var text = Normalize(e.Title + " " + string.Join(" ", e.Items.Select(i => i.Name)));
+            var words = text.Split(' ');
+            return (q.Length >= 4 && text.Contains(q)) || (significant.Count >= 2 && significant.Count(w => words.Contains(w)) >= 2);
+        }).ToList();
+        if (titleHits.Count > 0)
+        {
+            var g = Group($"Khớp “{question!.Trim()}”", titleHits);
+            return new LedgerAnswer($"{Line(g)}.{scopeNote}", new[] { g }, suggestions);
+        }
+
+        // ---------- intents over the whole ledger ----------
+        if (Has("lon nhat", "cao nhat", "nhieu nhat", "dat nhat"))
+        {
+            var top = scope.Where(e => wantsIncome && !wantsCost ? e.IsIncome : !e.IsIncome).OrderByDescending(e => e.Amount).Take(5).ToList();
+            var g = new LedgerGroup(wantsIncome && !wantsCost ? "Khoản thu lớn nhất" : "Khoản chi lớn nhất", top.Sum(e => e.Amount), top.Count, wantsIncome && !wantsCost, top.Select(Item).ToList());
+            var text = top.Count == 0 ? "Chưa có giao dịch phù hợp." : $"Lớn nhất là {top[0].Code} “{top[0].Title}”: {M(top[0].Amount)}.{scopeNote}";
+            return new LedgerAnswer(text, top.Count == 0 ? Array.Empty<LedgerGroup>() : new[] { g }, suggestions);
+        }
+
+        if (Has("gan day", "moi nhat", "vua nop", "vua roi"))
+        {
+            var latest = scope.OrderByDescending(e => e.SubmittedAt).Take(5).ToList();
+            return new LedgerAnswer($"{latest.Count} giao dịch gần nhất.{scopeNote}", latest.Count == 0 ? Array.Empty<LedgerGroup>() : new[] { Group("Gần nhất", latest) }, suggestions);
+        }
+
+        var spent = recorded.Where(e => !e.IsIncome).Sum(e => e.Amount);
+        var incomeRecorded = recorded.Where(e => e.IsIncome).Sum(e => e.Amount);
+        var sponsorTotal = project.FundingSources.Sum(f => f.Amount);
+
+        if (Has("con lai", "so du", "ton quy", "con bao nhieu", "ngan sach"))
+        {
+            var groups = project.Categories.Select(c => Group(c.Name, recorded.Where(e => !e.IsIncome && e.Category == c.Name), false)).ToList();
+            var lines = project.Categories.Select(c => $"• {c.Name}: còn {M(Math.Max(0, c.Total - c.Spent))} / {M(c.Total)}");
+            var text = $"Tiền vào {M(project.Received)}, đã chi {M(project.Spent)}, còn {M(project.Received - project.Spent)}." + (project.Categories.Count > 0 ? "\n" + string.Join("\n", lines) + "." : "") + scopeNote;
+            return new LedgerAnswer(text, groups.Where(g => g.Count > 0).ToList(), suggestions);
+        }
+
+        if (wantsIncome && !wantsCost)
+        {
+            var incomeRows = scope.Where(e => e.IsIncome).ToList();
+            var groups = incomeRows.GroupBy(e => e.Category).Select(g => Group(g.Key, g, true)).OrderByDescending(g => g.Total).ToList();
+            var sponsors = string.Join(", ", project.FundingSources.Select(f => $"{f.Name} {M(f.Amount)}"));
+            var text = $"Tài trợ đã nhận {M(sponsorTotal)}" + (sponsors.Length > 0 ? $" ({sponsors})" : "") +
+                       (groups.Count > 0 ? $"; thu thêm {M(incomeRecorded)}:\n" + string.Join("\n", groups.Select(g => "• " + Line(g))) + "." : ".") + scopeNote;
+            return new LedgerAnswer(text, groups, suggestions);
+        }
+
+        // default: chi theo hạng mục
+        var byCategory = scope.Where(e => !e.IsIncome).GroupBy(e => e.Category)
+            .Select(g => Group(g.Key, g, false)).OrderByDescending(g => g.Total).ToList();
+        if (byCategory.Count == 0)
+            return new LedgerAnswer($"Chưa có khoản chi nào khớp với “{question}”.{scopeNote}", Array.Empty<LedgerGroup>(), suggestions);
+        var header = wantsCost || Has("hang muc", "tung") ? "Chi theo hạng mục:" : $"Không thấy hạng mục hay nhà cung cấp khớp với “{question}”. Đây là chi theo hạng mục:";
+        return new LedgerAnswer(header + "\n" + string.Join("\n", byCategory.Select(g => "• " + Line(g))) + "." + scopeNote, byCategory, suggestions);
+    }
+
+    private static IReadOnlyList<LedgerEvidence> Evidence(WigoExpense e, LedgerLinks links)
+    {
+        var count = Math.Max(e.EvidenceUrls.Count, e.Evidence.Count);
+        var list = new List<LedgerEvidence>();
+        for (var i = 0; i < count; i++)
+        {
+            var kind = e.Evidence.ElementAtOrDefault(i) ?? e.Evidence.LastOrDefault() ?? "invoice";
+            var raw = e.EvidenceUrls.ElementAtOrDefault(i);
+            var isPdf = (raw ?? "").EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) || kind == "invoice_pdf";
+            var label = kind switch { "transfer" => "Ảnh chuyển khoản", "ecommerce" => "Đơn hàng trực tuyến", "invoice_pdf" => "Hóa đơn điện tử", _ => "Hóa đơn / biên nhận" };
+            list.Add(new LedgerEvidence(raw == null ? string.Empty : links.Evidence(e, i), kind, label, isPdf));
+        }
+        return list;
+    }
+
+    /// <summary>How well a category name matches the question (number of significant words found).</summary>
+    private static int Score(string q, string category)
+    {
+        var key = Normalize(category);
+        if (key.Length >= 3 && q.Contains(key)) return 100;
+        var qWords = new HashSet<string>(q.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        var score = 0;
+        foreach (var w in key.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            if (w.Length >= 3 && !Stop.Contains(w) && qWords.Contains(w)) score++;
+        return score;
+    }
+
+    /// <summary>Lower case, no diacritics, đ→d, punctuation → spaces.</summary>
+    public static string Normalize(string text)
+    {
+        var d = text.ToLowerInvariant().Replace('đ', 'd').Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(d.Length);
+        foreach (var ch in d)
+        {
+            var cat = CharUnicodeInfo.GetUnicodeCategory(ch);
+            if (cat == UnicodeCategory.NonSpacingMark) continue;
+            sb.Append(char.IsLetterOrDigit(ch) ? ch : ' ');
+        }
+        return Regex.Replace(sb.ToString(), @"\s+", " ").Trim();
+    }
+}

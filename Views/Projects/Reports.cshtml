@@ -1,0 +1,32 @@
+@{
+    ViewData["Title"] = "Báo cáo tài chính";
+    Layout = "_DashboardLayout";
+    var projectId = ViewData["ProjectId"] ?? 1;
+}
+
+<div class="space-y-6">
+    <div class="border-b border-primary/10 pb-6">
+        <h1 class="text-[28px] font-semibold tracking-tight text-brand-ink">Báo cáo & Xuất đối soát</h1>
+        <p class="mt-1 text-[13px] text-muted-foreground">Tải xuống sao kê định dạng Excel hoặc PDF chuẩn kiểm toán cho nhà tài trợ.</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+            <h3 class="text-base font-bold text-brand-ink">Xuất bảng kê Excel (.xlsx)</h3>
+            <p class="text-xs text-muted-foreground leading-relaxed">Bao gồm toàn bộ giao dịch Thu · Chi, mã chứng từ, thời gian và trạng thái duyệt để đối soát nội bộ.</p>
+            <a asp-controller="Projects" asp-action="ExportExcel" asp-route-projectId="@projectId"
+               class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition-all">
+                Tải file Excel (.xlsx)
+            </a>
+        </div>
+
+        <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+            <h3 class="text-base font-bold text-brand-ink">Xuất sao kê minh bạch PDF (.pdf)</h3>
+            <p class="text-xs text-muted-foreground leading-relaxed">Báo cáo tổng hợp Thu, Chi, Tồn quỹ và bảng chi tiết đóng dấu thời gian để gửi ban cố vấn hoặc nhà tài trợ.</p>
+            <a asp-controller="Projects" asp-action="ExportPdf" asp-route-projectId="@projectId"
+               class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700 transition-all">
+                Tải báo cáo PDF (.pdf)
+            </a>
+        </div>
+    </div>
+</div>

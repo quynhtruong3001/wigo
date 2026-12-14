@@ -1,0 +1,25 @@
+@model string
+@*
+    Port of ProjectTabs (components/product/admin-shell.tsx).
+    Active tab: ViewBag.ProjectTab = "overview" | "expenses" | "budget" | "report" | "share".
+*@
+@{
+    var active = (ViewBag.ProjectTab as string) ?? "overview";
+    var id = Model;
+    var tabs = new[]
+    {
+        ("overview", "Tổng quan", "layout-dashboard", Url.Action("Details", "Projects", new { id })),
+        ("expenses", "Thu · Chi", "receipt-text", Url.Action("Index", "Expenses", new { projectId = id })),
+        ("budget", "Ngân sách", "wallet-cards", Url.Action("Budget", "Projects", new { id })),
+        ("report", "Báo cáo", "chart-column", Url.Action("Report", "Projects", new { id })),
+        ("share", "Chia sẻ", "share-2", Url.Action("Share", "Projects", new { id })),
+    };
+}
+<div class="overflow-x-auto border-b border-primary/8 bg-card/70 px-4 backdrop-blur-lg sm:px-6 lg:px-8">
+    <div class="mx-auto flex max-w-[1500px] gap-1">
+        @foreach (var (key, label, icon, href) in tabs)
+        {
+            <a href="@href" class="relative flex h-12 shrink-0 items-center gap-2 px-3 text-xs font-semibold text-muted-foreground transition hover:text-brand-ink sm:text-sm @(active == key ? "text-primary after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-gradient-to-r after:from-primary after:to-brand-orange" : "")"><span class="[&_svg]:h-4 [&_svg]:w-4"><i data-lucide="@icon"></i></span>@label</a>
+        }
+    </div>
+</div>

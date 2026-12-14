@@ -1,0 +1,173 @@
+@model Wigo.ViewModels.WigoOrganizationVm
+@*
+    Port of <OrganizationDashboard /> + <CreateProjectDialog /> (components/product/admin-views.tsx).
+*@
+@{
+    ViewData["Title"] = "Tất cả dự án";
+    Layout = "_DashboardLayout";
+    var projects = Model.Projects;
+    var activeCount = projects.Count(p => p.Status == "active");
+    var archived = projects.Where(p => p.IsArchived).ToList();
+    var unused = projects.Where(p => p.Status == "active").Sum(p => p.Budget - p.Spent);
+    var profileUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/org/nhomnangam";
+    var expensesHref = Model.FirstUnresolvedExpenseId.HasValue ? Url.Action("Details", "Expenses", new { id = Model.FirstUnresolvedExpenseId }) : "#";
+    const string th = "text-[10px] font-bold tracking-[0.05em] text-muted-foreground uppercase";
+}
+
+<div class="flex flex-col justify-between gap-5 border-b border-primary/10 pb-6 lg:flex-row lg:items-end">
+    <div class="max-w-3xl">
+        <p class="eyebrow mb-2 text-primary">Cập nhật @Model.UpdatedAt.ToString("dd/MM/yyyy · HH:mm")</p>
+        <h1 class="text-balance text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink sm:text-[34px]">Dự án</h1>
+        <p class="mt-2 max-w-2xl text-[13px] leading-5 text-muted-foreground">@activeCount đang chạy · @archived.Count đã lưu trữ</p>
+    </div>
+    <div class="flex shrink-0 flex-wrap gap-2">
+        <button type="button" class="btn btn-outline btn-lg" onclick="document.getElementById('orgShareDialog').showModal()"><i data-lucide="link-2"></i> Hồ sơ công khai</button>
+        <button type="button" class="btn btn-primary btn-lg" onclick="document.getElementById('createProjectDialog').showModal()"><i data-lucide="plus"></i> Tạo dự án mới</button>
+    </div>
+</div>
+
+<section class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <partial name="_Metric" model='new MetricCard($"Tài trợ đã nhận ({Model.UpdatedAt.Year})", WigoUi.Money(Model.Received), $"Từ {Model.FundingSourceCount} nguồn tài trợ")' />
+    <partial name="_Metric" model='new MetricCard("Đã chi được duyệt", WigoUi.Money(Model.Spent), $"{Model.Recorded} khoản đã ghi nhận", "green")' />
+    <partial name="_Metric" model='new MetricCard("Dự án đang chạy", $"{activeCount} dự án", $"{WigoUi.ShortMoney(unused)} chưa dùng")' />
+    <partial name="_Metric" model='new MetricCard("Tỷ lệ đủ chứng từ", $"{Model.EvidenceCompletePercent}%", $"{Model.NeedsMore} khoản cần bổ sung", "orange")' />
+</section>
+
+<a href="@expensesHref" class="warm-gradient lift-card mt-5 flex w-full flex-col justify-between gap-3 rounded-2xl border border-brand-orange/20 px-5 py-4 text-left sm:flex-row sm:items-center">
+    <div class="flex items-start gap-3"><span class="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-[#ead8a7] bg-white text-warning"><i data-lucide="clock-3" class="size-[17px]"></i></span><div><div class="flex flex-wrap items-center gap-2"><p class="text-sm font-semibold text-[#5d3d08]">Giao dịch chờ xử lý</p><span class="badge badge-outline h-5 rounded border-[#e4c57b] bg-white text-[10px] text-warning">@Model.Pending khoản</span></div><p class="mt-1 text-xs text-warning">@Model.ProjectsWithPending dự án · lâu nhất @Model.OldestPendingDays ngày</p></div></div>
+    <span class="flex items-center gap-2 text-xs font-semibold text-warning">Mở danh sách <i data-lucide="arrow-right" class="size-[15px]"></i></span>
+</a>
+
+<section class="mt-9">
+    <div class="flex items-end justify-between gap-4">
+        <div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Danh sách dự án</h2></div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('projectFilterPanel').classList.toggle('hidden')"><i data-lucide="list-filter"></i> Bộ lọc<span id="projectFilterCount"></span></button>
+    </div>
+    <div id="projectFilterPanel" class="mt-4 hidden rounded-2xl border border-primary/10 bg-card p-4 shadow-[0_12px_30px_rgb(55_27_92/6%)]">
+        <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><p class="text-sm font-semibold text-brand-ink">Lọc theo trạng thái</p><button type="button" id="projectFilterClear" class="btn btn-ghost btn-sm hidden" onclick="wigoFilterProjects('all')"><i data-lucide="x"></i> Xóa lọc</button></div>
+        <div class="mt-3 flex flex-wrap gap-2">
+            @foreach (var (value, label) in new[] { ("all", "Đang sử dụng"), ("active", "Đang chạy"), ("preparing", "Chuẩn bị"), ("archived", "Đã lưu trữ"), ("public", "Đang công khai"), ("pending", "Có khoản chờ") })
+            {
+                <button type="button" data-filter-chip="@value" onclick="wigoFilterProjects('@value')" class="rounded-full border px-3 py-2 text-xs font-semibold transition @(value == "all" ? "border-primary bg-secondary text-primary" : "border-primary/10 bg-background text-muted-foreground hover:border-primary/25")">@label</button>
+            }
+        </div>
+    </div>
+
+    <div class="mt-4 hidden overflow-hidden rounded-lg border bg-card md:block" data-project-table>
+        <div class="ui-table-wrap">
+            <table class="ui-table">
+                <thead class="bg-[#f8f7f5]"><tr class="hover:bg-[#f8f7f5]"><th class="w-[30%] px-5 @th">Dự án</th><th class="@th">Trạng thái</th><th class="text-right @th">Ngân sách</th><th class="text-right @th">Đã chi</th><th class="text-center @th">Chờ duyệt</th><th class="@th">Công khai</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var project in projects.Where(p => !p.IsArchived))
+                    {
+                        var progress = project.Budget > 0 ? Math.Min(100m, project.Spent / project.Budget * 100) : 0;
+                        <tr class="h-[74px]" data-project-row data-status="@project.Status" data-public="@(project.PublicEnabled ? 1 : 0)" data-pending="@project.UnresolvedCount">
+                            <td class="px-5"><a asp-action="Details" asp-route-id="@project.Id" class="block text-left"><strong class="block text-sm text-brand-ink hover:text-primary">@project.Name</strong><span class="mt-1 block text-[11px] text-muted-foreground">@project.Period</span></a></td>
+                            <td><partial name="_ProjectStatusBadge" model="project.Status" /></td>
+                            <td class="text-right"><p class="money text-sm font-semibold">@WigoUi.Money(project.Budget)</p><div class="progress mt-2 ml-auto w-28"><span style="width:@progress.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span></div></td>
+                            <td class="money text-right text-sm font-medium">@WigoUi.Money(project.Spent)</td>
+                            <td class="money text-center text-sm font-semibold @(project.UnresolvedCount > 0 ? "text-warning" : "text-muted-foreground")">@(project.UnresolvedCount > 0 ? project.UnresolvedCount.ToString() : "—")</td>
+                            <td><span class="flex items-center gap-1.5 text-xs @(project.PublicEnabled ? "text-success" : "text-muted-foreground")"><span class="h-1.5 w-1.5 rounded-full @(project.PublicEnabled ? "bg-success" : "border border-current")"></span>@(project.PublicEnabled ? "Đang bật" : "Chưa bật")</span></td>
+                            <td><a asp-action="Details" asp-route-id="@project.Id" class="btn btn-ghost btn-icon-sm" aria-label="Mở @project.Name"><i data-lucide="chevron-right"></i></a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="mt-4 space-y-3 md:hidden" data-project-cards>
+        @foreach (var project in projects.Where(p => !p.IsArchived))
+        {
+            <a asp-action="Details" asp-route-id="@project.Id" class="block w-full rounded-lg border bg-card p-4 text-left" data-project-row data-status="@project.Status" data-public="@(project.PublicEnabled ? 1 : 0)" data-pending="@project.UnresolvedCount"><div class="flex items-start justify-between gap-3"><div><strong class="text-sm text-brand-ink">@project.Name</strong><p class="mt-1 text-[11px] text-muted-foreground">@project.Period</p></div><partial name="_ProjectStatusBadge" model="project.Status" /></div><div class="mt-4 flex items-end justify-between border-t pt-3"><div><p class="text-[10px] text-muted-foreground uppercase">Đã chi / Ngân sách</p><p class="money mt-1 text-sm font-semibold">@WigoUi.Money(project.Spent) / @WigoUi.Money(project.Budget)</p></div><i data-lucide="chevron-right" class="size-[17px] text-muted-foreground"></i></div></a>
+        }
+    </div>
+    <div id="projectEmpty" class="mt-4 hidden rounded-2xl border border-dashed border-primary/20 bg-card/70 py-12 text-center"><p class="text-sm font-semibold text-brand-ink">Không có dự án phù hợp</p><button type="button" class="mt-2 text-xs font-semibold text-primary" onclick="wigoFilterProjects('all')">Xem tất cả dự án</button></div>
+</section>
+
+<section class="mt-10" id="archivedSection">
+    <div class="flex items-end justify-between gap-4"><div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Đã lưu trữ</h2><p class="mt-1 text-xs leading-5 text-muted-foreground">Dữ liệu, báo cáo và link công khai vẫn được giữ nguyên.</p></div></div>
+    <div class="mt-4 overflow-hidden rounded-lg border bg-card">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
+                <thead class="bg-[#f8f7f5]"><tr><th class="px-5">Dự án</th><th>Đóng sổ</th><th class="text-right">Đã nhận</th><th class="text-right">Đã chi</th><th class="px-5 text-right">Thao tác</th></tr></thead>
+                <tbody>
+                    @foreach (var project in archived)
+                    {
+                        <tr>
+                            <td class="px-5"><a asp-action="Details" asp-route-id="@project.Id" class="block text-left"><strong class="text-sm text-brand-ink hover:text-primary">@project.Name</strong><span class="mt-1 block text-[11px] text-muted-foreground">Cổng công khai @(project.PublicEnabled ? "đang hoạt động" : "đã tắt")</span></a></td>
+                            <td class="text-xs text-muted-foreground">@project.ArchivedText</td>
+                            <td class="money text-right text-sm font-medium">@WigoUi.Money(project.Received)</td>
+                            <td class="money text-right text-sm font-medium">@WigoUi.Money(project.Spent)</td>
+                            <td class="px-5 text-right"><form asp-action="ToggleArchive" asp-route-id="@project.Id" method="post" class="inline"><button type="submit" class="btn btn-outline btn-sm">Mở lại dự án</button></form></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- CreateProjectDialog -->
+<dialog id="createProjectDialog" class="ui-dialog sm:max-w-xl" aria-labelledby="createProjectTitle" onclick="if (event.target === this) this.close()">
+    <form asp-controller="Projects" asp-action="Create" method="post" class="grid gap-4" oninput="wigoValidateCreate(this)">
+        <div class="flex flex-col gap-2">
+            <h2 id="createProjectTitle" class="ui-dialog-title text-xl font-semibold tracking-[-0.03em]">Tạo dự án mới</h2>
+            <p class="ui-dialog-desc">Nhập thông tin cơ bản. Hạng mục ngân sách có thể thiết lập sau.</p>
+        </div>
+        <div class="grid gap-5 py-2 sm:grid-cols-2">
+            <div class="space-y-2 sm:col-span-2"><label class="label" for="project-name">Tên dự án</label><input id="project-name" name="Name" class="input" value="Tết sẻ chia 2027" /></div>
+            <div class="space-y-2 sm:col-span-2"><label class="label" for="project-budget">Tổng ngân sách</label><input id="project-budget" name="Budget" type="number" class="input" value="30000000" /></div>
+            <div class="space-y-2"><label class="label" for="project-start">Ngày bắt đầu</label><input id="project-start" name="StartDate" type="date" class="input" value="2027-01-05" /></div>
+            <div class="space-y-2"><label class="label" for="project-end">Ngày kết thúc</label><input id="project-end" name="EndDate" type="date" class="input" value="2027-02-15" min="2027-01-05" /></div>
+            <div class="space-y-2 sm:col-span-2"><label class="label" for="project-org">Đơn vị tổ chức</label><input id="project-org" class="input" value="Nhóm Nắng Ấm" disabled /></div>
+        </div>
+        <div class="ui-dialog-footer">
+            <button type="button" class="btn btn-outline" onclick="this.closest('dialog').close()">Hủy</button>
+            <button type="submit" class="btn btn-primary" data-create-submit><i data-lucide="plus"></i> Tạo dự án nháp</button>
+        </div>
+    </form>
+    <button type="button" class="btn btn-ghost btn-icon-sm absolute top-2 right-2" onclick="this.closest('dialog').close()" aria-label="Close"><i data-lucide="x"></i></button>
+</dialog>
+
+<dialog id="orgShareDialog" class="ui-dialog sm:max-w-lg" aria-labelledby="orgShareTitle" onclick="if (event.target === this) this.close()">
+    <div class="flex flex-col gap-2"><h2 id="orgShareTitle" class="ui-dialog-title">Hồ sơ công khai của tổ chức</h2><p class="ui-dialog-desc">Một đường dẫn cho toàn bộ lịch sử dự án của Nhóm Nắng Ấm.</p></div>
+    <div class="grid gap-5 py-2 sm:grid-cols-[132px_1fr]">
+        <div class="grid place-items-center rounded-xl border bg-white p-3"><div data-qr="@profileUrl" data-qr-size="108" data-qr-color="#452968" class="h-[108px] w-[108px]"></div></div>
+        <div>
+            <label class="label">Đường dẫn hồ sơ</label>
+            <input class="input mt-2 font-mono text-xs md:text-sm" value="@profileUrl" readonly />
+            <div class="mt-3 flex gap-2">
+                <a asp-controller="Portal" asp-action="Organization" asp-route-slug="nhomnangam" class="btn btn-outline"><i data-lucide="eye"></i> Xem hồ sơ</a>
+                <button type="button" class="btn btn-primary" data-url="@profileUrl" onclick="wigoCopy(this.dataset.url, 'đường dẫn hồ sơ')"><i data-lucide="copy"></i> Sao chép</button>
+            </div>
+        </div>
+    </div>
+    <button type="button" class="btn btn-ghost btn-icon-sm absolute top-2 right-2" onclick="this.closest('dialog').close()" aria-label="Close"><i data-lucide="x"></i></button>
+</dialog>
+
+@section Scripts {
+    <script>
+        function wigoValidateCreate(form) {
+            var name = form.Name.value.trim(), start = form.StartDate.value, end = form.EndDate.value;
+            form.EndDate.min = start;
+            form.querySelector('[data-create-submit]').disabled = !name || !start || !end || end < start;
+        }
+        function wigoFilterProjects(filter) {
+            var visible = 0;
+            document.querySelectorAll('[data-project-row]').forEach(function (row) {
+                var show = filter === 'all' || (filter === 'public' ? row.dataset.public === '1' : filter === 'pending' ? Number(row.dataset.pending) > 0 : row.dataset.status === filter);
+                if (filter === 'archived') show = false;
+                row.classList.toggle('hidden', !show);
+                if (show && row.tagName === 'TR') visible++;
+            });
+            document.getElementById('projectEmpty').classList.toggle('hidden', visible > 0 || filter === 'archived');
+            document.getElementById('archivedSection').classList.toggle('hidden', !(filter === 'all' || filter === 'archived'));
+            document.querySelectorAll('[data-filter-chip]').forEach(function (chip) {
+                var on = chip.dataset.filterChip === filter;
+                chip.className = 'rounded-full border px-3 py-2 text-xs font-semibold transition ' + (on ? 'border-primary bg-secondary text-primary' : 'border-primary/10 bg-background text-muted-foreground hover:border-primary/25');
+            });
+            document.getElementById('projectFilterCount').textContent = filter === 'all' ? '' : ' · 1';
+            document.getElementById('projectFilterClear').classList.toggle('hidden', filter === 'all');
+        }
+    </script>
+}

@@ -1,0 +1,18 @@
+@*
+    Base layout for full-screen pages (landing, login, member flow, public portal).
+    Each page renders its own header, exactly like the screens in the tranbaoanh app.
+*@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <partial name="_WigoHead" />
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body>
+    <div class="route-enter">
+        @RenderBody()
+    </div>
+    <partial name="_Toast" />
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

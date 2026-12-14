@@ -1,0 +1,11 @@
+@model Wigo.ViewModels.WigoExpense
+@* Port of <ExpenseSummary /> (components/product/shared.tsx) *@
+<div class="grid gap-4 rounded-2xl border border-primary/10 bg-card p-5 shadow-[0_14px_36px_rgb(55_27_92/6%)] sm:grid-cols-2">
+    @foreach (var (label, value) in new[] {
+        ("Người gửi", Model.Submitter), ("Đơn vị bán hàng", Model.Vendor), ("Thời gian giao dịch", $"{Model.Date} · {Model.Time}"), ("Số hóa đơn", Model.InvoiceNumber),
+        ("Hạng mục", Model.Category), ("Nguồn tài trợ", Model.FundingSource), ("Loại giao dịch", Model.IsIncome ? "Khoản thu" : "Khoản chi") })
+    {
+        <div><p class="text-[11px] font-medium text-muted-foreground">@label</p><p class="mt-1 text-sm font-semibold text-brand-ink">@value</p></div>
+    }
+    <div class="sm:col-span-2 border-t pt-4"><p class="text-[11px] font-medium text-muted-foreground">Tổng tiền</p><p class="money mt-1 text-2xl font-semibold text-brand-ink">@WigoUi.Money(Model.Amount)</p></div>
+</div>

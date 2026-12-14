@@ -1,0 +1,246 @@
+﻿@*
+    Admin workspace layout — port of <AdminShell /> (components/product/admin-shell.tsx):
+    purple sidebar, sticky top bar, optional project tabs, and the "Hỏi WIGO" chat sheet.
+
+    Views can set:
+      ViewBag.ProjectId    → highlights the project in the sidebar and shows the project tabs
+      ViewBag.ProjectName  → title shown in the top bar (falls back to ViewData["Title"])
+      ViewBag.ProjectTab   → "overview" | "expenses" | "report" (active project tab)
+*@
+@{
+    Layout = null;
+    string? projectId = ViewBag.ProjectId?.ToString();
+    var isProject = !string.IsNullOrEmpty(projectId) && projectId != "0";
+    var headerTitle = isProject ? (ViewBag.ProjectName as string ?? "") : "Tất cả dự án";
+    var userName = User.Identity?.Name ?? "Bảo Anh";
+    var initials = string.Concat(userName.Split(new[] { ' ', '@', '.' }, StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+    if (string.IsNullOrEmpty(initials)) { initials = "BA"; }
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <partial name="_WigoHead" />
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body>
+<main class="admin-workspace app-canvas min-h-screen">
+    <div class="grid min-h-screen lg:grid-cols-[264px_minmax(0,1fr)]">
+        <aside class="brand-gradient hidden border-r border-sidebar-border text-sidebar-foreground lg:flex lg:flex-col">
+            @await Component.InvokeAsync("Sidebar", new { activeProjectId = isProject ? projectId : null })
+        </aside>
+
+        <section class="min-w-0">
+            <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-primary/8 bg-card/78 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+                <div class="flex min-w-0 items-center gap-3">
+                    <button type="button" class="btn btn-ghost btn-icon lg:hidden" onclick="document.getElementById('wigoMobileNav').showModal()" aria-label="Mở menu"><i data-lucide="menu"></i></button>
+                    @if (isProject)
+                    {
+                        <a asp-controller="Projects" asp-action="Index" class="btn btn-ghost btn-icon-sm" aria-label="Về tất cả dự án"><i data-lucide="arrow-left"></i></a>
+                    }
+                    <div class="min-w-0">
+                        <p class="text-[10px] font-bold tracking-[0.08em] text-muted-foreground uppercase">@(isProject ? "Nhóm Nắng Ấm / Dự án" : "Nhóm Nắng Ấm")</p>
+                        <h1 class="truncate text-sm font-semibold text-brand-ink">@headerTitle</h1>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="mr-1 hidden items-center gap-2 border-r pr-3 text-[10px] font-medium text-muted-foreground md:flex"><span class="h-1.5 w-1.5 rounded-full bg-success"></span> Đã cập nhật @WigoUi.NowLocal().ToString("HH:mm")</span>
+                    @await Component.InvokeAsync("Notifications")
+                    <button type="button" class="btn btn-outline" onclick="wigoChat.open()"><i data-lucide="message-square-text"></i> <span class="hidden sm:inline">Hỏi WIGO</span></button>
+                    <span class="brand-gradient grid h-9 w-9 place-items-center rounded-xl text-xs font-bold text-white shadow-md" title="@userName">@initials</span>
+                </div>
+            </header>
+
+            @if (isProject)
+            {
+                <partial name="_ProjectTabs" model="projectId" />
+            }
+
+            <div class="mx-auto max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8 route-enter">
+                @RenderBody()
+            </div>
+        </section>
+    </div>
+
+    <!-- Mobile navigation (Sheet side="left") -->
+    <dialog id="wigoMobileNav" class="ui-sheet ui-sheet-left brand-gradient w-[288px] border-sidebar-border text-sidebar-foreground" aria-label="Menu quản lý" onclick="if (event.target === this) this.close()">
+        @await Component.InvokeAsync("Sidebar", new { activeProjectId = isProject ? projectId : null })
+    </dialog>
+
+    <!-- Hỏi WIGO (Sheet side="right") — UI from AdminChat, answers from /api/Chat -->
+    <dialog id="wigoChat" class="ui-sheet ui-sheet-right gap-0" aria-labelledby="wigoChatTitle" onclick="if (event.target === this) this.close()">
+        <div class="relative border-b p-5 pr-14">
+            <div class="flex items-center gap-3">
+                <span class="grid h-10 w-10 place-items-center rounded-xl bg-secondary text-primary"><i data-lucide="bot" class="size-5"></i></span>
+                <div>
+                    <h2 id="wigoChatTitle" class="font-heading text-base font-medium text-foreground">Hỏi WIGO</h2>
+                    <p class="text-sm text-muted-foreground">Tra cứu dữ liệu dự án</p>
+                </div>
+            </div>
+            <button type="button" class="btn btn-ghost btn-icon-sm absolute top-4 right-4" onclick="wigoChat.close()" aria-label="Đóng"><i data-lucide="x"></i></button>
+        </div>
+        <div class="flex min-h-0 flex-1 flex-col">
+            <div id="chatHistory" class="flex-1 space-y-4 overflow-y-auto p-5">
+                <div class="max-w-[90%] rounded-xl border bg-[#fbfaf8] px-4 py-3 text-sm leading-6 text-foreground"><p>Tôi tra cứu trực tiếp từ sổ Thu · Chi@(isProject ? " của dự án " + headerTitle : "") — mỗi câu trả lời kèm danh sách giao dịch và nút xem bằng chứng.</p></div>
+            </div>
+            <div class="border-t bg-card p-4">
+                <p class="mb-2 text-[10px] font-bold tracking-[0.07em] text-muted-foreground uppercase">Chọn nội dung cần hỏi</p>
+                <div class="mb-3 grid grid-cols-2 gap-2">
+                    @foreach (var (label, prompt, icon) in new[] {
+                        ("Ngân sách", "Còn bao nhiêu ngân sách?", "wallet-cards"),
+                        ("Thu · Chi", "Giao dịch nào chờ lâu nhất?", "receipt-text"),
+                        ("Bất thường", "Có khoản nào bất thường?", "shield-alert"),
+                        ("Hạng mục", "Đã chi bao nhiêu cho từng hạng mục?", "chart-column") })
+                    {
+                        <button type="button" data-prompt="@prompt" onclick="wigoChat.ask(this.dataset.prompt)" class="flex items-center gap-2 rounded-xl border border-primary/10 bg-background px-3 py-2.5 text-left text-[11px] font-semibold text-brand-ink transition hover:border-primary/30 hover:bg-secondary/60 hover:text-primary">
+                            <i data-lucide="@icon" class="size-4 text-primary"></i>@label
+                        </button>
+                    }
+                </div>
+
+                <div id="imagePreviewContainer" class="mb-3 hidden items-center gap-2 rounded-xl border border-primary/10 bg-background p-2">
+                    <div class="relative h-12 w-12 overflow-hidden rounded-lg border">
+                        <img id="chatImagePreview" src="" alt="" class="h-full w-full object-cover" />
+                        <button type="button" onclick="wigoChat.clearImage()" class="absolute top-0.5 right-0.5 grid h-4 w-4 place-items-center rounded-full bg-black/50 text-white hover:bg-black/70" aria-label="Bỏ ảnh"><i data-lucide="x" class="size-2.5"></i></button>
+                    </div>
+                    <span id="chatImageName" class="truncate text-[11px] text-muted-foreground"></span>
+                </div>
+
+                <form class="flex gap-2" onsubmit="event.preventDefault(); wigoChat.ask(document.getElementById('chatInput').value);">
+                    <input type="file" id="chatImageUpload" accept="image/*" class="sr-only" onchange="wigoChat.previewImage(event)" />
+                    <button type="button" class="btn btn-outline btn-icon" onclick="document.getElementById('chatImageUpload').click()" aria-label="Đính kèm ảnh chứng từ"><i data-lucide="paperclip"></i></button>
+                    <input id="chatInput" class="input" placeholder="Nhập hoặc nói câu hỏi..." aria-label="Câu hỏi cho WIGO" autocomplete="off" />
+                    <button type="button" id="chatMic" class="btn btn-outline btn-icon" aria-label="Hỏi bằng giọng nói" onclick="wigoChat.voice()"><i data-lucide="mic"></i></button>
+                    <button type="submit" class="btn btn-primary btn-icon" aria-label="Gửi câu hỏi"><i data-lucide="send"></i></button>
+                </form>
+            </div>
+        </div>
+    </dialog>
+</main>
+
+<partial name="_Toast" />
+<script>
+    window.wigoChat = (function () {
+        var dialog = function () { return document.getElementById('wigoChat'); };
+        var base64Image = null;
+
+        function bubble(role, text, image) {
+            var el = document.createElement('div');
+            el.className = role === 'user'
+                ? 'ml-auto max-w-[90%] rounded-xl bg-primary px-4 py-3 text-sm leading-6 text-white'
+                : role === 'error'
+                    ? 'max-w-[90%] rounded-xl border border-destructive/15 bg-danger-soft px-4 py-3 text-sm leading-6 text-destructive'
+                    : 'max-w-[90%] rounded-xl border bg-[#fbfaf8] px-4 py-3 text-sm leading-6 text-foreground';
+            if (image) {
+                var img = document.createElement('img');
+                img.src = image; img.alt = '';
+                img.className = 'mb-2 max-h-32 w-full rounded-md object-cover';
+                el.appendChild(img);
+            }
+            if (text) {
+                var p = document.createElement('p');
+                p.className = 'whitespace-pre-line';
+                p.textContent = text;
+                el.appendChild(p);
+            }
+            var history = document.getElementById('chatHistory');
+            history.appendChild(el);
+            history.scrollTop = history.scrollHeight;
+            return el;
+        }
+
+        function typing() {
+            var el = document.createElement('div');
+            el.className = 'flex w-fit items-center gap-1.5 rounded-xl border bg-[#fbfaf8] px-4 py-3';
+            el.innerHTML = '<span class="h-1.5 w-1.5 animate-bounce rounded-full bg-primary/40"></span><span class="h-1.5 w-1.5 animate-bounce rounded-full bg-primary/60 [animation-delay:.1s]"></span><span class="h-1.5 w-1.5 animate-bounce rounded-full bg-primary/80 [animation-delay:.2s]"></span>';
+            var history = document.getElementById('chatHistory');
+            history.appendChild(el);
+            history.scrollTop = history.scrollHeight;
+            return el;
+        }
+
+        async function ask(message) {
+            message = (message || '').trim();
+            var image = base64Image;
+            if (!message && !image) return;
+            bubble('user', message, image);
+            document.getElementById('chatInput').value = '';
+            clearImage();
+            var loading = typing();
+            try {
+                var response = await fetch('/api/Chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message, imageBase64: image, projectId: @(isProject ? projectId : "null") })
+                });
+                var data = await response.json().catch(function () { return {}; });
+                loading.remove();
+                if (!response.ok) { bubble('error', data.reply || data.error || 'Không thể trả lời lúc này.'); return; }
+                if (data.groups && data.groups.length && window.wigoLedger) {
+                    var holder = bubble('assistant', '');
+                    holder.innerHTML = '';
+                    wigoLedger.render(holder, { text: data.reply, groups: data.groups }, { admin: true });
+                    document.getElementById('chatHistory').scrollTop = document.getElementById('chatHistory').scrollHeight;
+                } else {
+                    bubble('assistant', data.reply);
+                }
+            } catch (err) {
+                loading.remove();
+                bubble('error', 'Không kết nối được máy chủ WIGO. Hãy kiểm tra ứng dụng đang chạy.');
+            }
+        }
+
+        function previewImage(event) {
+            var file = event.target.files[0];
+            if (!file) return;
+            var reader = new FileReader();
+            reader.onload = function (e) {
+                var img = new Image();
+                img.onload = function () {
+                    // Compress before sending to the AI (~5 MB → ~150 KB)
+                    var max = 1024, w = img.width, h = img.height;
+                    if (w > h && w > max) { h *= max / w; w = max; } else if (h > max) { w *= max / h; h = max; }
+                    var canvas = document.createElement('canvas');
+                    canvas.width = w; canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    base64Image = canvas.toDataURL('image/jpeg', 0.7);
+                    document.getElementById('chatImagePreview').src = base64Image;
+                    document.getElementById('chatImageName').textContent = file.name + ' (đã nén)';
+                    var box = document.getElementById('imagePreviewContainer');
+                    box.classList.remove('hidden'); box.classList.add('flex');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearImage() {
+            base64Image = null;
+            document.getElementById('chatImageUpload').value = '';
+            var box = document.getElementById('imagePreviewContainer');
+            box.classList.add('hidden'); box.classList.remove('flex');
+        }
+
+        return {
+            open: function () { dialog().showModal(); setTimeout(function () { document.getElementById('chatInput').focus(); }, 50); },
+            close: function () { dialog().close(); },
+            ask: ask,
+            previewImage: previewImage,
+            clearImage: clearImage,
+            voice: function () {
+                if (!window.wigoVoice) return;
+                var mic = document.getElementById('chatMic'), input = document.getElementById('chatInput');
+                mic.classList.add('animate-pulse', 'text-destructive');
+                wigoVoice.listen({
+                    onInterim: function (t) { input.value = t; },
+                    onResult: function (t) { ask(t); },
+                    onEnd: function () { mic.classList.remove('animate-pulse', 'text-destructive'); }
+                });
+            }
+        };
+    })();
+    // Backwards compatibility with views that still call toggleChat()
+    window.toggleChat = function () { var d = document.getElementById('wigoChat'); d.open ? d.close() : wigoChat.open(); };
+</script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

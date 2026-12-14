@@ -1,0 +1,6 @@
+/*
+  Not used any more: the WIGO theme (tokens, utilities and component classes ported from
+  tranbaoanh/app/globals.css + components/ui) now lives in Views/Shared/_WigoHead.cshtml
+  and is compiled in the browser by wwwroot/lib/tailwindcss-browser.
+  Plain (unlayered) CSS here would override Tailwind v4 utilities, so keep app styles in _WigoHead.
+*/

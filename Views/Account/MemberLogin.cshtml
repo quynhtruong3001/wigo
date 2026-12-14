@@ -1,0 +1,106 @@
+@model Wigo.ViewModels.MemberLoginViewModel
+@*
+    Member sign-in by phone number — UI from the original ambert project.
+    Known number → signed in straight away. New number → the name field appears, then the account is created.
+    (SMS OTP is not used for now.)
+*@
+@{
+    ViewData["Title"] = "Nộp giao dịch - WIGO";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    @* Same look as the original page; Tailwind + Be Vietnam Pro come from the local bundle instead of the CDN
+       (primary = #5b2daa), so the page also works offline. *@
+    <partial name="_WigoHead" />
+</head>
+
+<body class="font-sans antialiased bg-[#fbf9ff] min-h-screen flex items-center justify-center p-4">
+
+    <div
+        class="w-full max-w-md bg-white rounded-3xl p-8 shadow-[0_12px_40px_rgba(37,19,78,0.08)] border border-primary/10">
+
+        <div class="mb-8 text-center">
+            <div
+                class="grid w-12 h-12 place-items-center rounded-full bg-gray-50 text-primary border border-gray-100 mx-auto mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="2">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <line x1="16" y1="13" x2="8" y2="13" />
+                    <line x1="16" y1="17" x2="8" y2="17" />
+                    <polyline points="10 9 9 9 8 9" />
+                </svg>
+            </div>
+            <h2 class="text-2xl font-bold text-[#2d2540]">Thành viên dự án</h2>
+            @if (Model.IsNewUser)
+            {
+                <p class="text-[13px] text-gray-500 mt-2">Lần đầu đăng nhập bằng số này. Cho WIGO biết tên của bạn để người phụ trách nhận ra chứng từ.</p>
+            }
+            else
+            {
+                <p class="text-[13px] text-gray-500 mt-2">Đăng nhập nhanh bằng số điện thoại để nộp chứng từ thu chi.</p>
+            }
+        </div>
+
+        <form asp-action="MemberLogin" asp-controller="Account" method="post" class="space-y-5">
+            <input type="hidden" asp-for="IsNewUser" />
+            <input type="hidden" asp-for="ReturnUrl" />
+
+            @if (User.Identity?.IsAuthenticated == true && !User.IsInRole("Member"))
+            {
+                <p class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[12px] text-amber-700">Bạn đang đăng nhập tài khoản quản lý. Đăng nhập thành viên sẽ thoát tài khoản quản lý trên trình duyệt này.</p>
+            }
+            <div asp-validation-summary="ModelOnly" class="text-[12px] text-red-500 font-medium empty:hidden [&_ul]:list-none"></div>
+
+            <div>
+                <label asp-for="PhoneNumber"
+                       class="block text-xs font-semibold text-[#2d2540] mb-1.5 uppercase tracking-wide"></label>
+                <div class="relative">
+                    <span
+                    class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 font-medium text-[13px]">+84</span>
+                    <input asp-for="PhoneNumber" type="tel" inputmode="tel" autocomplete="tel" readonly="@Model.IsNewUser"
+                           class="w-full h-11 pl-12 pr-4 bg-gray-50 border border-gray-200 rounded-xl text-[14px] font-medium outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all @(Model.IsNewUser ? "text-gray-500" : "")"
+                           placeholder="0768 738 714" autofocus="@(!Model.IsNewUser)" />
+                </div>
+                <span asp-validation-for="PhoneNumber" class="text-[11px] text-red-500 mt-1 block font-medium"></span>
+                @if (Model.IsNewUser)
+                {
+                    <a asp-action="MemberLogin" asp-route-returnUrl="@Model.ReturnUrl" class="mt-1 inline-block text-[11px] font-semibold text-primary hover:underline">Đổi số điện thoại</a>
+                }
+            </div>
+
+            @if (Model.IsNewUser)
+            {
+                <div class="animate-[fadeIn_0.3s_ease-out]">
+                    <label asp-for="FullName"
+                           class="block text-xs font-semibold text-[#2d2540] mb-1.5 uppercase tracking-wide"></label>
+                    <input asp-for="FullName" autocomplete="name" autofocus
+                           class="w-full h-11 px-4 bg-gray-50 border border-gray-200 rounded-xl text-[14px] font-medium outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all"
+                           placeholder="Phùng Ngọc Gia Hòa" />
+                    <span asp-validation-for="FullName" class="text-[11px] text-red-500 mt-1 block font-medium"></span>
+                </div>
+            }
+
+            <button type="submit"
+                    class="w-full h-12 mt-2 bg-primary text-white rounded-xl font-semibold shadow-[0_8px_20px_rgba(91,45,170,0.25)] hover:bg-[#46208a] hover:-translate-y-0.5 transition-all">
+                @(Model.IsNewUser ? "Bắt đầu nộp giao dịch" : "Tiếp tục")
+            </button>
+        </form>
+
+        <div class="mt-6 text-center">
+            <a asp-controller="Home" asp-action="Index"
+               class="text-[12px] font-semibold text-gray-500 hover:text-primary transition-colors">
+                Trở về trang chủ
+            </a>
+        </div>
+    </div>
+</body>
+
+</html>

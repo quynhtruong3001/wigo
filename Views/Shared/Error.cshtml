@@ -1,0 +1,20 @@
+@model ErrorViewModel
+@* Error page — styled like <PublicOffline /> (components/product/public-portal.tsx). *@
+@{
+    ViewData["Title"] = "Đã có lỗi xảy ra";
+    Layout = "_Layout";
+}
+<main class="public-workspace app-canvas min-h-screen">
+    <partial name="_PublicHeader" />
+    <div class="mx-auto grid max-w-xl place-items-center px-5 py-24 text-center">
+        <span class="grid h-14 w-14 place-items-center rounded-2xl bg-danger-soft text-destructive"><i data-lucide="triangle-alert" class="size-6"></i></span>
+        <p class="mt-5 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">Lỗi hệ thống</p>
+        <h1 class="mt-2 text-3xl font-semibold tracking-[-0.05em] text-brand-ink">Không thể xử lý yêu cầu</h1>
+        <p class="mt-3 text-sm leading-6 text-muted-foreground">Vui lòng thử lại sau ít phút. Nếu lỗi tiếp diễn, hãy liên hệ người phụ trách.</p>
+        @if (Model?.ShowRequestId == true)
+        {
+            <p class="mt-4 rounded-lg bg-muted px-3 py-2 font-mono text-[11px] text-muted-foreground">Request ID: @Model.RequestId</p>
+        }
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline mt-6">Về trang chủ</a>
+    </div>
+</main>

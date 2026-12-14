@@ -1,0 +1,8 @@
+@model Wigo.Helpers.MetricCard
+@* Port of <Metric /> (components/product/shared.tsx) *@
+<article class="lift-card relative overflow-hidden rounded-2xl border border-primary/10 bg-card/90 px-5 py-5 shadow-[0_14px_36px_rgb(55_27_92/7%)]">
+    <span class="absolute inset-x-5 top-0 h-1 rounded-b-full @WigoUi.MetricAccent(Model.Accent)"></span>
+    <p class="text-[10px] font-bold tracking-[0.065em] text-muted-foreground uppercase">@Model.Label</p>
+    <p class="money mt-2 text-[24px] font-semibold tracking-[-0.04em] text-brand-ink">@Model.Value</p>
+    <p class="mt-1.5 text-[11px] leading-4 text-muted-foreground">@Model.Note</p>
+</article>

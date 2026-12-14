@@ -1,0 +1,64 @@
+@model Wigo.ViewModels.WigoPublicOrganizationVm
+@* Port of <PublicOrganization /> (components/product/public-portal.tsx). Filters are query-string links (?year=&sponsor=). *@
+@{
+    ViewData["Title"] = Model.OrganizationName + " · Hồ sơ minh bạch";
+    Layout = "_Layout";
+    var profileUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/org/{Model.Slug}";
+    string Chip(bool active) => "rounded-full border px-3 py-2 text-xs font-semibold " + (active ? "border-primary bg-secondary text-primary" : "border-primary/10");
+    var yearOptions = new List<(string Value, string Label)> { ("all", "Tất cả") };
+    yearOptions.AddRange(Model.Years.Select(y => (y, y)));
+    var sourceOptions = new List<(string Value, string Label)> { ("all", "Tất cả") };
+    sourceOptions.AddRange(Model.Sources.Select(s => (s, s)));
+    string? Q(string v) => v == "all" ? null : v;
+}
+<main class="public-workspace app-canvas min-h-screen">
+    <partial name="_PublicHeader" />
+    <section class="brand-gradient text-white">
+        <div class="mx-auto max-w-7xl px-5 py-12 lg:px-8 lg:py-16">
+            <div class="flex flex-col justify-between gap-7 lg:flex-row lg:items-end">
+                <div>
+                    <h1 class="text-4xl font-semibold tracking-[-0.05em] sm:text-5xl">@Model.OrganizationName</h1>
+                    <p class="mt-3 max-w-2xl text-sm leading-6 text-white/65">Hồ sơ tổng hợp các dự án và nguồn tài trợ đã được công khai.</p>
+                </div>
+                <div class="flex gap-2">
+                    <button type="button" class="btn btn-outline border-white/15 bg-white/5 text-white hover:bg-white/10 hover:text-white" data-url="@profileUrl" onclick="try { navigator.clipboard.writeText(this.dataset.url); } catch (e) {} wigoToast('Đã sao chép đường dẫn hồ sơ', this.dataset.url.replace(/^https?:\/\//, ''), 'success')"><i data-lucide="copy"></i> Sao chép link</button>
+                    <a asp-controller="Home" asp-action="Index" class="btn bg-brand-orange text-brand-ink hover:bg-brand-yellow">Về trang chủ</a>
+                </div>
+            </div>
+        </div>
+    </section>
+    <div class="mx-auto max-w-7xl px-5 py-8 lg:px-8 lg:py-12">
+        <section class="grid gap-4 sm:grid-cols-3">
+            @foreach (var (label, value, note, accent) in new[] {
+                (Model.Source == "all" ? "Tổng tài trợ" : $"{Model.Source} đã tài trợ", WigoUi.Money(Model.Received), $"{Model.Projects.Count} dự án phù hợp", false),
+                ("Đã sử dụng", WigoUi.Money(Model.Spent), "Theo số liệu đã ghi nhận", true),
+                ("Còn lại", WigoUi.Money(Model.Received - Model.Spent), "Trong phạm vi đang lọc", false) })
+            {
+                <article class="lift-card relative overflow-hidden rounded-2xl border border-primary/10 bg-card p-5 shadow-[0_15px_40px_rgb(55_27_92/7%)]"><span class="absolute inset-x-5 top-0 h-1 rounded-b-full @(accent ? "bg-brand-orange" : "bg-primary")"></span><p class="text-[10px] font-bold tracking-[0.06em] text-muted-foreground uppercase">@label</p><p class="money mt-2 text-[22px] font-semibold tracking-[-0.035em] text-brand-ink">@value</p><p class="mt-1 text-xs text-muted-foreground">@note</p></article>
+            }
+        </section>
+        <section class="mt-6 rounded-2xl border border-primary/10 bg-card p-5">
+            <div class="grid gap-5 sm:grid-cols-2">
+                <div><label class="label">Năm</label><div class="mt-2 flex flex-wrap gap-2">@foreach (var (value, label) in yearOptions){<a class="@Chip(Model.Year == value)" asp-action="Organization" asp-route-slug="@Model.Slug" asp-route-year="@Q(value)" asp-route-sponsor="@Q(Model.Source)">@label</a>}</div></div>
+                <div><label class="label">Nguồn tài trợ</label><div class="mt-2 flex flex-wrap gap-2">@foreach (var (value, label) in sourceOptions){<a class="@Chip(Model.Source == value)" asp-action="Organization" asp-route-slug="@Model.Slug" asp-route-year="@Q(Model.Year)" asp-route-sponsor="@Q(value)">@label</a>}</div></div>
+            </div>
+        </section>
+        <section class="mt-10">
+            <div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Dự án minh bạch</h2><p class="mt-1 text-xs leading-5 text-muted-foreground">Bao gồm cả dự án đang chạy và đã lưu trữ.</p></div>
+            <div class="mt-4 grid gap-4 md:grid-cols-2">
+                @foreach (var p in Model.Projects)
+                {
+                    <article class="lift-card rounded-2xl border border-primary/10 bg-card p-5">
+                        <div class="flex items-start justify-between gap-4"><div><span class="text-[10px] font-bold uppercase @(p.IsArchived ? "text-muted-foreground" : "text-success")">@(p.IsArchived ? "Đã lưu trữ" : "Đang hoạt động")</span><h2 class="mt-2 text-lg font-semibold text-brand-ink">@p.Name</h2><p class="mt-1 text-xs text-muted-foreground">@p.Period</p></div><i data-lucide="shield-check" class="size-5 text-success"></i></div>
+                        <div class="mt-5 grid grid-cols-2 gap-3 border-y py-4"><div><p class="text-[10px] text-muted-foreground uppercase">Đã nhận</p><p class="money mt-1 text-sm font-semibold">@WigoUi.Money(Model.ReceivedFor(p))</p></div><div><p class="text-[10px] text-muted-foreground uppercase">Đã sử dụng</p><p class="money mt-1 text-sm font-semibold">@WigoUi.Money(Model.SpentFor(p))</p></div></div>
+                        <a asp-action="Project" asp-route-projectId="@p.Id" class="btn btn-ghost mt-3 w-full justify-between">Xem chi tiết dự án <i data-lucide="arrow-right"></i></a>
+                    </article>
+                }
+            </div>
+            @if (!Model.Projects.Any())
+            {
+                <div class="mt-4 rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">Không có dự án phù hợp với bộ lọc.</div>
+            }
+        </section>
+    </div>
+</main>

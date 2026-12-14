@@ -1,0 +1,22 @@
+@model Wigo.ViewModels.WigoCreateProjectInput
+@*
+    Full-page version of <CreateProjectDialog /> (the dialog on Projects/Index posts here too).
+*@
+@{
+    ViewData["Title"] = "Tạo dự án mới";
+    Layout = "_DashboardLayout";
+}
+<div class="mx-auto max-w-xl">
+    <form asp-action="Create" method="post" class="relative grid w-full gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10">
+        <div class="flex flex-col gap-2"><h1 class="ui-dialog-title text-xl font-semibold tracking-[-0.03em]">Tạo dự án mới</h1><p class="ui-dialog-desc">Nhập thông tin cơ bản. Hạng mục ngân sách có thể thiết lập sau.</p></div>
+        <div asp-validation-summary="ModelOnly" class="rounded-xl border border-destructive/15 bg-danger-soft p-3 text-xs text-destructive"></div>
+        <div class="grid gap-5 py-2 sm:grid-cols-2">
+            <div class="space-y-2 sm:col-span-2"><label class="label" for="project-name">Tên dự án</label><input id="project-name" name="Name" class="input" value="@Model.Name" /></div>
+            <div class="space-y-2 sm:col-span-2"><label class="label" for="project-budget">Tổng ngân sách</label><input id="project-budget" name="Budget" type="number" class="input" value="@Model.Budget.ToString("0")" /></div>
+            <div class="space-y-2"><label class="label" for="project-start">Ngày bắt đầu</label><input id="project-start" name="StartDate" type="date" class="input" value="@(Model.StartDate?.ToString("yyyy-MM-dd"))" /></div>
+            <div class="space-y-2"><label class="label" for="project-end">Ngày kết thúc</label><input id="project-end" name="EndDate" type="date" class="input" value="@(Model.EndDate?.ToString("yyyy-MM-dd"))" /></div>
+            <div class="space-y-2 sm:col-span-2"><label class="label" for="project-org">Đơn vị tổ chức</label><input id="project-org" class="input" value="Nhóm Nắng Ấm" disabled /></div>
+        </div>
+        <div class="ui-dialog-footer"><a asp-action="Index" class="btn btn-outline">Hủy</a><button type="submit" class="btn btn-primary"><i data-lucide="plus"></i> Tạo dự án nháp</button></div>
+    </form>
+</div>

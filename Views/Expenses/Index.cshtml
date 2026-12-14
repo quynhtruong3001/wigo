@@ -1,0 +1,85 @@
+@model Wigo.ViewModels.WigoProjectPageVm
+@*
+    Port of <ExpensesList /> (components/product/admin-views.tsx). Search and filters run in the browser, like the React app.
+*@
+@{
+    var p = Model.Project;
+    ViewData["Title"] = "Giao dịch";
+    Layout = "_DashboardLayout";
+    ViewBag.ProjectId = p.Id;
+    ViewBag.ProjectName = p.Name;
+    ViewBag.ProjectTab = "expenses";
+    const string th = "text-[11px] text-muted-foreground uppercase";
+}
+
+<div class="flex flex-col justify-between gap-5 border-b border-primary/10 pb-6 lg:flex-row lg:items-end">
+    <div class="max-w-3xl">
+        <h1 class="text-balance text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink sm:text-[34px]">Giao dịch</h1>
+        <p class="mt-2 max-w-2xl text-[13px] leading-5 text-muted-foreground">Kiểm tra chứng từ trước khi ghi nhận vào sổ Thu · Chi.</p>
+    </div>
+    <div class="flex shrink-0 flex-wrap gap-2"><a asp-controller="Reports" asp-action="ExportExcel" asp-route-projectId="@p.Id" class="btn btn-outline"><i data-lucide="download"></i> Xuất danh sách</a></div>
+</div>
+
+<div class="mt-6 flex flex-col gap-3 rounded-lg border bg-card p-3 lg:flex-row lg:items-center lg:justify-between">
+    <div class="relative flex-1 lg:max-w-md"><i data-lucide="search" class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"></i><input id="expenseSearch" class="input pl-9" placeholder="Tìm mã, nội dung, người gửi, nguồn tài trợ..." autocomplete="off" /></div>
+    <div class="flex flex-wrap gap-2">
+        <div class="flex rounded-lg bg-muted/60 p-1">
+            @foreach (var (value, label) in new[] { ("all", "Tất cả"), ("income", "Thu"), ("expense", "Chi") })
+            {
+                <button type="button" data-type-filter="@value" class="rounded-md px-3 py-1.5 text-xs font-semibold @(value == "all" ? "bg-card text-primary shadow-sm" : "text-muted-foreground")">@label</button>
+            }
+        </div>
+        <div class="flex gap-1 overflow-x-auto">
+            @foreach (var (value, label) in new[] { ("all", "Mọi trạng thái"), ("Pending", "Chờ duyệt"), ("NeedsMore", "Cần bổ sung"), ("Recorded", "Đã ghi nhận"), ("Rejected", "Từ chối") })
+            {
+                <button type="button" data-status-filter="@value" class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition @(value == "all" ? "bg-secondary text-primary" : "text-muted-foreground hover:bg-muted")">@label</button>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="mt-4 overflow-hidden rounded-lg border bg-card">
+    <div class="ui-table-wrap">
+        <table class="ui-table">
+            <thead class="bg-[#faf9f7]"><tr class="hover:bg-[#faf9f7]"><th class="px-5 @th">Mã / Ngày</th><th class="@th">Giao dịch</th><th class="@th">Loại</th><th class="@th">Người gửi</th><th class="text-right @th">Số tiền</th><th class="@th">Chứng từ</th><th class="@th">Trạng thái</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var e in Model.Expenses)
+                {
+                    <tr class="h-[72px]" data-expense-row data-status="@e.Status" data-type="@(e.IsIncome ? "income" : "expense")" data-search="@($"{e.Code} {e.Title} {e.Submitter} {e.Vendor} {e.FundingSource}".ToLowerInvariant())">
+                        <td class="px-5"><a asp-action="Details" asp-route-id="@e.Id" class="block text-left"><strong class="flex items-center gap-1 text-xs text-primary">@e.Code@if (e.Flags.Any(f => f.IsAlert)){<span title="@string.Join("\n", e.Flags.Where(f => f.IsAlert).Select(f => f.Title + ": " + f.Reason))" class="text-warning"><i data-lucide="shield-alert" class="size-3.5"></i></span>}</strong><span class="mt-1 block text-[11px] text-muted-foreground">@e.ShortDate</span></a></td>
+                        <td><a asp-action="Details" asp-route-id="@e.Id" class="block text-left"><strong class="block text-sm text-brand-ink hover:text-primary">@e.Title</strong><span class="mt-1 block text-[11px] text-muted-foreground">@e.Category</span></a></td>
+                        <td><span class="badge badge-outline rounded-full text-[10px] @(e.IsIncome ? "border-success/20 bg-success-soft text-success" : "border-brand-orange/25 bg-brand-cream text-[#8c520b]")">@(e.IsIncome ? "Thu" : "Chi")</span></td>
+                        <td><p class="text-sm">@e.Submitter</p><p class="mt-1 text-[11px] text-muted-foreground">@e.Vendor</p></td>
+                        <td class="money text-right text-sm font-semibold @(e.IsIncome ? "text-success" : "text-brand-ink")">@(e.IsIncome ? "+" : "−")@WigoUi.Money(e.Amount)</td>
+                        <td><div class="flex gap-1">@if (e.NoEvidence){<span class="badge badge-outline rounded-md border-[#edcf91] bg-warning-soft text-[10px] text-warning">Nhập tay</span>}@foreach (var kind in e.Evidence){<span class="badge badge-outline rounded-md text-[10px]">@(kind == "transfer" ? "CK" : kind == "invoice_pdf" ? "PDF" : kind == "ecommerce" ? "TMĐT" : "HĐ")</span>}</div></td>
+                        <td><partial name="_ExpenseStatusBadge" model="e.Status" /></td>
+                        <td><a asp-action="Details" asp-route-id="@e.Id" class="btn btn-ghost btn-icon-sm" aria-label="Mở @e.Code"><i data-lucide="ellipsis"></i></a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div id="expenseEmpty" class="grid place-items-center py-16 text-center @(Model.Expenses.Any() ? "hidden" : "")"><i data-lucide="search" class="text-muted-foreground"></i><p class="mt-3 text-sm font-semibold text-brand-ink">Không tìm thấy giao dịch</p><p class="mt-1 text-xs text-muted-foreground">Thử đổi từ khóa hoặc bộ lọc.</p></div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var state = { q: '', type: 'all', status: 'all' };
+            function apply() {
+                var visible = 0;
+                document.querySelectorAll('[data-expense-row]').forEach(function (row) {
+                    var show = row.dataset.search.indexOf(state.q) !== -1 && (state.type === 'all' || row.dataset.type === state.type) && (state.status === 'all' || row.dataset.status === state.status);
+                    row.classList.toggle('hidden', !show);
+                    if (show) visible++;
+                });
+                document.getElementById('expenseEmpty').classList.toggle('hidden', visible > 0);
+                document.querySelectorAll('[data-type-filter]').forEach(function (b) { b.className = 'rounded-md px-3 py-1.5 text-xs font-semibold ' + (b.dataset.typeFilter === state.type ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground'); });
+                document.querySelectorAll('[data-status-filter]').forEach(function (b) { b.className = 'shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ' + (b.dataset.statusFilter === state.status ? 'bg-secondary text-primary' : 'text-muted-foreground hover:bg-muted'); });
+            }
+            document.getElementById('expenseSearch').addEventListener('input', function () { state.q = this.value.trim().toLowerCase(); apply(); });
+            document.querySelectorAll('[data-type-filter]').forEach(function (b) { b.addEventListener('click', function () { state.type = b.dataset.typeFilter; apply(); }); });
+            document.querySelectorAll('[data-status-filter]').forEach(function (b) { b.addEventListener('click', function () { state.status = b.dataset.statusFilter; apply(); }); });
+        })();
+    </script>
+}

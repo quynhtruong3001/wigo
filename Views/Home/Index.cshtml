@@ -1,0 +1,72 @@
+﻿@*
+    Landing page — port of <DemoLauncher /> (components/product/launcher.tsx).
+*@
+@{
+    ViewData["Title"] = "WIGO — Rõ chữ tin, trọn chữ tín";
+    Layout = "_Layout";
+    var roles = new[]
+    {
+        (Icon: "user-round", Title: "Người phụ trách tài chính", Description: "Duyệt Thu · Chi, quản lý ngân sách và báo cáo.", Action: "Đăng nhập quản lý", Href: Url.Action("Login", "Account"), Featured: true),
+        (Icon: "file-up", Title: "Thành viên dự án", Description: "Nộp chứng từ và theo dõi trạng thái xử lý.", Action: "Nộp giao dịch", Href: Url.Action("MemberLogin", "Account"), Featured: false),
+        (Icon: "building-2", Title: "Nhà tài trợ", Description: "Xem số liệu đã duyệt và chứng từ công khai.", Action: "Xem cổng minh bạch", Href: Url.Action("Organization", "Portal", new { slug = "nhomnangam" }), Featured: false),
+    };
+}
+
+<main class="relative min-h-screen overflow-hidden bg-[#fbf9ff]">
+    <header class="relative z-20 border-b border-primary/8 bg-white/90 backdrop-blur-xl">
+        <div class="mx-auto flex h-[84px] max-w-[1408px] items-center justify-between px-5 sm:px-8 lg:h-[108px] 2xl:px-0">
+            <a asp-controller="Home" asp-action="Index" class="flex items-center gap-3 sm:gap-4">
+                <img src="~/brand/uii-mark.png" alt="Biểu tượng WIGO" width="512" height="291" class="h-12 w-auto sm:h-14 lg:h-16" />
+                <div>
+                    <strong class="block text-[24px] leading-none font-extrabold tracking-[-0.045em] text-brand-purple-deep sm:text-[29px] lg:text-[34px]">WIGO</strong>
+                    <span class="mt-1 hidden text-xs font-semibold text-brand-ink/65 sm:block lg:text-sm">Rõ chữ tin, trọn chữ tín</span>
+                </div>
+            </a>
+            <a asp-controller="Account" asp-action="Login" class="btn btn-primary h-11 rounded-full px-4 text-sm shadow-[0_14px_32px_rgb(91_45_170/26%)] sm:px-7 lg:h-13 lg:px-9 lg:text-base"><span>Đăng nhập</span><span class="hidden sm:inline">quản lý</span><i data-lucide="arrow-right"></i></a>
+        </div>
+    </header>
+
+    <div class="pointer-events-none absolute inset-x-0 top-[84px] h-[calc(100%-84px)] overflow-hidden lg:top-[108px] lg:h-[calc(100%-108px)]">
+        <div class="absolute inset-0 bg-[linear-gradient(128deg,rgba(255,248,226,.96)_0%,rgba(255,255,255,.56)_42%,rgba(242,235,255,.94)_100%)]"></div>
+        <div class="absolute -top-40 -left-52 h-[460px] w-[540px] rotate-[-14deg] rounded-[92px] border-[3px] border-brand-yellow/45"></div>
+        <div class="absolute -top-32 -left-40 h-[420px] w-[500px] rotate-[-14deg] rounded-[86px] border-[54px] border-brand-yellow/10"></div>
+        <div class="absolute -right-56 -bottom-64 h-[560px] w-[620px] rotate-[-18deg] rounded-[110px] border-[3px] border-brand-yellow/45"></div>
+        <div class="absolute -right-44 -bottom-52 h-[520px] w-[580px] rotate-[-18deg] rounded-[104px] border-[64px] border-primary/9"></div>
+    </div>
+
+    <section class="relative z-10 mx-auto grid max-w-[1408px] gap-14 px-5 py-12 sm:px-8 lg:min-h-[calc(100vh-108px)] lg:py-12 xl:grid-cols-[minmax(0,1fr)_minmax(610px,1.04fr)] xl:items-center xl:gap-[60px] 2xl:px-0">
+        <div class="max-w-[760px] py-4 xl:-translate-y-[72px] xl:pl-5">
+            <p class="eyebrow inline-flex items-center gap-2 rounded-full border border-primary/20 bg-white/90 px-5 py-3 text-primary shadow-[0_10px_24px_rgb(55_27_92/16%)]"><i data-lucide="sparkles" class="size-[15px]"></i> Quản lý tài trợ cộng đồng</p>
+            <h1 class="mt-7 text-[50px] leading-[.98] font-extrabold tracking-[-0.055em] sm:text-[68px] lg:text-[88px] xl:text-[104px]">
+                <span class="block text-brand-purple-deep">Rõ chữ tin,</span>
+                <span class="mt-3 block bg-gradient-to-r from-[#7145e7] via-[#c16eaa] to-[#f0804f] bg-clip-text text-transparent">Trọn chữ tín</span>
+            </h1>
+            <p class="mt-8 max-w-2xl text-[15px] leading-7 font-medium text-brand-ink/70 lg:text-base">Theo dõi tiền vào, tiền ra và chứng từ của từng dự án trên một hệ thống.</p>
+        </div>
+
+        <div class="relative lg:justify-self-stretch">
+            <div class="absolute -inset-7 rounded-[32px] bg-white/50 blur-2xl"></div>
+            <div class="relative overflow-hidden rounded-2xl border border-primary/10 bg-white/95 p-5 shadow-[0_30px_85px_rgb(55_27_92/14%)] sm:p-8 lg:p-10">
+                <div class="border-b border-primary/8 pb-6 lg:pb-8">
+                    <p class="text-[24px] font-extrabold tracking-[-0.04em] text-primary lg:text-[29px]">WIGO <span class="text-base font-bold text-brand-ink lg:text-lg">· Where it goes</span></p>
+                </div>
+                <div class="mt-5 space-y-4 lg:mt-6">
+                    @foreach (var role in roles)
+                    {
+                        <article class="rounded-xl border p-4 transition-colors lg:p-5 @(role.Featured ? "border-primary/20 bg-brand-lavender/45" : "border-primary/9 bg-white hover:border-primary/20")">
+                            <div class="flex items-start gap-3.5">
+                                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full lg:h-11 lg:w-11 [&_svg]:h-[18px] [&_svg]:w-[18px] @(role.Featured ? "brand-gradient text-white shadow-md" : "bg-secondary text-primary")"><i data-lucide="@role.Icon"></i></span>
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="text-sm font-bold text-brand-ink lg:text-[15px]">@role.Title</h3>
+                                    <p class="mt-1 text-[11px] leading-5 text-muted-foreground lg:text-xs">@role.Description</p>
+                                </div>
+                            </div>
+                            <a href="@role.Href" class="btn @(role.Featured ? "btn-primary shadow-[0_8px_20px_rgb(91_45_170/18%)]" : "btn-outline") mt-4 h-9 w-full justify-between rounded-full px-5 text-xs lg:h-10 lg:text-sm">@role.Action<i data-lucide="arrow-right"></i></a>
+                        </article>
+                    }
+                </div>
+                <div class="mt-5 flex items-start gap-3 rounded-xl bg-success-soft/75 p-4 text-xs leading-5 text-success lg:p-5"><i data-lucide="shield-check" class="mt-0.5 size-[17px]"></i><p>Số liệu công khai chỉ gồm các khoản đã được ghi nhận.</p></div>
+            </div>
+        </div>
+    </section>
+</main>
