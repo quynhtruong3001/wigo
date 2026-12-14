@@ -45,11 +45,11 @@
                             var hasFile = recorded && i < e.EvidenceUrls.Count;
                             if (hasFile)
                             {
-                                <button type="button" class="block text-left" onclick="wigoPublicEvidence(@i)" aria-label="Xem chứng từ @(i + 1)"><partial name="_EvidenceCard" model="(kind, (string?)null, false)" /></button>
+                                <button type="button" class="block text-left" onclick="wigoPublicEvidence(@i)" aria-label="Xem chứng từ @(i + 1)"><partial name="_EvidenceCard" model="(kind, (string?)null, (string?)null, false)" /></button>
                             }
                             else
                             {
-                                <partial name="_EvidenceCard" model="(kind, (string?)null, false)" />
+                                <partial name="_EvidenceCard" model="(kind, (string?)null, (string?)null, false)" />
                             }
                         }
                     </div>

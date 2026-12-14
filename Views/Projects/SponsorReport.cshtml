@@ -62,7 +62,7 @@
                 <div class="flex items-center gap-4">
                     @if (!string.IsNullOrWhiteSpace(b.LogoUrl))
                     {
-                        <img src="@b.LogoUrl" alt="Logo @b.Name" class="h-16 w-16 rounded-lg object-contain" />
+                        <img src="@Url.Action("Brand", "Projects", new { id = p.Id, kind = "logo" })" alt="Logo @b.Name" class="h-16 w-16 rounded-lg object-contain" />
                     }
                     else
                     {
@@ -133,7 +133,7 @@
                     <div class="relative mx-auto mt-2 grid h-32 place-items-center">
                         @if (!string.IsNullOrWhiteSpace(b.StampUrl))
                         {
-                            <img src="@b.StampUrl" alt="Con dấu" class="absolute h-32 w-32 object-contain opacity-90" />
+                            <img src="@Url.Action("Brand", "Projects", new { id = p.Id, kind = "stamp" })" alt="Con dấu" class="absolute h-32 w-32 object-contain opacity-90" />
                         }
                         else
                         {

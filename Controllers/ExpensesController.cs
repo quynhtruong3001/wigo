@@ -76,6 +76,18 @@ public class ExpensesController : Controller
         return View(vm);
     }
 
+    [HttpGet]
+    [Authorize(Roles = "FinanceLead,Admin")]
+    [Route("Expenses/Evidence/{id:int}/{index:int}")]
+    public async Task<IActionResult> Evidence(int id, int index, [FromServices] IWebHostEnvironment env)
+    {
+        var vm = await _ui.GetExpenseAsync(id);
+        if (vm == null) return NotFound();
+        if (await _access.RoleAsync(User, vm.Project.Id) == null) return NotFound();
+        var file = UploadedFiles.Resolve(env.WebRootPath, vm.Expense.EvidenceUrls.ElementAtOrDefault(index));
+        return this.PrivateFile(file);
+    }
+
     /// <summary>Decision from the approval panel: approve | more | reject.</summary>
     [HttpPost]
     [ValidateAntiForgeryToken]

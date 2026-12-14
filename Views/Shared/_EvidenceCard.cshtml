@@ -1,7 +1,7 @@
-﻿@model (string Kind, string? Url, bool Muted)
+﻿@model (string Kind, string? Url, string? Href, bool Muted)
 @*
     Port of <EvidenceCard /> (components/product/shared.tsx). Kind: transfer | invoice | ecommerce | invoice_pdf.
-    When Url is set (admin view), the card links to the stored original.
+    Url is used for the file name and size. When Href is set, the card links to the permission-checked action serving the file.
 *@
 @{
     var icon = Model.Kind == "transfer" ? "file-image" : Model.Kind == "ecommerce" ? "shopping-bag" : "file-text";
@@ -21,9 +21,9 @@
         <div class="flex items-center gap-2 text-xs font-semibold text-brand-ink"><span class="grid h-8 w-8 place-items-center rounded-md border border-primary/10 bg-secondary text-primary"><i data-lucide="@icon" class="size-4"></i></span>@label</div>
         <span class="badge badge-outline rounded-md text-[10px]">Đã tải lên</span>
     </div>
-    @if (!string.IsNullOrEmpty(Model.Url))
+    @if (!string.IsNullOrEmpty(Model.Href))
     {
-        <a href="@Model.Url" target="_blank" rel="noopener" class="subtle-grid mt-4 grid min-h-32 place-items-center rounded-xl border border-dashed border-primary/20 bg-brand-lavender/35 px-5 text-center hover:bg-brand-lavender/60">
+        <a href="@Model.Href" target="_blank" rel="noopener" class="subtle-grid mt-4 grid min-h-32 place-items-center rounded-xl border border-dashed border-primary/20 bg-brand-lavender/35 px-5 text-center hover:bg-brand-lavender/60">
             <div><i data-lucide="@icon" class="mx-auto size-7 text-primary/55" stroke-width="1.5"></i><p class="mt-2 text-xs font-medium text-brand-ink">@fileName</p><p class="mt-1 text-[11px] text-muted-foreground">Ảnh gốc được bảo vệ@(size != null ? " · " + size : "")</p></div>
         </a>
     }

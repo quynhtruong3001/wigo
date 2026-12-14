@@ -224,6 +224,17 @@ public class ProjectsController : Controller
         return View(vm);
     }
 
+    [HttpGet]
+    [Route("Projects/{id:int}/Brand/{kind}")]
+    public async Task<IActionResult> Brand(int id, string kind, [FromServices] IWebHostEnvironment env)
+    {
+        if (await _access.RoleAsync(User, id) == null) return NotFound();
+        var branding = await _ui.GetBrandingAsync();
+        var url = kind == "logo" ? branding.LogoUrl : kind == "stamp" ? branding.StampUrl : null;
+        if (kind != "logo" && kind != "stamp") return NotFound();
+        return this.PrivateFile(UploadedFiles.Resolve(env.WebRootPath, url));
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SaveBranding(int id, int sourceId, WigoBranding input, IFormFile? logo, IFormFile? stamp)

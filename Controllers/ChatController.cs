@@ -55,7 +55,7 @@ public class ChatController : ControllerBase
         if (page == null) return NotFound(new { reply = "Không tìm thấy dự án." });
         var links = new LedgerLinks(
             e => Url.Action("Details", "Expenses", new { id = e.Id }) ?? $"/Expenses/Details/{e.Id}",
-            (e, i) => e.EvidenceUrls.ElementAtOrDefault(i) ?? string.Empty);
+            (e, i) => Url.Action("Evidence", "Expenses", new { id = e.Id, index = i }) ?? $"/Expenses/Evidence/{e.Id}/{i}");
         var answer = LedgerQuery.Ask(request.Message, page.Project, page.Expenses, links, admin: true,
             page.Expenses.ToDictionary(e => e.Id, e => e.Flags));
         return Ok(new { reply = answer.Text, groups = answer.Groups, suggestions = answer.Suggestions, project = page.Project.Name });

@@ -12,6 +12,9 @@ public static class DbInitializer
         var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
         var userManager = services.GetRequiredService<UserManager<User>>();
         var context = services.GetRequiredService<WigoDbContext>();
+        var configuration = services.GetRequiredService<IConfiguration>();
+        var loggerFactory = services.GetRequiredService<ILoggerFactory>();
+        var logger = loggerFactory.CreateLogger(nameof(DbInitializer));
 
         await context.Database.MigrateAsync();
 
@@ -26,16 +29,26 @@ public static class DbInitializer
         var leadUser = await userManager.FindByEmailAsync(leadEmail);
         if (leadUser == null)
         {
-            leadUser = new User
+            var password = configuration["Seed:LeadPassword"];
+            if (string.IsNullOrWhiteSpace(password))
             {
-                UserName = leadEmail,
-                Email = leadEmail,
-                FullName = "Phụ trách Tài chính WIGO",
-                EmailConfirmed = true
-            };
-            var created = await userManager.CreateAsync(leadUser, "Wigo@2026");
-            if (created.Succeeded)
-                await userManager.AddToRoleAsync(leadUser, "FinanceLead");
+                logger.LogWarning("Default finance lead was not created because Seed:LeadPassword is not set.");
+            }
+            else
+            {
+                leadUser = new User
+                {
+                    UserName = leadEmail,
+                    Email = leadEmail,
+                    FullName = "Phụ trách Tài chính WIGO",
+                    EmailConfirmed = true
+                };
+                var created = await userManager.CreateAsync(leadUser, password);
+                if (created.Succeeded)
+                    await userManager.AddToRoleAsync(leadUser, "FinanceLead");
+                else
+                    logger.LogError("Could not create the default finance lead: {Errors}", string.Join("; ", created.Errors.Select(e => e.Description)));
+            }
         }
 
         if (!await context.Projects.AnyAsync())

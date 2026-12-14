@@ -44,11 +44,13 @@
                 <div class="mt-4 grid gap-4 md:grid-cols-2">
                     @for (var i = 0; i < e.Evidence.Count; i++)
                     {
-                        <partial name="_EvidenceCard" model="(e.Evidence[i], e.EvidenceUrls.ElementAtOrDefault(i), false)" />
+                        var href = i < e.EvidenceUrls.Count ? Url.Action("Evidence", "Expenses", new { id = e.Id, index = i }) : null;
+                        <partial name="_EvidenceCard" model="(e.Evidence[i], e.EvidenceUrls.ElementAtOrDefault(i), href, false)" />
                     }
                     @for (var i = e.Evidence.Count; i < e.EvidenceUrls.Count; i++)
                     {
-                        <partial name="_EvidenceCard" model='(e.Evidence.LastOrDefault() ?? "invoice", (string?)e.EvidenceUrls[i], false)' />
+                        var href = i < e.EvidenceUrls.Count ? Url.Action("Evidence", "Expenses", new { id = e.Id, index = i }) : null;
+                        <partial name="_EvidenceCard" model='(e.Evidence.LastOrDefault() ?? "invoice", (string?)e.EvidenceUrls[i], href, false)' />
                     }
                 </div>
             }

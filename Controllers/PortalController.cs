@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Wigo.Helpers;
 using Wigo.Services;
 using Wigo.Services.Rules;
 using Wigo.ViewModels;
@@ -75,17 +76,13 @@ public class PortalController : Controller
     {
         var vm = await _ui.GetExpenseAsync(id);
         if (vm == null || vm.Expense.Status != Models.Enums.ExpenseStatus.Recorded || !vm.Project.PublicEnabled) return NotFound();
-        var url = vm.Expense.EvidenceUrls.ElementAtOrDefault(index);
-        if (string.IsNullOrWhiteSpace(url) || !url.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase)) return NotFound();
-        var root = Path.GetFullPath(Path.Combine(env.WebRootPath, "uploads"));
-        var path = Path.GetFullPath(Path.Combine(env.WebRootPath, url.TrimStart('/').Replace('/', Path.DirectorySeparatorChar)));
-        if (!path.StartsWith(root, StringComparison.Ordinal) || !System.IO.File.Exists(path)) return NotFound();
-        var type = Path.GetExtension(path).ToLowerInvariant() switch
-        {
-            ".pdf" => "application/pdf", ".png" => "image/png", ".webp" => "image/webp", ".gif" => "image/gif", _ => "image/jpeg",
-        };
+        var file = UploadedFiles.Resolve(env.WebRootPath, vm.Expense.EvidenceUrls.ElementAtOrDefault(index));
+        if (file == null) return NotFound();
         Response.Headers.CacheControl = "private, max-age=600";
-        return PhysicalFile(path, type);
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        if (file.Value.ContentType == "image/svg+xml")
+            Response.Headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+        return PhysicalFile(file.Value.Path, file.Value.ContentType);
     }
 
     [HttpGet]
