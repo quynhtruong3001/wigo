@@ -1,0 +1,152 @@
+# Danh sách route
+
+Liệt kê mọi action public trong `Controllers/*.cs`: method HTTP, URL, quyền truy cập và mục đích. Các luồng nghiệp vụ đứng sau từng action xem ở [luong-nghiep-vu.md](luong-nghiep-vu.md); cách kiểm tra quyền xem ở [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md).
+
+## Cách đọc
+
+Route mặc định (`Program.cs`) là `{controller=Home}/{action=Index}/{id?}`, nên action không có attribute route có URL `/{Controller}/{Action}/{id?}`. Action có `[Route]` chỉ truy cập được bằng URL khai báo trong attribute, không qua route mặc định.
+
+Cột "Truy cập" dùng các ký hiệu sau:
+
+| Ký hiệu | Nghĩa |
+|---|---|
+| Công khai | Không yêu cầu đăng nhập (`[AllowAnonymous]`, hoặc controller không đặt `[Authorize]`). |
+| Công khai, kiểm tra Member | Đánh dấu `[AllowAnonymous]` nhưng action tự gọi `RequireMember()`: phải đăng nhập bằng số điện thoại (role `Member`), nếu không bị chuyển sang `/Account/MemberLogin`. |
+| Đã đăng nhập | `[Authorize]` không giới hạn role: mọi tài khoản đã đăng nhập. |
+| FinanceLead, Admin | `[Authorize(Roles = "FinanceLead,Admin")]`. |
+| + vai trò dự án | Ngoài ra action kiểm tra vai trò theo dự án qua `IProjectAccessService.RoleAsync`. "Có quyền với dự án" là có bất kỳ vai trò nào (`owner`, `approver`, `viewer`, `admin`); "Trưởng dự án" là `owner` hoặc `admin` (`WigoRoles.CanManage`); "Người duyệt trở lên" là `owner`, `approver` hoặc `admin` (`WigoRoles.CanApprove`). |
+
+Action không có attribute HTTP method nhận mọi method; cột "Method" ghi `Mọi` cho các action này. POST có `[ValidateAntiForgeryToken]` cần token chống giả mạo form (các form Razor tự thêm).
+
+## HomeController
+
+| Action | Method | URL | Truy cập | Mục đích |
+|---|---|---|---|---|
+| `Index` | Mọi | `/`, `/Home/Index` | Công khai | Trang chủ chọn vai trò (đăng nhập quản lý, nộp giao dịch, xem cổng minh bạch). |
+| `Privacy` | Mọi | `/Home/Privacy` | Công khai | Trang chính sách riêng tư. |
+| `Error` | Mọi | `/Home/Error` | Công khai | Trang lỗi; `UseExceptionHandler` chuyển về đây ngoài môi trường Development. |
+
+## AccountController
+
+| Action | Method | URL | Truy cập | Mục đích |
+|---|---|---|---|---|
+| `Login` | GET | `/Account/Login` | Công khai | Form đăng nhập quản lý (email, mật khẩu). Đã đăng nhập là `FinanceLead`/`Admin` thì chuyển sang `/Projects`. |
+| `Login` | POST | `/Account/Login` | Công khai | Đăng nhập bằng `PasswordSignInAsync`; thành công thì về `returnUrl` cục bộ hoặc `/Projects`. |
+| `Logout` | Mọi | `/Account/Logout` | Công khai | Đăng xuất rồi về trang chủ. Attribute route `Account/Logout`. |
+| `Register` | GET | `/Account/Register` | Công khai | Form đăng ký tài khoản quản lý. |
+| `Register` | POST | `/Account/Register` | Công khai | Tạo tài khoản, gán role, đăng nhập luôn. |
+| `MemberLogin` | GET | `/Account/MemberLogin` | Công khai | Form đăng nhập bằng số điện thoại cho thành viên. Đã có role `Member` thì chuyển thẳng đến `returnUrl`. |
+| `MemberLogin` | POST | `/Account/MemberLogin` | Công khai | Chuẩn hóa số điện thoại, tạo tài khoản nếu là số mới (hỏi thêm họ tên), đăng nhập và gán role `Member`. |
+
+Không có action `ForgotPassword` dù tồn tại `Views/Account/ForgotPassword.cshtml` và link "Quên mật khẩu?" trên trang đăng nhập; URL đó trả 404.
+
+## ProjectsController
+
+Controller đặt `[Authorize]` ở cấp class. Danh sách và các trang xem dựa vào `IProjectAccessService` để chỉ trả dự án mà người dùng được mở.
+
+| Action | Method | URL | Truy cập | Mục đích |
+|---|---|---|---|---|
+| `Index` | GET | `/Projects` | Đã đăng nhập | Bảng điều khiển tổ chức: các dự án người dùng được mở, tổng thu/chi, số giao dịch chờ. |
+| `Details` | GET | `/Projects/Details/{id?}` | Đã đăng nhập, có quyền với dự án | Tổng quan dự án, hàng chờ, lịch sử thao tác. Bỏ `id` thì dùng dự án đang làm việc (cookie `wigo_project`) hoặc dự án mặc định. |
+| `Budget` | GET | `/Projects/Budget/{id?}` | Như `Details` | Ngân sách theo hạng mục và nguồn tài trợ. |
+| `Report` | GET | `/Projects/Report/{id?}` | Như `Details` | Tab báo cáo: bản xem trước và nút xuất, công tắc watermark. |
+| `Share` | GET | `/Projects/Share/{id?}` | Như `Details` | Tab chia sẻ: link và mã QR cổng công khai, link nộp chứng từ, bật/tắt, phân quyền truy cập. |
+| `Create` | GET | `/Projects/Create` | Đã đăng nhập | Form tạo dự án (bản đầy đủ của hộp thoại). |
+| `Create` | POST | `/Projects/Create` | Đã đăng nhập | Tạo dự án ở trạng thái "Chuẩn bị" và thêm người tạo làm Trưởng dự án. |
+| `Edit` | GET | `/Projects/Edit/{id}` | Đã đăng nhập, Trưởng dự án | Form sửa tên, thời gian, ngưỡng duyệt. |
+| `Edit` | POST | `/Projects/Edit/{id}` | Đã đăng nhập, Trưởng dự án | Lưu thay đổi dự án. |
+| `Delete` | POST | `/Projects/Delete/{id}` | FinanceLead, Admin, + Trưởng dự án | Xóa dự án và dữ liệu phụ thuộc. |
+| `AddCategory` | POST | `/Projects/AddCategory/{id}` | Đã đăng nhập, Trưởng dự án | Thêm hạng mục ngân sách (`name`, `total`, `color`). |
+| `AddFundingSource` | POST | `/Projects/AddFundingSource/{id}` | Đã đăng nhập, Trưởng dự án | Thêm nguồn tài trợ (`name`, `amount`). |
+| `SetPublic` | POST | `/Projects/SetPublic/{id}` | Đã đăng nhập, Trưởng dự án | Bật/tắt cổng minh bạch (`enabled`). Có header `X-Requested-With: fetch` thì trả JSON `{ enabled }`. |
+| `SetSubmissions` | POST | `/Projects/SetSubmissions/{id}` | Đã đăng nhập, Trưởng dự án | Mở/dừng nhận chứng từ (`open`). Cùng quy ước JSON như `SetPublic`. |
+| `ExportPdf` | GET | `/Projects/ExportPdf/{id}?watermark=` | Đã đăng nhập, có quyền với dự án | Xuất "Báo cáo tài chính & tác động" (PDF), watermark theo gói. |
+| `ExportExcel` | GET | `/Projects/ExportExcel/{id}?watermark=` | Đã đăng nhập, có quyền với dự án | Xuất sổ Thu · Chi và hạng mục (Excel), watermark theo gói. |
+| `SponsorReport` | GET | `/Projects/SponsorReport/{id}?sourceId=&watermark=` | Đã đăng nhập, có quyền với dự án | Báo cáo riêng cho một nhà tài trợ (khoản chi từ nguồn đó), kèm logo, con dấu, chữ ký. |
+| `SaveBranding` | POST | `/Projects/SaveBranding/{id}?sourceId=` | Đã đăng nhập, Trưởng dự án | Lưu tên tổ chức, người ký, watermark, logo và con dấu (`OrganizationProfile`). |
+| `AddMember` | POST | `/Projects/AddMember/{id}` | Đã đăng nhập, Trưởng dự án | Cấp quyền cho một email (`email`, `role`). |
+| `ChangeMemberRole` | POST | `/Projects/ChangeMemberRole/{id}` | Đã đăng nhập, Trưởng dự án | Đổi vai trò một thành viên (`memberId`, `role`). |
+| `RemoveMember` | POST | `/Projects/RemoveMember/{id}` | Đã đăng nhập, Trưởng dự án | Thu hồi quyền (`memberId`). |
+| `ToggleArchive` | POST | `/Projects/ToggleArchive/{id}` | FinanceLead, Admin, + Trưởng dự án | Đóng sổ và lưu trữ, hoặc mở lại dự án (`returnTo=details` để quay về trang chi tiết). |
+
+Khi không đủ quyền, các action trên đặt toast cảnh báo và chuyển về `/Projects` hoặc trang chi tiết của dự án thay vì trả 403 (riêng `SetPublic`/`SetSubmissions` gọi bằng `fetch` trả `Forbid`).
+
+## ExpensesController
+
+Controller đặt `[Authorize]` ở cấp class; các action bên dưới ghi đè bằng role hoặc `[AllowAnonymous]`.
+
+| Action | Method | URL | Truy cập | Mục đích |
+|---|---|---|---|---|
+| `Index` | GET | `/Expenses?projectId=` | FinanceLead, Admin, + có quyền với dự án | Hàng chờ Thu · Chi của dự án. |
+| `Details` | GET | `/Expenses/Details/{id}` | FinanceLead, Admin, + có quyền với dự án | Chi tiết giao dịch: chứng từ, cảnh báo, nhật ký truy vết, bảng quyết định. |
+| `Decide` | POST | `/Expenses/Decide/{id}` | FinanceLead, Admin, + Người duyệt trở lên | Duyệt giao dịch (`decision` = `approve`, `more`, `reject`; `note` tùy chọn). |
+| `Create` | GET | `/Expenses/Create?projectId=` | Công khai, kiểm tra Member | Form nộp giao dịch của thành viên. |
+| `Create` | POST | `/Expenses/Create` | Công khai, kiểm tra Member | Nộp giao dịch kèm file (tối đa 60.000.000 byte mỗi request), rồi chuyển sang `Submitted`. |
+| `Submitted` | GET | `/Expenses/Submitted?token=` | Công khai | Màn hình "đã gửi" định danh bằng mã theo dõi. Mã sai thì 404. |
+| `MyExpenses` | GET | `/Expenses/MyExpenses?projectId=` | Công khai, kiểm tra Member | "Giao dịch của tôi": giao dịch của tài khoản hoặc của mã theo dõi lưu trong cookie. |
+| `Resubmit` | GET | `/Expenses/Resubmit/{id}` | Công khai, kiểm tra Member | Form nộp bổ sung chứng từ; chỉ chủ giao dịch, người giữ mã theo dõi hoặc `FinanceLead`/`Admin` mở được, nếu không 404. |
+| `Resubmit` | POST | `/Expenses/Resubmit/{id}` | Công khai, kiểm tra Member | Gửi file bổ sung, giao dịch về "Chờ duyệt". Cùng điều kiện như GET. |
+| `ExtractOcr` | POST | `/Expenses/ExtractOcr` | Công khai | OCR một file (`file`), trả JSON kết quả hoặc `IsFallback`. |
+| `ExtractOcrBatch` | POST | `/Expenses/ExtractOcrBatch` | Công khai | OCR nhiều file (`files`), tối đa 20 file mỗi lần, trả `{ success, items }`. |
+| `Edit` | GET | `/Expenses/Edit/{id}` | FinanceLead, Admin | Form sửa giao dịch kiểu cũ. Không có liên kết nào dẫn tới. |
+| `Edit` | POST | `/Expenses/Edit/{id}` | FinanceLead, Admin | Lưu dự án, số tiền, tiền tệ, mô tả, trạng thái (qua `ExpenseService`). |
+| `Delete` | POST | `/Expenses/Delete/{id}` | FinanceLead, Admin | Xóa một giao dịch (qua `ExpenseService`). Không có GET tương ứng dù có `Views/Expenses/Delete.cshtml`. |
+| `Review` | GET | `/Expenses/Review/{id}` | FinanceLead, Admin | Chuyển hướng sang `Details`. |
+| `Review` | POST | `/Expenses/Review/{id}` | FinanceLead, Admin | Đặt trạng thái kiểu cũ (`NewStatus`) qua `ExpenseService`. |
+
+`Edit`, `Delete` và `Review` (POST) là nhóm action thế hệ cũ, đi qua `ExpenseService` và không nằm trong luồng giao diện hiện tại; xem [Giới hạn hiện tại](cau-hinh-trien-khai.md#giới-hạn-hiện-tại).
+
+## PortalController
+
+Cả controller đặt `[AllowAnonymous]`. Phần lớn action chỉ trả giao dịch "Đã ghi nhận" của dự án đang công khai.
+
+| Action | Method | URL | Truy cập | Mục đích |
+|---|---|---|---|---|
+| `Index` | GET | `/Portal?token=&projectId=` | Công khai | Có `token` thì chuyển sang trang theo dõi; không thì chuyển đến cổng của `projectId` hoặc dự án mặc định, hay trang tổ chức nếu chưa có dự án. |
+| `Project` | GET | `/Portal/{projectId}`, `/p/{projectId}` | Công khai | Cổng minh bạch của dự án: số liệu và giao dịch đã ghi nhận. Dự án tắt công khai hiện trang Offline; không tồn tại thì 404. |
+| `Expense` | GET | `/Portal/Expense/{id}` | Công khai | Chi tiết một giao dịch đã ghi nhận; giao dịch chưa ghi nhận trả 404. |
+| `Ask` | GET | `/Portal/{projectId}/Ask?q=` | Công khai | Chatbot tra cứu của cổng công khai, trả JSON. Dự án chưa công khai thì 404. |
+| `Evidence` | GET | `/Portal/Evidence/{id}/{index}` | Công khai | Trả file chứng từ thứ `index` của giao dịch đã ghi nhận thuộc dự án đang công khai (chỉ file dưới `/uploads/`). |
+| `ExportPdf` | GET | `/Portal/ExportPdf/{projectId}` | Công khai | PDF sao kê các giao dịch đã ghi nhận của dự án. |
+| `Organization` | GET | `/org/{slug?}`, `/Portal/Org/{slug?}?year=&sponsor=` | Công khai | Trang tổ chức: các dự án đang công khai, lọc theo năm và nhà tài trợ. Giá trị `slug` mặc định `nhomnangam`; tham số này chỉ được gắn vào view, không dùng để chọn tổ chức. |
+
+## PublicController
+
+Controller đặt `[AllowAnonymous]`.
+
+| Action | Method | URL | Truy cập | Mục đích |
+|---|---|---|---|---|
+| `Portal` | GET | `/Public/Portal?token=`, `/track/{token}` | Công khai | Trang theo dõi giao dịch bằng mã theo dõi, lưu mã vào cookie `wigo_tracks`. Mã sai thì hiện form nhập mã kèm thông báo. Thiếu mã thì chuyển sang `Track`. |
+| `Track` | GET | `/Public/Track` | Công khai | Form nhập mã theo dõi. |
+| `Track` | POST | `/Public/Track` | Công khai | Chuyển sang `Portal` với mã đã nhập. |
+
+## ReportsController
+
+Controller đặt `[Authorize(Roles = "FinanceLead,Admin")]`. Nhóm này là bảng kê kiểu cũ, không có watermark.
+
+| Action | Method | URL | Truy cập | Mục đích |
+|---|---|---|---|---|
+| `Index` | GET | `/Reports?projectId=` | FinanceLead, Admin | Trang "Báo cáo & xuất đối soát" với nút tải Excel và PDF. |
+| `ExportExcel` | GET | `/Reports/ExportExcel?projectId=&status=&type=` | FinanceLead, Admin | Bảng kê Excel; `status` là `ExpenseStatus` (1 đến 4), `type` là `thu` hoặc `chi`. |
+| `ExportPdf` | GET | `/Reports/ExportPdf?projectId=` | FinanceLead, Admin | Sao kê PDF của dự án, gồm mọi trạng thái. |
+
+## NotificationsController
+
+Controller đặt `[Authorize(Roles = "FinanceLead,Admin")]`.
+
+| Action | Method | URL | Truy cập | Mục đích |
+|---|---|---|---|---|
+| `Read` | POST | `/Notifications/Read?id=` | FinanceLead, Admin | Đánh dấu đã đọc một thông báo (có `id`) hoặc tất cả thông báo của các dự án người dùng được mở. Trả JSON `{ ok: true }`. |
+
+## ChatController
+
+Controller dùng `[ApiController]` với `[Route("api/[controller]")]` và `[Authorize(Roles = "FinanceLead,Admin")]`.
+
+| Action | Method | URL | Truy cập | Mục đích |
+|---|---|---|---|---|
+| `Ask` | POST | `/api/Chat` | FinanceLead, Admin, + có quyền với dự án | Body JSON `{ message, imageBase64, projectId }`. Không có ảnh: trả lời bằng `LedgerQuery` (`reply`, `groups`, `suggestions`). Có ảnh: chuyển sang AI. Dự án mặc định là `projectId` trong body, rồi cookie `wigo_project`, rồi dự án mặc định. Không có quyền với dự án thì 403. |
+
+## View và route không có action
+
+- `Views/Projects/Reports.cshtml` và `Views/Expenses/Review.cshtml` không được action nào trả về trong luồng bình thường (`Review.cshtml` chỉ hiện khi POST `Review` có lỗi validation).
+- `Views/Account/ForgotPassword.cshtml`, `Views/Expenses/Delete.cshtml`: không có action GET tương ứng.

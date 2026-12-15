@@ -1,0 +1,224 @@
+# Luồng nghiệp vụ
+
+Tài liệu này mô tả cách một giao dịch Thu · Chi đi từ lúc nộp đến lúc ghi nhận, vòng đời dự án, các luật cảnh báo, chatbot tra cứu, báo cáo theo gói và nhật ký. Cấu trúc bảng và cột xem [co-so-du-lieu.md](co-so-du-lieu.md), danh sách URL xem [route.md](route.md), phân quyền xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md).
+
+Thuật ngữ dùng xuyên suốt:
+
+- Giao dịch: một dòng `Expense`. Giao dịch âm là **khoản chi**, dương là **khoản thu**. Mã hiển thị là `UII-0001`.
+- **Thành viên**: người nộp chứng từ, đăng nhập bằng số điện thoại (role `Member`).
+- **Trưởng dự án**, **Người duyệt**, **Người xem**: vai trò theo từng dự án (`owner`, `approver`, `viewer`).
+- **Cổng minh bạch**: trang công khai của dự án, chỉ hiện giao dịch đã ghi nhận.
+- **Mã theo dõi**: chuỗi `tk_...` để người nộp xem trạng thái giao dịch mà không cần tài khoản.
+
+## Nộp giao dịch
+
+Người nộp vào link của dự án (`/Expenses/Create?projectId=...`, thường qua mã QR trong tab "Chia sẻ"). Chưa đăng nhập bằng số điện thoại thì được chuyển sang `/Account/MemberLogin`.
+
+Các bước phía trình duyệt: chọn loại (chi hoặc thu), tải ảnh chuyển khoản và/hoặc hóa đơn, để hệ thống đọc tự động bằng OCR (tùy chọn, xem [kien-truc.md](kien-truc.md#tích-hợp-ai)), kiểm tra và sửa các trường, rồi gửi. Có thể nhập bằng giọng nói. Nếu không có chứng từ, người nộp chọn "Không có minh chứng", ghi lý do và tích cam kết.
+
+`WigoUiService.SubmitAsync` xử lý lần gửi và dừng ở lỗi đầu tiên gặp phải:
+
+1. Dự án phải tồn tại; dự án đã lưu trữ hoặc có `SubmissionsOpen = false` thì từ chối ("Dự án đã dừng nhận chứng từ").
+2. Phải có ít nhất một file (ảnh chuyển khoản hoặc hóa đơn), hoặc chọn "không có minh chứng" kèm lý do và cam kết.
+3. Lưu file vào `wwwroot/uploads/receipts/`. Nếu nội dung file trùng hoàn toàn một file đã nộp (so mã băm SHA-256), lần gửi bị từ chối.
+4. Tổng tiền phải lớn hơn 0 (chỉ đọc chữ số trong chuỗi nhập). Loại `thu` lưu số dương, mọi loại khác lưu số âm.
+5. Ngày giao dịch đọc theo `dd/MM/yyyy`, `d/M/yyyy` hoặc `yyyy-MM-dd`, mặc định là hôm nay theo giờ Việt Nam; giờ ghép thêm nếu có.
+6. Tạo `Expense` với `Status = Pending`, ghi IP người nộp, thêm dòng nhật ký `submitted`.
+7. Chạy luật cảnh báo cho giao dịch mới (xem [Cảnh báo bất thường](#cảnh-báo-bất-thường)), tạo thông báo nếu có.
+8. Tạo `TrackingToken` có giá trị `tk_` cộng 8 ký tự hex ngẫu nhiên, hạn ghi một năm, rồi chuyển sang `/Expenses/Submitted?token=...`. Token cũng được nhớ trong cookie `wigo_tracks` để trang "Giao dịch của tôi" hoạt động.
+
+```mermaid
+sequenceDiagram
+    actor TV as Thành viên
+    participant UI as Trình duyệt
+    participant EC as ExpensesController
+    participant AI as RouterAiService
+    participant WS as WigoUiService
+    participant DB as SQL Server
+    participant FS as wwwroot/uploads
+
+    TV->>UI: Chọn ảnh chứng từ
+    UI->>EC: POST /Expenses/ExtractOcrBatch
+    EC->>AI: ExtractReceiptBatchAsync
+    AI-->>UI: Gợi ý trường, hoặc IsFallback để nhập tay
+    TV->>UI: Kiểm tra, sửa, gửi
+    UI->>EC: POST /Expenses/Create
+    EC->>EC: RequireMember
+    EC->>WS: SubmitAsync
+    WS->>DB: Kiểm tra dự án, SubmissionsOpen
+    WS->>FS: Lưu file, từ chối nếu trùng mã băm
+    WS->>DB: Thêm Expense Pending, AuditLog submitted
+    WS->>WS: CheckAndNotifyAsync, AnomalyRules
+    WS->>DB: Cập nhật Risk, thêm LeadNotification và AuditLog flagged nếu có cảnh báo
+    WS->>DB: Thêm TrackingToken
+    WS-->>EC: ExpenseId
+    EC-->>UI: Redirect /Expenses/Submitted?token=tk_...
+```
+
+Một số hành vi cần biết:
+
+- `Category` và `FundingSource` nhập tự do, hệ thống không bắt phải khớp hạng mục hay nguồn tài trợ của dự án. Giao dịch có hạng mục lạ vẫn nhận, và bị luật `category_unknown` cảnh báo.
+- Giao dịch nộp từ giao diện luôn bắt đầu ở "Chờ duyệt", kể cả khoản thu.
+
+## Duyệt giao dịch
+
+Người có quyền duyệt (Trưởng dự án, Người duyệt, hoặc quản trị) mở `/Expenses/Details/{id}`, xem chứng từ, cảnh báo của luật và nhật ký truy vết, rồi chọn một trong ba quyết định qua `POST /Expenses/Decide/{id}` (tham số `decision`):
+
+| `decision` | Trạng thái mới | Ghi chú mặc định nếu để trống |
+|---|---|---|
+| `approve` | Đã ghi nhận (`Recorded`) | "Người phụ trách đã kiểm tra và chấp nhận khoản chi" (hoặc "khoản thu") |
+| `more` | Cần bổ sung (`NeedsMore`) | "Vui lòng bổ sung ảnh rõ hơn để người phụ trách kiểm tra." |
+| `reject` | Đã từ chối (`Rejected`) | "Giao dịch không thuộc phạm vi dự án." |
+
+`DecideAsync` lưu `ReviewNote`, `ReviewedByName`, `ReviewedByUserId`, `ReviewedAt` và ghi nhật ký `approved`, `needs_more` hoặc `rejected`. Người xem (`viewer`) không có quyền: action chuyển lại trang chi tiết kèm thông báo.
+
+Chỉ giao dịch **Đã ghi nhận** được tính vào số "đã chi", "đã thu", ngân sách hạng mục, báo cáo, cổng công khai và chatbot công khai. Giao dịch chờ duyệt và cần bổ sung hiện trong hàng chờ; giao dịch bị từ chối không tính vào sổ.
+
+Màn hình chi tiết chỉ hiện bảng quyết định khi giao dịch còn ở "Chờ duyệt" hoặc "Cần bổ sung". Phía server `DecideAsync` không kiểm tra trạng thái hiện tại, nên ràng buộc này nằm ở giao diện.
+
+## Nộp bổ sung
+
+Khi giao dịch ở "Cần bổ sung", người nộp thấy ghi chú của người duyệt và nút "Gửi lại ảnh" trong `/Expenses/MyExpenses`. Từ đó vào `/Expenses/Resubmit/{id}` để chọn thêm file.
+
+`WigoUiService.ResubmitAsync`:
+
+- Lưu file mới (cùng cơ chế chống trùng nội dung), nối vào `EvidenceUrls`; file cũ được giữ để người duyệt đối chiếu.
+- Đặt lại `Status = Pending` và bỏ cờ `NoEvidence` nếu có.
+- Ghi nhật ký `resubmitted` và chạy lại luật cảnh báo với kiểu `resubmitted`.
+
+Người được phép nộp bổ sung là: tài khoản đã tạo giao dịch, trình duyệt giữ mã theo dõi của giao dịch trong cookie `wigo_tracks`, hoặc người có vai trò `FinanceLead`/`Admin` (và vẫn phải đăng nhập bằng số điện thoại để có role `Member`). Ghi chú duyệt cũ (`ReviewNote`) không bị xóa khi nộp bổ sung.
+
+## Trạng thái giao dịch
+
+```mermaid
+stateDiagram-v2
+    state "Chờ duyệt (Pending)" as Pending
+    state "Cần bổ sung (NeedsMore)" as NeedsMore
+    state "Đã ghi nhận (Recorded)" as Recorded
+    state "Đã từ chối (Rejected)" as Rejected
+
+    [*] --> Pending : Thành viên nộp (SubmitAsync)
+    Pending --> Recorded : Decide approve
+    Pending --> NeedsMore : Decide more
+    Pending --> Rejected : Decide reject
+    NeedsMore --> Pending : Resubmit
+    NeedsMore --> Recorded : Decide approve
+    NeedsMore --> Rejected : Decide reject
+    Recorded --> [*]
+    Rejected --> [*]
+```
+
+Sơ đồ là luồng mà giao diện cho phép. Về mặt code, `DecideAsync` và `ResubmitAsync` không kiểm tra trạng thái nguồn, và nhóm action cũ `Edit`/`Review` của `ExpensesController` có thể đặt bất kỳ trạng thái nào (xem [Giới hạn hiện tại](cau-hinh-trien-khai.md#giới-hạn-hiện-tại)).
+
+## Vòng đời dự án
+
+| Bước | Thao tác | Kết quả |
+|---|---|---|
+| Tạo | `POST /Projects/Create` | Dự án có `Status = Preparing` ("Chuẩn bị"), `PublicEnabled = false`, `SubmissionsOpen = false`, ngân sách `Budget` theo form, ngưỡng duyệt mặc định 5.000.000. Người tạo được thêm làm Trưởng dự án (`ProjectMember` `owner`, nếu tài khoản có email). Ghi nhật ký `project_created`. |
+| Thiết lập | `AddCategory`, `AddFundingSource`, `Edit` | Thêm hạng mục ngân sách, nguồn tài trợ; sửa tên, thời gian, ngưỡng duyệt. Nhật ký `category_added`, `funding_added`, `project_updated`. |
+| Mở nhận chứng từ | `POST /Projects/SetSubmissions` | Bật/tắt `SubmissionsOpen` (link nộp và mã QR). Nhật ký `submissions_on`/`submissions_off`. |
+| Công khai | `POST /Projects/SetPublic` | Bật/tắt `PublicEnabled`. Khi tắt, `/Portal/{id}` và `/Portal/Expense/{id}` hiện trang "Offline", còn `/Portal/{id}/Ask` và `/Portal/Evidence/...` trả 404. Nhật ký `public_on`/`public_off`. |
+| Phân quyền | `AddMember`, `ChangeMemberRole`, `RemoveMember` | Quản lý `ProjectMember`. Nhật ký `access_granted`/`access_changed`/`access_removed`. |
+| Đóng sổ, lưu trữ | `POST /Projects/ToggleArchive` | `Status = Closed`, `IsArchived = true`, `ArchivedAt` = bây giờ. Dự án ngừng nhận giao dịch mới (`SubmitAsync` từ chối dự án đã lưu trữ); báo cáo và cổng công khai vẫn hoạt động. Nhật ký `project_archived`. |
+| Mở lại | `POST /Projects/ToggleArchive` lần nữa | `Status = Active`, `IsArchived = false`, `ArchivedAt = null`. Cờ `SubmissionsOpen` và `PublicEnabled` giữ nguyên như trước khi lưu trữ. Nhật ký `project_reopened`. |
+| Xóa | `POST /Projects/Delete` | Xóa thật dự án và các dòng phụ thuộc (xem [co-so-du-lieu.md](co-so-du-lieu.md#hành-vi-khi-xóa-và-index)). |
+
+Nhãn trên giao diện: `Active` "Đang chạy", `Preparing` "Chuẩn bị", `Closed` hoặc `IsArchived` "Đã lưu trữ". Chuyển từ "Chuẩn bị" sang "Đang chạy" không có thao tác riêng: trong code chỉ `ToggleArchive` (lưu trữ rồi mở lại) đặt `Status = Active`. Một dự án "Chuẩn bị" vẫn nhận giao dịch và công khai bình thường miễn là hai cờ trên đã bật.
+
+## Cảnh báo bất thường
+
+`Services/Rules/AnomalyRules.cs` là bộ luật thuần, không dùng AI. Mỗi cảnh báo nêu rõ số liệu đã dùng để bạn đối chiếu với sổ.
+
+Khi nào luật chạy:
+
+- Mỗi lần dựng trang dự án hoặc trang chi tiết giao dịch, hệ thống tính lại cảnh báo trên dữ liệu hiện tại (không lưu).
+- Ngay sau khi nộp và nộp bổ sung (`CheckAndNotifyAsync`): cập nhật `Expense.Risk`, và nếu có cảnh báo mức `high` hoặc `medium` thì tạo một `LeadNotification` (tiêu đề `UII-xxxx · <cảnh báo đầu tiên>`, kèm "(+n)" nếu còn n cảnh báo khác, mức `high` nếu có ít nhất một cảnh báo `high`, ngược lại `medium`) và một dòng nhật ký `flagged` do "Luật cảnh báo WIGO" ghi. Mức `info` chỉ hiện trên trang chi tiết, không tạo thông báo.
+
+Phạm vi so sánh: mọi giao dịch khác của cùng dự án có trạng thái khác "Đã từ chối", tính cả giao dịch chưa duyệt. Giao dịch đã bị từ chối không được đánh giá cũng không dùng làm mẫu so sánh. Số hóa đơn và tên đơn vị được chuẩn hóa trước khi so (bỏ khoảng trắng hai đầu, in hoa; `—` và `-` coi như rỗng).
+
+Ngưỡng là hằng số trong `AnomalyRules` (chỉ ngưỡng duyệt cấu hình theo từng dự án).
+
+| Mã | Tên hiển thị | Điều kiện | Áp dụng | Mức |
+|---|---|---|---|---|
+| `no_evidence` | Không có chứng từ | Giao dịch nộp qua "Không có minh chứng". | Thu, chi | `high` |
+| `duplicate` | Nghi trùng giao dịch | Trùng số hóa đơn với một giao dịch khác, hoặc trùng đồng thời số tiền, loại thu/chi, ngày giao dịch và đơn vị. Chỉ báo giao dịch trùng đầu tiên tìm thấy. | Thu, chi | `high` |
+| `budget_over` | Vượt ngân sách hạng mục | Hạng mục khớp tên (không phân biệt hoa thường) và có ngân sách > 0; tổng chi đã ghi nhận của hạng mục cộng khoản này lớn hơn ngân sách hạng mục. | Chi | `high` |
+| `budget_near` | Sắp vượt ngân sách hạng mục | Như trên nhưng tổng không vượt, đạt từ 90% ngân sách hạng mục trở lên (`NearBudgetShare = 0.9`). | Chi | `medium` |
+| `category_unknown` | Hạng mục ngoài ngân sách | Dự án có hạng mục, giao dịch có `Category` nhưng không khớp hạng mục nào (hoặc hạng mục khớp có ngân sách 0). | Chi | `medium` |
+| `outlier` | Khoản lớn bất thường | Số tiền lớn gấp từ 3 lần (`OutlierFactor`) trở lên trung vị các khoản chi khác cùng hạng mục, và có ít nhất 3 khoản khác (`OutlierMinSamples`). | Chi | `medium` |
+| `over_threshold` | Vượt ngưỡng duyệt | Số tiền lớn hơn hoặc bằng `ApprovalThreshold` của dự án (nếu ngưỡng > 0): cần người có quyền duyệt xác nhận. | Chi | `info` |
+| `near_threshold` | Nhiều khoản sát ngưỡng duyệt | Khoản này nằm từ 85% (`NearThresholdShare`) đến dưới ngưỡng duyệt, và cùng người nộp có tổng cộng từ 3 khoản (`NearThresholdCount`, tính cả khoản này) trong cùng dải 85% đến dưới ngưỡng, với ngày giao dịch cách ngày của khoản này không quá 30 ngày (`NearThresholdWindowDays`) về hai phía. Dấu hiệu chia nhỏ khoản chi. | Chi | `high` |
+| `round_vendor` | Lặp lại nhà cung cấp, số tiền tròn | Số tiền là bội số của 100.000 (`RoundUnit`, tối thiểu 100.000), có đơn vị, và đơn vị đó xuất hiện tổng cộng từ 3 lần (`RoundVendorCount`, tính cả khoản này) với số tiền tròn. | Chi | `medium` |
+| `out_of_period` | Chi/Thu ngoài thời gian chương trình | Ngày giao dịch trước `StartDate` hoặc sau `EndDate` của dự án (mỗi mốc chỉ xét khi có giá trị). | Thu, chi | `medium` |
+
+Cảnh báo mức `high` và `medium` được coi là "alert"; chatbot quản lý và chuông thông báo chỉ dùng alert. `Expense.Risk` lưu một mã rút gọn của alert đầu tiên (`duplicate`, `budget`, `category`, `missing`, hoặc chính mã luật).
+
+## Chatbot tra cứu sổ
+
+"Hỏi WIGO" (khung chat trong khu quản lý) và ô hỏi của cổng công khai dùng cùng `Services/Rules/LedgerQuery.cs`. Đây là bộ so khớp quy tắc, không phải AI: câu hỏi được chuẩn hóa (chữ thường, bỏ dấu, `đ` thành `d`), đối chiếu với tên hạng mục, đơn vị, nguồn tài trợ, tháng và một số ý định, rồi câu trả lời được tính từ sổ. Mỗi câu trả lời kèm các nhóm giao dịch, link chi tiết và link chứng từ.
+
+| | Khu quản lý (`POST /api/Chat`) | Cổng công khai (`GET /Portal/{projectId}/Ask?q=`) |
+|---|---|---|
+| Phạm vi giao dịch | Mọi trạng thái trừ "Đã từ chối" | Chỉ "Đã ghi nhận" |
+| Điều kiện | Đăng nhập `FinanceLead`/`Admin` và có quyền với dự án | Dự án đang công khai |
+| Cảnh báo luật | Có (nhóm theo cảnh báo đầu tiên) | Không |
+| Link chứng từ | Trỏ thẳng đường dẫn file | `/Portal/Evidence/{id}/{index}` |
+| Độ dài câu hỏi | Không giới hạn | Cắt còn 300 ký tự |
+
+Thứ tự ý định (dừng ở ý định đầu tiên khớp):
+
+1. Câu hỏi rỗng: trả lời mời hỏi và gợi ý sẵn.
+2. Chỉ khu quản lý: "bất thường/cảnh báo/rủi ro/nghi/trùng/đáng ngờ/gian lận", "chờ duyệt/lâu nhất/chưa duyệt", "bổ sung", "báo cáo".
+3. "Không có chứng từ/thiếu chứng từ/nhập tay".
+4. Tên đơn vị xuất hiện trong câu hỏi.
+5. Tên nguồn tài trợ: số tiền tài trợ, đã dùng, còn lại.
+6. Tên hạng mục (khớp cả cụm hoặc từng từ).
+7. Từ trong nội dung giao dịch hoặc tên mặt hàng.
+8. "Lớn nhất/cao nhất", "gần đây/mới nhất", "còn lại/số dư/tồn quỹ/ngân sách".
+9. Hỏi về thu/tài trợ, hoặc mặc định: chi theo hạng mục.
+
+Câu có "tháng N" được lọc theo tháng của ngày giao dịch trước khi áp dụng ý định. Các từ khóa so khớp sau khi bỏ dấu nên một vài từ trùng nhau ("chờ" và "cho" cùng thành `cho`).
+
+Khi người dùng đính kèm ảnh trong khung chat, `POST /api/Chat` không dùng `LedgerQuery` mà chuyển ảnh sang AI, xem [kien-truc.md](kien-truc.md#tích-hợp-ai).
+
+## Báo cáo và watermark theo gói
+
+Gói hiện tại đọc từ khóa `Wigo:Plan` lúc khởi động (`WigoPlan.Configure`): `Free`, `Pro` hoặc `Business`, không phân biệt hoa thường; giá trị khác hoặc để trống là `Free`. Gói chỉ quyết định watermark. Phân quyền theo dự án và nhật ký thao tác mở ở mọi gói.
+
+- Gói `Free`: báo cáo xuất từ tab báo cáo dự án luôn có watermark.
+- Gói `Pro`/`Business`: watermark tùy chọn bằng tham số `watermark` (mặc định `true`).
+
+Watermark là chữ "WIGO · BẢN MIỄN PHÍ": nền chữ lớn trên mỗi trang PDF; với Excel là một dòng banner ở đầu mỗi sheet cộng chữ ở header/footer in.
+
+| Báo cáo | Action | Dữ liệu | Watermark |
+|---|---|---|---|
+| "Báo cáo tài chính & tác động" (PDF) | `GET /Projects/ExportPdf/{id}` | Chỉ đã ghi nhận | Theo gói như trên |
+| Sổ Thu · Chi và tổng hợp hạng mục (Excel) | `GET /Projects/ExportExcel/{id}` | Chỉ đã ghi nhận | Theo gói như trên |
+| Báo cáo nhà tài trợ (trang HTML, logo, con dấu, chữ ký) | `GET /Projects/SponsorReport/{id}?sourceId=` | Khoản chi đã ghi nhận trả từ nguồn tài trợ đó | `Free` luôn có; `Pro`/`Business` theo tham số `watermark`, nếu không có tham số thì theo `OrganizationProfile.ReportWatermark` |
+| Bảng kê Excel/PDF kiểu cũ | `GET /Reports/ExportExcel`, `GET /Reports/ExportPdf` | Mọi trạng thái, theo `projectId` | Không có watermark |
+| PDF của cổng công khai | `GET /Portal/ExportPdf/{projectId}` | Chỉ đã ghi nhận | Không có watermark |
+
+Hai báo cáo dự án (PDF, Excel) ghi nhật ký `report_exported` kèm gói và trạng thái watermark; các export kiểu cũ không ghi.
+
+## Nhật ký thao tác và thông báo
+
+### Nhật ký (`AuditLog`)
+
+Bảng chỉ thêm, có ở mọi gói. Hiện ở trang tổng quan dự án ("Lịch sử thao tác", 30 dòng gần nhất) và ở trang chi tiết giao dịch ("Nhật ký truy vết", theo `ExpenseId`). Với giao dịch cũ chưa có dòng nhật ký, bước nộp và bước duyệt được dựng lại từ chính `Expense`.
+
+| `Action` | Ghi khi |
+|---|---|
+| `submitted`, `resubmitted` | Nộp, nộp bổ sung |
+| `approved`, `needs_more`, `rejected` | Quyết định duyệt |
+| `flagged` | Luật cảnh báo phát hiện alert (người ghi: "Luật cảnh báo WIGO", role `system`) |
+| `project_created`, `project_updated`, `project_archived`, `project_reopened` | Tạo, sửa dự án (và lưu logo/con dấu), lưu trữ, mở lại |
+| `public_on`, `public_off`, `submissions_on`, `submissions_off` | Bật/tắt cổng công khai và nhận chứng từ |
+| `category_added`, `funding_added` | Thêm hạng mục, nguồn tài trợ |
+| `access_granted`, `access_changed`, `access_removed` | Cấp, đổi, thu hồi quyền |
+| `report_exported` | Xuất báo cáo dự án |
+
+Mỗi dòng lưu tên người thực hiện, id tài khoản (nếu có), role (`member`, `lead`, `system`), IP và thời điểm UTC. Tên người thực hiện lấy từ tài khoản đăng nhập; với giao dịch không có tài khoản thì lấy tên người nộp do chính họ nhập.
+
+### Thông báo (`LeadNotification`)
+
+Chuông trên header khu quản lý (`NotificationsViewComponent`) hiển thị 20 thông báo mới nhất của các dự án mà người dùng được mở. `POST /Notifications/Read` đánh dấu đã đọc: một thông báo nếu có `id`, ngược lại là mọi thông báo chưa đọc trong các dự án đó. Thông báo chỉ sinh ra từ luật cảnh báo; không có thông báo cho sự kiện "có giao dịch mới" nói chung và không có email hay SMS.

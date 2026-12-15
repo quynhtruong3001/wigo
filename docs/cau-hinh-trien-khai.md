@@ -1,0 +1,171 @@
+# Cấu hình và triển khai
+
+Dành cho người chạy thử trên máy và người triển khai. Kiến trúc xem [kien-truc.md](kien-truc.md), cơ sở dữ liệu xem [co-so-du-lieu.md](co-so-du-lieu.md).
+
+## Khóa cấu hình
+
+Mọi khóa được đọc qua `IConfiguration` (file `appsettings*.json`, biến môi trường, user-secrets). Bảng dưới liệt kê các khóa mà code thực sự đọc; "mặc định" là giá trị code dùng khi khóa vắng hoặc trống.
+
+`.gitignore` bỏ qua `appsettings.json`, `appsettings.Development.json` và `appsettings.Production.json`, nên repo không chứa file cấu hình nào. Bạn phải tự tạo (xem [Chạy trên máy](#chạy-trên-máy)).
+
+| Khóa | Đọc ở | Mặc định | Tác dụng |
+|---|---|---|---|
+| `ConnectionStrings:DefaultConnection` | `Program.cs` | Không có | Chuỗi kết nối SQL Server. Bắt buộc: thiếu thì không kết nối được database, và vì ứng dụng migrate lúc khởi động nên sẽ lỗi ngay lúc chạy. |
+| `Wigo:Plan` | `Program.cs` → `WigoPlan.Configure` | `Free` | `Free`, `Pro` hoặc `Business` (không phân biệt hoa thường, giá trị khác là `Free`). Quyết định watermark báo cáo, xem [luong-nghiep-vu.md](luong-nghiep-vu.md#báo-cáo-và-watermark-theo-gói). Đọc một lần lúc khởi động; đổi giá trị cần khởi động lại. |
+| `Wigo:ForceHttps` | `Program.cs` | `true` ở Development, `false` ở môi trường khác | Bật `UseHttpsRedirection`; ngoài Development bật thêm `UseHsts`. Comment trong code: để mặc định tắt vì host chưa có SSL, bật khi đã có chứng chỉ. |
+| `Wigo:Organization` | `Program.cs` | `WIGO` | Tên tổ chức khai báo cho giấy phép EPPlus phi thương mại. Chỉ dùng khi `EPPlus:ExcelPackage:License` trống. |
+| `EPPlus:ExcelPackage:License` | `Program.cs` | Trống | Trống: code chọn giấy phép phi thương mại (`SetNonCommercialOrganization`) để EPPlus 8 chịu tạo file Excel. Có giá trị: code không đặt giấy phép nào, để thư viện tự xử lý giá trị này. Chọn đúng loại giấy phép cho tổ chức của bạn. |
+| `RouterAi:BaseUrl` | `RouterAiService` | OCR: `https://openrouter.ai/api/v1`. Hỏi đáp có ảnh: `https://api.ai-router.dev/v1` | Gốc URL của API kiểu OpenAI; code gọi `{BaseUrl}/chat/completions`. Hai nhánh có mặc định khác nhau, nên đặt khóa này rõ ràng để cả hai dùng cùng một dịch vụ. |
+| `RouterAi:ApiKey` | `RouterAiService` | Trống | Khóa API. Trống hoặc bằng `YOUR_ROUTER_AI_API_KEY` thì OCR chạy chế độ nhập thủ công, và hỏi đáp có ảnh trả về tóm tắt số liệu thay vì gọi AI. OCR tự bỏ dấu nháy và tiền tố `Bearer ` nếu có; nhánh hỏi đáp thì dùng nguyên giá trị. |
+| `RouterAi:VisionModel` | `RouterAiService` | `google/gemini-2.5-flash` | Model cho OCR và hỏi đáp có ảnh. |
+| `RouterAi:ChatModel` | `RouterAiService` | `google/gemini-2.5-flash` | Model cho hỏi đáp không ảnh trong `AskWigoAsync`. Hiện không có đường gọi nào dùng nhánh này (câu hỏi chữ do `LedgerQuery` trả lời), nên khóa chưa có tác dụng. |
+| `Sms:Provider` | `Program.cs` | `Log` | `Esms`, `Twilio` hoặc `Log` (không phân biệt hoa thường; giá trị khác là `Log`). Chọn `ISmsSender`. |
+| `Sms:OtpTemplate` | `MemberOtpService` | `Ma xac thuc WIGO cua ban la {code}. Ma co hieu luc trong 5 phut. Khong chia se ma nay cho bat ky ai.` | Nội dung SMS, `{code}` được thay bằng mã. |
+| `Sms:ShowCodeOnScreen` | `MemberOtpService` | `false` | Với provider `Log`, hiện mã trên trang đăng nhập (luôn hiện ở Development). |
+| `Sms:Esms:ApiKey`, `Sms:Esms:SecretKey` | `EsmsSmsSender` | Trống | Thông tin tài khoản eSMS. |
+| `Sms:Esms:SmsType` | `EsmsSmsSender` | `2` | `2`: tin có Brandname; `8`: số cố định. |
+| `Sms:Esms:Brandname` | `EsmsSmsSender` | Trống | Chỉ gửi khi `SmsType` là `2`. |
+| `Sms:Esms:Sandbox` | `EsmsSmsSender` | `0` | `1` để gửi thử. |
+| `Sms:Twilio:AccountSid`, `Sms:Twilio:AuthToken` | `TwilioSmsSender` | Trống | Thông tin tài khoản Twilio. |
+| `Sms:Twilio:MessagingServiceSid`, `Sms:Twilio:From` | `TwilioSmsSender` | Trống | Dùng `MessagingServiceSid` nếu có, ngược lại dùng số gửi `From`. |
+
+Toàn bộ nhóm `Sms:*` hiện không có hiệu lực vì đăng nhập bằng số điện thoại chưa có bước OTP (xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#đăng-nhập-bằng-số-điện-thoại-thành-viên)).
+
+Các khóa có thể có mặt trong file cấu hình thật nhưng code ứng dụng không đọc:
+
+| Khóa | Ghi chú |
+|---|---|
+| `Authentication:Google:ClientId`, `Authentication:Google:ClientSecret` | `Program.cs` không đăng ký provider Google nên không dùng đến. |
+| `Logging` | Do framework đọc (mức log). |
+| `AllowedHosts` | Do framework đọc (lọc Host header). |
+
+Biến môi trường `ASPNETCORE_ENVIRONMENT` quyết định môi trường. `Properties/launchSettings.json` đặt `Development` cho cả hai profile `http` (`http://localhost:5294`) và `https` (`https://localhost:7050` và `http://localhost:5294`). Khi chạy ngoài launch profile, mặc định là `Production`. Khóa cấu hình ghi bằng biến môi trường dùng dấu hai gạch dưới thay cho dấu hai chấm (ví dụ `ConnectionStrings__DefaultConnection`). Project có `UserSecretsId`, nên ở Development có thể giữ khóa bí mật bằng `dotnet user-secrets` thay vì file.
+
+## Chạy trên máy
+
+Yêu cầu: .NET SDK 9 (project nhắm `net9.0`) và một instance SQL Server mà bạn được phép tạo database (LocalDB, Express hoặc bản đầy đủ). Không cần Node, không có bước build front end.
+
+1. Tạo `appsettings.Development.json` cạnh `Program.cs`, dựa trên mẫu dưới đây. Mọi giá trị là chỗ giữ chỗ; hãy thay bằng giá trị của bạn.
+2. Dùng một database dành riêng cho phát triển, có thể chưa tồn tại: ứng dụng sẽ tạo schema.
+3. Chạy `dotnet run --launch-profile https` trong thư mục project.
+4. Mở `https://localhost:7050`. Đăng nhập quản lý bằng tài khoản `FinanceLead` mặc định, khai báo trong `Data/DbInitializer.cs`.
+
+Lần chạy đầu trên database trống, ứng dụng áp dụng toàn bộ migration, tạo role, tài khoản mặc định và bộ dữ liệu demo (năm dự án, 7 giao dịch), xem [co-so-du-lieu.md](co-so-du-lieu.md#seed-lúc-khởi-động-và-script-sql-mẫu). Vì việc này diễn ra mỗi lần khởi động, hãy chắc rằng chuỗi kết nối trỏ đúng database bạn muốn trước khi chạy.
+
+Mẫu `appsettings.Development.json`:
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=(localdb)\\MSSQLLocalDB;Database=WigoDev;Trusted_Connection=True;TrustServerCertificate=True"
+  },
+  "RouterAi": {
+    "BaseUrl": "https://openrouter.ai/api/v1",
+    "ApiKey": "YOUR_ROUTER_AI_API_KEY",
+    "VisionModel": "google/gemini-2.5-flash",
+    "ChatModel": "google/gemini-2.5-flash"
+  },
+  "Wigo": {
+    "Plan": "Free",
+    "ForceHttps": false,
+    "Organization": "WIGO"
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*"
+}
+```
+
+Để `ApiKey` là `YOUR_ROUTER_AI_API_KEY` (hoặc để trống) thì OCR chạy chế độ nhập thủ công, đủ để thử toàn bộ luồng còn lại. Đăng nhập Google và SMS chưa được nối vào luồng đăng nhập nên không cần cấu hình gì thêm để chạy thử.
+
+Khi nộp thử chứng từ, file được ghi vào `wwwroot/uploads/` (thư mục tự tạo). Thư mục này không nằm trong git.
+
+## Migration
+
+Migration áp dụng tự động khi ứng dụng khởi động (`Database.MigrateAsync()` trong `DbInitializer`). Muốn tạo hoặc áp dụng thủ công, dùng EF Core CLI (cần cài `dotnet-ef`; repo không có tool manifest):
+
+```bash
+dotnet tool install --global dotnet-ef
+dotnet ef migrations add TenMigration
+dotnet ef database update
+```
+
+`dotnet ef` đọc cấu hình theo `ASPNETCORE_ENVIRONMENT` hiện tại. Kiểm tra chuỗi kết nối đang có hiệu lực trước khi chạy `database update`, đặc biệt khi máy có biến môi trường trỏ sang database dùng chung. Danh sách migration hiện có ở [co-so-du-lieu.md](co-so-du-lieu.md#migration).
+
+Script `Data/Sql/seed-trung-thu-demo.sql` chạy tay bằng SSMS hoặc `sqlcmd` sau khi migration `AddTraceAccessAlerts` đã áp dụng; nó không phải một phần của luồng khởi động.
+
+## Triển khai bằng GitHub Actions
+
+Workflow `.github/workflows/deploy.yml`:
+
+- Kích hoạt khi push lên nhánh `master`, hoặc chạy tay (`workflow_dispatch`). Nhóm `concurrency: deploy-myasp` không hủy lần chạy đang diễn ra mà xếp hàng.
+- Chạy trên `windows-latest`, cài .NET `9.0.x`, và cài Web Deploy bằng Chocolatey nếu runner chưa có `msdeploy.exe`.
+- Bước "Write production settings" ghi nội dung secret `APPSETTINGS_PRODUCTION` thành `appsettings.Production.json` (UTF-8 không BOM) trong thư mục project. Secret trống thì job dừng với lỗi.
+- Bước cuối chạy `dotnet publish Wigo.csproj -c Release -p:PublishProfile=MyASP "-p:Password=..."` với mật khẩu lấy từ secret `MYASP_PASSWORD`.
+
+Hai secret cần đặt trong GitHub repository:
+
+| Secret | Nội dung |
+|---|---|
+| `APPSETTINGS_PRODUCTION` | Toàn bộ nội dung file `appsettings.Production.json` (JSON, cùng cấu trúc với mẫu ở trên, gồm chuỗi kết nối, `RouterAi`, `Wigo`, ...). |
+| `MYASP_PASSWORD` | Mật khẩu publish của profile `MyASP`. |
+
+Profile `Properties/PublishProfiles/MyASP.pubxml` dùng Web Deploy (MSDeploy, qua WMSVC), cấu hình `Release`, `net9.0`, không self-contained. Profile không lưu mật khẩu (`_SavePWD = false`), và đặt `SkipExtraFilesOnServer`, tức là bản publish không xóa các file có sẵn trên server mà gói không chứa. Nhờ đó thư mục `wwwroot/uploads` do ứng dụng tạo lúc chạy thường không bị dọn mỗi lần deploy.
+
+Điều cần nhớ khi triển khai:
+
+- Workflow không chạy migration riêng, không build kiểm thử và không có test: migration chạy khi ứng dụng khởi động trên host, nên tài khoản trong chuỗi kết nối production phải đủ quyền tạo và sửa schema.
+- Cấu hình production chỉ đến từ secret. Thêm hoặc đổi khóa cấu hình nghĩa là cập nhật `APPSETTINGS_PRODUCTION` rồi deploy lại.
+- Đổi tài khoản `FinanceLead` mặc định ngay sau lần chạy đầu tiên. Khi database production còn trống, bộ dữ liệu demo cũng được nạp; xem [co-so-du-lieu.md](co-so-du-lieu.md#seed-lúc-khởi-động-và-script-sql-mẫu).
+- Đặt `Wigo:ForceHttps` thành `true` khi host đã có chứng chỉ SSL.
+- Sao lưu cả database và `wwwroot/uploads`: file chứng từ chỉ nằm trên đĩa của host, database chỉ lưu đường dẫn.
+- Gói (`Wigo:Plan`) đọc lúc khởi động; đổi gói nghĩa là sửa secret và deploy lại (hoặc khởi động lại ứng dụng).
+
+## Xử lý sự cố
+
+| Triệu chứng | Nguyên nhân thường gặp |
+|---|---|
+| Ứng dụng báo lỗi ngay khi khởi động | Chuỗi kết nối sai hoặc thiếu, SQL Server không truy cập được, hoặc tài khoản không đủ quyền chạy migration. `DbInitializer` chạy trước khi nhận request nên lỗi database làm ứng dụng không lên được. |
+| Trang hiện nhưng mất định dạng hoặc icon | Kiểm tra `wwwroot/lib/tailwindcss-browser`, `wwwroot/lib/lucide`, `wwwroot/lib/qrcode-generator` có trong bản publish. Font Be Vietnam Pro tải từ Google Fonts nên cần internet. |
+| Ảnh chứng từ hoặc logo trên trang quản lý, báo cáo nhà tài trợ không hiện (404) | Xem [Giới hạn hiện tại](#giới-hạn-hiện-tại), mục file tải lên. Cổng công khai không bị ảnh hưởng vì `Portal/Evidence` tự đọc file. |
+| OCR luôn báo "Chế độ nhập thủ công" | `RouterAi:ApiKey` trống hoặc là giá trị mẫu; file không phải ảnh (PDF luôn nhập thủ công); hoặc API trả lỗi (thông báo ghi mã HTTP). |
+| Hỏi WIGO kèm ảnh báo "Sự cố kết nối router.AI" | Nhánh này mặc định dùng `api.ai-router.dev` khi `RouterAi:BaseUrl` trống, khác OCR. Đặt `RouterAi:BaseUrl` và kiểm tra khóa API. |
+| "Bạn không có quyền với dự án này" | Dự án đã có dòng phân quyền (`ProjectMembers`) và email tài khoản không nằm trong đó. Nhờ Trưởng dự án cấp quyền ở tab Chia sẻ. |
+| Vào `/Expenses/Create` bị chuyển sang trang số điện thoại | Bình thường: trang nộp yêu cầu đăng nhập bằng số điện thoại (role `Member`), kể cả khi đã đăng nhập quản lý. |
+| Số điện thoại bị từ chối | Chỉ nhận số di động Việt Nam đầu 03, 05, 07, 08, 09. |
+| Chuyển hướng HTTPS không hoạt động hoặc lặp | Xem `Wigo:ForceHttps` ở trên; chỉ bật khi host có HTTPS. |
+| Giờ hiển thị lệch | Giờ lưu UTC, hiển thị theo múi giờ `Asia/Ho_Chi_Minh` hoặc `SE Asia Standard Time`; nếu host không có cả hai, `WigoUi` dùng múi giờ cố định UTC+7. |
+| Lỗi tạo file Excel liên quan giấy phép EPPlus | Đặt `EPPlus:ExcelPackage:License` hoặc để trống để dùng giấy phép phi thương mại mặc định của code. |
+| Thấy dự án và giao dịch mẫu trên database mới | Do `SeedWigoDemoAsync`, xem [co-so-du-lieu.md](co-so-du-lieu.md#seed-lúc-khởi-động-và-script-sql-mẫu). |
+
+## Giới hạn hiện tại
+
+Danh sách các điểm đã xác nhận trong code và cần biết khi dùng hoặc triển khai.
+
+**File tải lên và static file.** `Program.cs` gọi `MapStaticAssets()` mà không có `UseStaticFiles()`. Trong một ứng dụng tối giản thử riêng với cùng cách cấu hình, một file thêm vào `wwwroot/uploads` sau khi publish trả 404 ở cả môi trường Production và Development. Chưa kiểm tra bằng `dotnet run` hay trên chính ứng dụng này, nên chưa kết luận được. Cần biết vì ảnh chứng từ trên trang quản lý (`Views/Shared/_EvidenceCard.cshtml`) và logo, con dấu trong báo cáo nhà tài trợ (`Views/Projects/SponsorReport.cshtml`) dùng trực tiếp URL `/uploads/...`. Riêng cổng công khai không phụ thuộc điều này vì `Portal/Evidence/{id}/{index}` tự đọc và trả file.
+
+**Đăng nhập số điện thoại chưa có OTP.** Xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#đăng-nhập-bằng-số-điện-thoại-thành-viên). `MemberOtpService`, `PublicPortalService` và các `ISmsSender` được đăng ký nhưng không có caller, nên `Sms:*` không có tác dụng. Đăng nhập Google chưa được nối: các nút chỉ hiện thông báo và `Authentication:Google:*` không được đọc.
+
+**Sửa giao dịch kiểu cũ.** `ExpenseEditViewModel.Amount` có `[Range(0.01, ...)]` trong khi khoản chi lưu số âm, và `UpdateExpenseAsync` lưu đúng giá trị nhập. Hệ quả: form `Expenses/Edit` mở một khoản chi sẽ hiện số âm và không qua được validation; muốn lưu phải nhập số dương, và khi đó giao dịch trở thành khoản thu. Hiện không view nào có liên kết tới `Expenses/Edit`, `Expenses/Delete` hay `Expenses/Review`, nên chỉ truy cập được bằng cách gõ URL. `Review` và `Edit` còn đặt trạng thái trực tiếp, không ghi `AuditLog` và không điền người duyệt. Luồng duyệt chính thức là `Expenses/Decide`.
+
+**Mã theo dõi.** `TrackingToken.ExpiresAt` được đặt bằng một năm sau lúc nộp nhưng không có code nào kiểm tra khi tra cứu (trong khi thông báo lỗi nhắc "đã hết hạn"). Các cột `UsedAt`, `IpAddress`, `UserAgent` không được ghi.
+
+**Trạng thái chỉ được ràng buộc ở giao diện.** `DecideAsync` và `ResubmitAsync` không kiểm tra trạng thái hiện tại của giao dịch; chỉ giao diện giới hạn quyết định ở "Chờ duyệt"/"Cần bổ sung" và nút nộp bổ sung ở "Cần bổ sung".
+
+**Trạng thái dự án.** Dự án tạo mới ở "Chuẩn bị" và không có thao tác nào chuyển sang "Đang chạy" ngoài việc lưu trữ rồi mở lại (`ToggleArchive`). Dự án "Chuẩn bị" vẫn nhận giao dịch và công khai nếu hai cờ tương ứng được bật.
+
+**Nộp giao dịch lỗi giữa chừng.** `SubmitAsync` lưu file trước khi kiểm tra tổng tiền. Nếu tổng tiền không hợp lệ, file vẫn nằm trên đĩa và lần gửi lại cùng file bị từ chối vì "trùng hoàn toàn". Tên file được ghép vào `ReceiptUrl` (nvarchar(200)): tên file gốc dài hơn khoảng 117 ký tự làm việc lưu thất bại.
+
+**Báo cáo.** `/Reports` ghi "Chỉ bao gồm giao dịch đã ghi nhận" nhưng bảng kê Excel và PDF kiểu cũ (`Reports/ExportExcel`, `Reports/ExportPdf`) gồm mọi trạng thái; các export này, cùng PDF của cổng công khai, không có watermark. Báo cáo dự án (`Projects/ExportPdf`, `Projects/ExportExcel`) mới là bản chỉ gồm giao dịch đã ghi nhận và áp dụng watermark theo gói.
+
+**Chatbot.** Từ khóa được so khớp sau khi bỏ dấu, nên "chờ" và "cho" trùng nhau; một câu như "Đã chi bao nhiêu cho từng hạng mục?" ở khung quản lý có thể bị hiểu là hỏi giao dịch chờ duyệt. `RouterAi:ChatModel` chưa có đường gọi nào dùng.
+
+**Tổ chức và dữ liệu thừa.** Hệ thống chỉ có một `OrganizationProfile` dùng chung cho mọi dự án, và tham số `slug` của `/org/{slug?}` không chọn tổ chức nào. Bảng `Reports`, cột `Expense.OcrData`, enum `UserRole`, role `Sponsor`, lớp `Money` tồn tại nhưng không có code dùng. Xóa dự án không xóa file chứng từ trong `wwwroot/uploads`.
+
+**Môi trường nhiều instance.** Mỗi instance đều chạy migration và seed khi khởi động. Phần OTP lưu trạng thái trong `IMemoryCache` của từng instance (hiện chưa được dùng).
+
+**Không có test tự động** trong repo, và không có solution (`.sln`).

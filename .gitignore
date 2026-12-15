@@ -6,3 +6,6 @@ appsettings.Development.json
 appsettings.json
 appsettings.Production.json
 *.sql
+# Obsidian vault at docs/: share only app.json
+docs/.obsidian/*
+!docs/.obsidian/app.json

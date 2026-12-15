@@ -1,0 +1,300 @@
+# Cơ sở dữ liệu
+
+Database là SQL Server, truy cập bằng Entity Framework Core 9 qua `Data/WigoDbContext.cs` (kế thừa `IdentityDbContext<User>`, nên có thêm các bảng `AspNet*` của Identity). Schema được quản lý bằng migration trong `Migrations/`; ứng dụng tự áp dụng migration mỗi lần khởi động (xem [Seed lúc khởi động](#seed-lúc-khởi-động-và-script-sql-mẫu)).
+
+Quy ước chung:
+
+- `Expense.Amount` có dấu: số âm là khoản chi, số dương là khoản thu. Màn hình chuyển sang giá trị tuyệt đối kèm cờ `IsIncome`.
+- Mọi mốc thời gian lưu là UTC (`CreatedDate`, `ReviewedAt`, `CreatedAt`, `ExpiresAt`, ...) và được đổi sang giờ Việt Nam khi hiển thị (`WigoUi.ToLocal`).
+- Ngoại lệ là `Expense.TransactionDate` (ngày giờ in trên chứng từ), lưu thẳng theo giờ Việt Nam. `StartDate`/`EndDate` của dự án chỉ là ngày.
+- `Expense.Category` và `Expense.FundingSourceName` tham chiếu `BudgetCategory.Name` và `FundingSource.Name` bằng chuỗi, không có khóa ngoại. Các số "đã chi" của hạng mục và nguồn tài trợ được tính lại từ giao dịch đã ghi nhận mỗi lần hiển thị (`WigoUiService.MapProject`), không lưu cột `Spent`.
+
+## Sơ đồ quan hệ
+
+```mermaid
+erDiagram
+    AspNetUser ||--o{ Project : "CreatedByUserId"
+    AspNetUser ||--o{ Expense : "CreatedByUserId"
+    AspNetUser ||--o{ TrackingToken : "UserId"
+    AspNetUser ||--o{ Report : "GeneratedByUserId"
+    Project ||--o{ Expense : "ProjectId"
+    Project ||--o{ BudgetCategory : "ProjectId"
+    Project ||--o{ FundingSource : "ProjectId"
+    Project ||--o{ ProjectMember : "ProjectId"
+    Expense ||--o{ TrackingToken : "ExpenseId"
+    Project ||..o{ AuditLog : "ProjectId, không có FK"
+    Expense ||..o{ AuditLog : "ExpenseId, không có FK"
+    Project ||..o{ LeadNotification : "ProjectId, không có FK"
+    Expense ||..o{ LeadNotification : "ExpenseId, không có FK"
+    OrganizationProfile {
+        int Id
+    }
+```
+
+Đường nét liền là khóa ngoại thật, nét đứt là cột chỉ lưu id mà không có ràng buộc. `ProjectMember.Email` khớp với email của tài khoản bằng chuỗi, không phải khóa ngoại tới `AspNetUsers`. `OrganizationProfile` đứng riêng (một dòng cho cả hệ thống).
+
+## Enum
+
+Lưu dưới dạng `int`.
+
+| Enum | Giá trị | Nhãn trên giao diện (`Helpers/WigoUi.cs`) |
+|---|---|---|
+| `ExpenseStatus` | `Pending = 1` | Chờ duyệt |
+| | `NeedsMore = 2` | Cần bổ sung |
+| | `Recorded = 3` | Đã ghi nhận |
+| | `Rejected = 4` | Đã từ chối |
+| `ProjectStatus` | `Active = 1` | Đang chạy |
+| | `Preparing = 2` | Chuẩn bị |
+| | `Closed = 3` | Đã lưu trữ |
+| `ReportFormat` | `Pdf = 1`, `Excel = 2`, `Csv = 3` | Chỉ dùng cho entity `Report`, hiện không được ghi |
+| `UserRole` | `FinanceLead = 1`, `Admin = 2`, `Member = 3`, `Sponsor = 4`, `Public = 5` | Không nơi nào dùng. Vai trò thật là các role của Identity, xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md) |
+
+Ngoài enum, một số cột chuỗi nhận tập giá trị cố định (ghi trong comment của entity và theo code ghi dữ liệu):
+
+| Cột | Giá trị |
+|---|---|
+| `ProjectMember.Role` | `owner` (Trưởng dự án), `approver` (Người duyệt), `viewer` (Người xem) |
+| `LeadNotification.Severity` | `high`, `medium`, `info`. Code chỉ tạo thông báo với `high` hoặc `medium` |
+| `LeadNotification.Kind` | Code chỉ ghi `anomaly` (comment còn nhắc `submitted`, `resubmitted`) |
+| `Expense.Risk` | `none`, `duplicate`, `budget`, `category`, `missing`, hoặc mã luật cắt còn 20 ký tự (xem `AnomalyRules.RiskCode`) |
+| `Expense.EvidenceKinds` | Danh sách phân cách dấu phẩy: `transfer`, `invoice`, `ecommerce`, `invoice_pdf` (code nộp chứng từ chỉ tạo `transfer`, `invoice`, `invoice_pdf`) |
+| `AuditLog.ActorRole` | Code ghi `member`, `lead`, `system` |
+| `AuditLog.Action` | Xem [luong-nghiep-vu.md](luong-nghiep-vu.md#nhật-ký-thao-tác-và-thông-báo) |
+
+## Các bảng
+
+Kiểu cột là kiểu SQL Server theo model và `Migrations/WigoDbContextModelSnapshot.cs`. Cột "Null" ghi `có` nếu cho phép NULL.
+
+### Projects (`Project`)
+
+| Cột | Kiểu | Null | Ý nghĩa |
+|---|---|---|---|
+| `Id` | int, PK | | |
+| `Name` | nvarchar(200) | | Tên dự án. |
+| `Description` | nvarchar(500) | có | Mô tả ngắn. |
+| `Budget` | decimal(18,2) | | Ngân sách mục tiêu. |
+| `Status` | int | | `ProjectStatus`. |
+| `CreatedDate` | datetime2 | | UTC. |
+| `CreatedByUserId` | nvarchar(450) | có | Người tạo, FK tới `AspNetUsers`. |
+| `IsArchived` | bit | | Đã đóng sổ và lưu trữ. |
+| `ArchivedAt` | datetime2 | có | Thời điểm lưu trữ. |
+| `Organization` | nvarchar(200) | | Tên tổ chức, mặc định `Nhóm Nắng Ấm`. |
+| `StartDate`, `EndDate` | datetime2 | có | Thời gian chương trình; luật `out_of_period` dùng hai cột này. |
+| `PublicEnabled` | bit | | Cổng minh bạch công khai đang bật (mặc định `true`). |
+| `SubmissionsOpen` | bit | | Link nộp chứng từ đang nhận giao dịch (mặc định `true`). |
+| `Location` | nvarchar(200) | có | Địa điểm. |
+| `ImpactNote` | nvarchar(500) | có | Dòng "Tác động do ban tổ chức nhập" trong báo cáo. |
+| `ImpactItems` | nvarchar(500) | có | Các ô "Kết quả hoạt động" của cổng công khai, định dạng `icon\|giá trị\|nhãn;icon\|giá trị\|nhãn`. |
+| `ApprovalThreshold` | decimal(18,2) | | Ngưỡng duyệt, mặc định 5.000.000. Dùng cho luật `over_threshold` và `near_threshold`. |
+
+Dự án tạo từ giao diện có `Status = Preparing`, `PublicEnabled = false`, `SubmissionsOpen = false` (`WigoUiService.CreateProjectAsync`).
+
+### Expenses (`Expense`)
+
+Mỗi dòng là một giao dịch Thu hoặc Chi (hiển thị là "khoản thu"/"khoản chi", mã `UII-0001`).
+
+| Cột | Kiểu | Null | Ý nghĩa |
+|---|---|---|---|
+| `Id` | int, PK | | Mã giao dịch; hiển thị `UII-{Id:D4}`. |
+| `ProjectId` | int | | FK tới `Projects`. |
+| `Amount` | decimal(18,2) | | Có dấu: âm = chi, dương = thu. |
+| `Currency` | nchar(3) | | Mặc định `VNĐ`. |
+| `Description` | nvarchar(500) | có | Nội dung giao dịch (trường "Mục đích" khi nộp). |
+| `ReceiptUrl` | nvarchar(200) | có | Đường dẫn file chứng từ đầu tiên. |
+| `DocumentType` | nvarchar(100) | có | `Phiếu thu` cho khoản thu, `Hóa đơn / Chứng từ` cho khoản chi khi nộp từ giao diện. |
+| `OcrData` | nvarchar(max) | có | Không có code nào ghi hoặc đọc. |
+| `Status` | int | | `ExpenseStatus`. |
+| `CreatedDate` | datetime2 | | Lúc nộp, UTC. |
+| `CreatedByUserId` | nvarchar(450) | có | Tài khoản nộp, FK tới `AspNetUsers`. |
+| `SubmitterName` | nvarchar(100) | có | Tên người nộp. |
+| `PayerName` | nvarchar(100) | có | Người thanh toán. |
+| `Vendor` | nvarchar(200) | có | Đơn vị bán hàng hoặc nguồn thu. |
+| `InvoiceNumber` | nvarchar(100) | có | Số hóa đơn; luật `duplicate` so sánh cột này. |
+| `Category` | nvarchar(100) | có | Tên hạng mục (khớp `BudgetCategory.Name`) hoặc nhãn nguồn thu. |
+| `FundingSourceName` | nvarchar(150) | có | Tên nguồn tài trợ (khớp `FundingSource.Name`). |
+| `Activity` | nvarchar(200) | có | Hoạt động; được lưu nhưng các màn hình hiện tại không hiển thị. |
+| `TransactionDate` | datetime2 | có | Ngày giờ trên chứng từ, giờ Việt Nam. |
+| `EvidenceKinds` | nvarchar(100) | có | Loại chứng từ, xem bảng giá trị ở trên. |
+| `EvidenceUrls` | nvarchar(max) | có | Mọi file đã nộp, ngăn cách bằng `\|`. |
+| `ItemsJson` | nvarchar(max) | có | Mảng JSON `{ name, quantity, unitPrice }`. |
+| `ReviewNote` | nvarchar(500) | có | Ghi chú của người duyệt, hiển thị cho người nộp. |
+| `Risk` | nvarchar(20) | có | Mã rủi ro cũ (luật đầu tiên bị cảnh báo), cập nhật lúc nộp và nộp bổ sung. |
+| `NoEvidence` | bit | | Nộp qua "Không có minh chứng" (nhập tay hoặc giọng nói). |
+| `NoEvidenceReason` | nvarchar(500) | có | Lý do không có chứng từ. |
+| `RecipientName` | nvarchar(150) | có | Ai nhận tiền (khoản chi) hoặc người nhận khoản thu. |
+| `ReviewedByName` | nvarchar(150) | có | Người xử lý gần nhất. |
+| `ReviewedByUserId` | nvarchar(450) | có | Id tài khoản người xử lý, không có FK. |
+| `ReviewedAt` | datetime2 | có | Lúc xử lý, UTC. |
+| `SubmitterIp` | nvarchar(45) | có | IP lúc nộp. |
+
+### BudgetCategories (`BudgetCategory`)
+
+| Cột | Kiểu | Null | Ý nghĩa |
+|---|---|---|---|
+| `Id` | int, PK | | |
+| `ProjectId` | int | | FK tới `Projects`. |
+| `Name` | nvarchar(100) | | Tên hạng mục. |
+| `Total` | decimal(18,2) | | Ngân sách của hạng mục. |
+| `Color` | nvarchar(9) | | Màu hiển thị, mặc định `#5f31a8`. |
+| `SortOrder` | int | | Thứ tự hiển thị. |
+
+### FundingSources (`FundingSource`)
+
+| Cột | Kiểu | Null | Ý nghĩa |
+|---|---|---|---|
+| `Id` | int, PK | | |
+| `ProjectId` | int | | FK tới `Projects`. |
+| `Name` | nvarchar(150) | | Tên nhà tài trợ hoặc quỹ. |
+| `Amount` | decimal(18,2) | | Số tiền cam kết. |
+
+### ProjectMembers (`ProjectMember`)
+
+Phân quyền theo dự án, xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#role-hệ-thống-và-vai-trò-theo-dự-án).
+
+| Cột | Kiểu | Null | Ý nghĩa |
+|---|---|---|---|
+| `Id` | int, PK | | |
+| `ProjectId` | int | | FK tới `Projects`. |
+| `Email` | nvarchar(256) | | Email, lưu chữ thường. |
+| `DisplayName` | nvarchar(150) | có | Tên hiển thị (lấy từ tài khoản cùng email nếu có). |
+| `Role` | nvarchar(20) | | `owner`, `approver`, `viewer`. |
+| `CreatedAt` | datetime2 | | UTC. |
+| `AddedBy` | nvarchar(150) | có | Tên người cấp quyền. |
+
+### TrackingTokens (`TrackingToken`)
+
+| Cột | Kiểu | Null | Ý nghĩa |
+|---|---|---|---|
+| `Id` | int, PK | | |
+| `Token` | nvarchar(128) | | Mã theo dõi, dạng `tk_` cộng 8 ký tự hex. |
+| `UserId` | nvarchar(450) | có | Tài khoản nộp, FK tới `AspNetUsers`. |
+| `ExpenseId` | int | có | Giao dịch tương ứng, FK tới `Expenses`. |
+| `ExpiresAt` | datetime2 | | Lúc nộp cộng một năm. Không có code nào kiểm tra cột này khi tra cứu. |
+| `UsedAt` | datetime2 | có | Không có code nào ghi. |
+| `IpAddress` | nvarchar(45) | có | Không có code nào ghi. |
+| `UserAgent` | nvarchar(500) | có | Không có code nào ghi. |
+
+### AuditLogs (`AuditLog`)
+
+Nhật ký thao tác, chỉ thêm, không sửa.
+
+| Cột | Kiểu | Null | Ý nghĩa |
+|---|---|---|---|
+| `Id` | bigint, PK | | |
+| `ProjectId` | int | có | Dự án liên quan (không FK). Thao tác lưu logo/con dấu ghi `null`. |
+| `ExpenseId` | int | có | Giao dịch liên quan (không FK). |
+| `Action` | nvarchar(40) | | Mã hành động. |
+| `ActorName` | nvarchar(150) | có | Tên người thực hiện. |
+| `ActorUserId` | nvarchar(450) | có | Id tài khoản (không FK). |
+| `ActorRole` | nvarchar(20) | có | `member`, `lead`, `system`. |
+| `Detail` | nvarchar(1000) | có | Mô tả chi tiết. |
+| `IpAddress` | nvarchar(45) | có | IP. |
+| `CreatedAt` | datetime2 | | UTC. |
+
+### LeadNotifications (`LeadNotification`)
+
+Chuông cảnh báo trên header khu quản lý.
+
+| Cột | Kiểu | Null | Ý nghĩa |
+|---|---|---|---|
+| `Id` | bigint, PK | | |
+| `ProjectId` | int | | Dự án (không FK). |
+| `ExpenseId` | int | có | Giao dịch (không FK). |
+| `Kind` | nvarchar(30) | | Mặc định `anomaly`. |
+| `Title` | nvarchar(200) | | Ví dụ `UII-0012 · Nghi trùng giao dịch (+1)`. |
+| `Message` | nvarchar(2000) | có | Mỗi luật vi phạm một dòng `Tiêu đề: lý do`. |
+| `UploaderName` | nvarchar(150) | có | Người nộp. |
+| `UploadedAt` | datetime2 | | UTC. |
+| `UploaderIp` | nvarchar(45) | có | IP người nộp. |
+| `Severity` | nvarchar(10) | | `high` hoặc `medium`. |
+| `CreatedAt` | datetime2 | | UTC. |
+| `ReadAt` | datetime2 | có | Lúc được đánh dấu đã đọc. |
+
+### OrganizationProfiles (`OrganizationProfile`)
+
+Một dòng duy nhất cho thương hiệu trên báo cáo nhà tài trợ.
+
+| Cột | Kiểu | Null | Ý nghĩa |
+|---|---|---|---|
+| `Id` | int, PK | | |
+| `Name` | nvarchar(200) | | Tên tổ chức, mặc định `Nhóm Nắng Ấm`. |
+| `LogoUrl` | nvarchar(300) | có | Đường dẫn logo. |
+| `StampUrl` | nvarchar(300) | có | Đường dẫn con dấu. |
+| `SignerName` | nvarchar(150) | có | Người ký. |
+| `SignerTitle` | nvarchar(150) | có | Chức danh người ký. |
+| `ReportWatermark` | bit | | Bật watermark (chỉ có hiệu lực ở gói Pro/Business, xem [luong-nghiep-vu.md](luong-nghiep-vu.md#báo-cáo-và-watermark-theo-gói)). |
+| `UpdatedAt` | datetime2 | | UTC. |
+
+### Reports (`Report`)
+
+Bảng có trong schema (`Name`, `Format`, `GeneratedDate`, `GeneratedByUserId`, `FilePath`, `Parameters`) nhưng không có code nào đọc hoặc ghi. Báo cáo được tạo tức thời và trả về file, không lưu lịch sử.
+
+### AspNetUsers (`User`)
+
+`User` kế thừa `IdentityUser` và thêm `FullName` (nvarchar(100), có thể null). Các cột `UserName`, `Email`, `NormalizedUserName`, `NormalizedEmail` được khai báo `[Required]` (nvarchar(256), không null). `PasswordHash`, `SecurityStamp`, `ConcurrencyStamp` cho phép null từ migration `AddFullNameAndDocumentType`; tài khoản tạo bằng số điện thoại không có mật khẩu. Các bảng `AspNetRoles`, `AspNetUserRoles`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, `AspNetRoleClaims` là bảng chuẩn của Identity.
+
+## Hành vi khi xóa và index
+
+| Quan hệ | Khi xóa bản ghi cha |
+|---|---|
+| `Expense` thuộc `Project` | Cascade: xóa dự án xóa mọi giao dịch của nó |
+| `BudgetCategory`, `FundingSource`, `ProjectMember` thuộc `Project` | Cascade |
+| `Project.CreatedByUserId`, `Expense.CreatedByUserId`, `TrackingToken.UserId`, `Report.GeneratedByUserId` tới `AspNetUsers` | SetNull |
+| `TrackingToken.ExpenseId` tới `Expenses` | SetNull (nhưng `DeleteProjectAsync` xóa luôn token của dự án trước) |
+| `AuditLog`, `LeadNotification` | Không có FK: khi xóa dự án hoặc giao dịch, các dòng này còn lại và không còn trỏ tới bản ghi nào |
+
+Xóa dự án (`WigoUiService.DeleteProjectAsync`) là xóa thật. File chứng từ trong `wwwroot/uploads` không bị xóa theo.
+
+Index khai báo trong `WigoDbContext` (ngoài index FK mặc định của EF):
+
+| Bảng | Index |
+|---|---|
+| `TrackingTokens` | `Token` (unique) |
+| `ProjectMembers` | `(ProjectId, Email)` (unique) |
+| `AuditLogs` | `(ProjectId, CreatedAt)`, `ExpenseId` |
+| `LeadNotifications` | `(ProjectId, ReadAt)` |
+
+Cấu hình khác: `Projects.Organization` có default `Nhóm Nắng Ấm`, `Projects.ApprovalThreshold` có default 5.000.000.
+
+## Migration
+
+| Migration | Nội dung |
+|---|---|
+| `20261104091706_InitialCreate` | Bảng Identity, `Projects`, `Reports`, `Expenses`, `TrackingTokens`; dữ liệu `HasData`: dự án Id 1, giao dịch Id 1, token Id 1. |
+| `20261110102812_AddFullNameAndDocumentType` | Thêm `Expenses.DocumentType`, `AspNetUsers.FullName`; cho phép null ở `PasswordHash`, `SecurityStamp`, `ConcurrencyStamp`. |
+| `20261115142557_AddProjectArchiving` | Thêm `Projects.IsArchived`, `Projects.ArchivedAt`. |
+| `20261117180306_AddWigoUiFields` | Các cột của giao diện WIGO trên `Projects` và `Expenses`; tạo `BudgetCategories`, `FundingSources`. |
+| `20261117184928_AddTraceAccessAlerts` | `Projects.ApprovalThreshold`, các cột truy vết trên `Expenses` (`NoEvidence`, `RecipientName`, `ReviewedAt`, `SubmitterIp`, ...); tạo `AuditLogs`, `LeadNotifications`, `OrganizationProfiles`, `ProjectMembers`. |
+
+Thêm migration mới và lệnh áp dụng thủ công xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#migration).
+
+## Seed lúc khởi động và script SQL mẫu
+
+Có ba nguồn dữ liệu có sẵn, hoạt động khác nhau.
+
+### 1. `HasData` trong migration
+
+`WigoDbContext.SeedData` khai báo một dự án (Id 1), một giao dịch chờ duyệt (Id 1, "Sample pending expense") và một token theo dõi (Id 1). Dữ liệu này đi vào database khi chạy migration `InitialCreate`.
+
+### 2. `DbInitializer.SeedAsync` (mỗi lần khởi động)
+
+Gọi từ `Program.cs` trước khi nhận request, theo thứ tự:
+
+1. `Database.MigrateAsync()` áp dụng mọi migration còn thiếu.
+2. Tạo các role Identity `FinanceLead`, `Member`, `Admin`, `Sponsor` nếu chưa có.
+3. Tạo một tài khoản `FinanceLead` mặc định nếu chưa tồn tại. Email và mật khẩu khai báo trong `Data/DbInitializer.cs`; nên đổi mật khẩu sau lần chạy đầu tiên trên bất kỳ môi trường nào có người dùng thật.
+4. Nếu bảng `Projects` rỗng, thêm dự án "Trung thu cho em 2026". Trên database đã qua `InitialCreate` bước này không chạy vì dự án Id 1 đã có.
+5. `SeedWigoDemoAsync`, chỉ chạy khi chưa có hạng mục ngân sách nào ở bất kỳ dự án nào (`BudgetCategories` rỗng). Khi chạy, nó ghi đè dự án có Id nhỏ nhất thành dự án demo "Trung thu cho em 2026" (tên, thời gian, ngân sách, trạng thái, mô tả tác động), thêm bốn dự án khác ("Đông ấm vùng cao", "Sách cho em — đợt 3", "Tết yêu thương 2025", "Hè xanh — Đắk Lắk"), 8 nguồn tài trợ, 4 hạng mục cho dự án Trung thu và 7 giao dịch mẫu (dòng "Sample pending expense" được biến thành giao dịch mẫu đầu tiên).
+
+Vì điều kiện ở bước 5 chỉ nhìn vào `BudgetCategories`, một database mới hoặc mới migrate trên môi trường thật cũng nhận dữ liệu demo này ngay lần khởi động đầu. Khi triển khai cho dữ liệu thật, hãy xóa hoặc thay dữ liệu demo sau lần chạy đầu, hoặc tạo dự án thật và hạng mục của nó trước khi ứng dụng khởi động lần đầu.
+
+### 3. `Data/Sql/seed-trung-thu-demo.sql` (chạy tay)
+
+Script T-SQL độc lập, không được ứng dụng gọi. Nó dành cho việc nạp một bộ dữ liệu chi tiết hơn cho dự án "Trung thu cho em" trên database đã chạy xong migration `AddTraceAccessAlerts`:
+
+- Tìm dự án theo tên `Trung thu cho em%`; nếu chưa có thì tạo; cập nhật thời gian, ngưỡng duyệt 5.000.000, bật công khai và nhận chứng từ.
+- Chỉ thêm hạng mục và nguồn tài trợ nếu dự án chưa có.
+- Thêm 24 giao dịch mẫu (đủ bốn trạng thái, cố ý có các tình huống kích hoạt luật cảnh báo: chia nhỏ sát ngưỡng, nhà cung cấp lặp lại số tròn, ngoài thời gian dự án, khoản lớn bất thường, trùng số hóa đơn, không có chứng từ), cùng dòng nhật ký truy vết cho từng giao dịch và vài thao tác cấp dự án.
+- Chạy lại được: mọi dòng mẫu được đánh dấu `SubmitterIp = 'seed-demo'` (giao dịch) hoặc `IpAddress = 'seed-demo'` (nhật ký) và bị xóa trước khi chèn lại. Script không tạo token theo dõi và không tạo `LeadNotifications`.
+
+Lưu ý `.gitignore` có dòng `*.sql` nhưng file này đã được commit từ trước, nên nó vẫn được theo dõi. File `.sql` mới thêm vào sẽ bị bỏ qua nếu không dùng `git add -f`.

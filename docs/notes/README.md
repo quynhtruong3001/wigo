@@ -1,0 +1,34 @@
+---
+tags: [index]
+updated: 2026-12-16
+---
+
+# Mục lục tài liệu WIGO
+
+**Cách dùng (AI):** câu hỏi về dự án hoặc kiến thức → đọc mục lục này **trước**, mở trang liên quan, trích dẫn trang. Quy tắc ingest / query / lưu lại: `CLAUDE.md` ở gốc repo. Nhật ký: [log.md](log.md). Xem bằng Obsidian: [obsidian.md](obsidian.md).
+
+**Định dạng dòng:** `- [Tiêu đề](file.md) — một câu tóm tắt · cập nhật YYYY-MM-DD · nguồn: N`.
+
+**Chuẩn trang (Obsidian vẽ graph, GitHub vẫn mở được):**
+- File trong `docs/` → link markdown tương đối `[chữ](../file.md)`; không đường dẫn trong backtick, không `[[wikilink]]`.
+- File ngoài `docs/` (code, `CLAUDE.md`) → giữ backtick.
+- Trang mới có frontmatter `tags` (`source`, `topic`, `answer`, `index`), `updated`, `sources`. Tên file chữ thường, gạch nối, không dấu. Ảnh / nguồn đặt ở `raw/` (`raw/assets/` cho ảnh).
+- Repo public: không ghi thông tin host, tài khoản, cách khai thác lỗ hổng chưa sửa.
+
+## Tài liệu dự án
+- [Kiến trúc](../kien-truc.md) — các lớp, project, thành phần chính
+- [Cơ sở dữ liệu](../co-so-du-lieu.md) — bảng, quan hệ, migration, seed
+- [Route](../route.md) — controller / action / quyền
+- [Luồng nghiệp vụ](../luong-nghiep-vu.md) — nộp, duyệt, cảnh báo, báo cáo
+- [Xác thực và phân quyền](../xac-thuc-phan-quyen.md) — hai cách đăng nhập, role, quyền theo dự án
+- [Cấu hình và triển khai](../cau-hinh-trien-khai.md) — khóa cấu hình, chạy trên máy, deploy
+- [Tiến độ](../PROGRESS.md) · [Backlog](../BACKLOG.md) · [Nhật ký phiên](../SESSION-LOG.md)
+
+## Nguồn (tóm tắt một nguồn ngoài)
+_(chưa có)_
+
+## Chủ đề (tổng hợp nhiều nguồn)
+- [Mở kho tài liệu bằng Obsidian](obsidian.md) — cài, mở `docs` làm vault, cài đặt đã commit, Web Clipper · cập nhật 2026-12-16 · nguồn: 1
+
+## Trả lời đã lưu
+_(chưa có)_

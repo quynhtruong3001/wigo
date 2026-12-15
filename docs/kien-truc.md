@@ -1,0 +1,149 @@
+# Kiến trúc
+
+Tài liệu này mô tả cách mã nguồn được chia lớp, một request đi qua những đâu, các service trong DI làm gì, phần giao diện và phần tích hợp AI. Dữ liệu xem ở [co-so-du-lieu.md](co-so-du-lieu.md), luật nghiệp vụ xem ở [luong-nghiep-vu.md](luong-nghiep-vu.md).
+
+## Tổng quan
+
+WIGO là một ứng dụng ASP.NET Core MVC (`net9.0`, `Wigo.csproj`) chạy một process duy nhất: controller, view Razor và truy cập dữ liệu nằm chung một project. Không có API riêng cho SPA; ngoại lệ là `POST /api/Chat` và vài endpoint trả JSON (OCR, bật/tắt công khai) mà trang Razor gọi bằng `fetch`.
+
+Dữ liệu lưu trong SQL Server qua Entity Framework Core. Tài khoản dùng ASP.NET Core Identity, chung database với dữ liệu nghiệp vụ.
+
+## Các lớp
+
+| Lớp | Thư mục | Vai trò |
+|---|---|---|
+| Controller | `Controllers/` | Nhận request, kiểm tra quyền, gọi service, chọn view hoặc redirect. Không truy cập `DbContext` trực tiếp. |
+| Service | `Services/` | Logic nghiệp vụ và truy vấn. `WigoUiService` là service chính. |
+| Luật thuần (không DB) | `Services/Rules/` | `AnomalyRules` (cảnh báo bất thường) và `LedgerQuery` (chatbot tra cứu). Là static class, nhận dữ liệu đã nạp sẵn. |
+| Truy cập dữ liệu | `Data/` | `WigoDbContext` (kế thừa `IdentityDbContext<User>`), `DbInitializer` (migrate và seed lúc khởi động), `Data/Sql/` (script mẫu chạy tay). |
+| Entity | `Models/` | Các entity EF, enum trong `Models/Enums/`. `Models/ValueObjects/Money.cs` hiện không có nơi nào dùng. |
+| ViewModel | `ViewModels/` | `WigoViewModels.cs` chứa các DTO cho màn hình (`WigoProject`, `WigoExpense`, ...). Các file `Expense*ViewModel`, `Project*ViewModel` thuộc nhóm màn hình cũ. |
+| Helper | `Helpers/` | `WigoUi` (định dạng tiền, ngày giờ giờ Việt Nam, nhãn trạng thái), `WigoPlan` (gói Free/Pro/Business), `WigoControllerExtensions` (toast, cookie dự án, cookie token theo dõi). |
+| View | `Views/` | Razor. Layout: `_Layout` (trang công khai), `_DashboardLayout` (khu quản lý), `_AuthLayout` (đăng nhập, đăng ký). |
+| ViewComponent | `ViewComponents/` | `Sidebar` (menu và dự án gần đây) và `Notifications` (chuông cảnh báo). Cả hai lọc theo `IProjectAccessService.VisibleProjectIdsAsync`. |
+
+Phần lớn màn hình được port từ một ứng dụng React có tên `tranbaoanh` (nhiều comment trong code nhắc tên này). Vì vậy tồn tại hai thế hệ code song song: nhóm `Wigo*` (đang dùng) và nhóm `Expense*`/`Project*` cũ, xem mục [Service cũ](#service-cũ-còn-trong-di).
+
+## Luồng một request
+
+Thứ tự middleware trong `Program.cs`:
+
+1. Ngoài môi trường Development: `UseExceptionHandler("/Home/Error")`, và `UseHsts()` nếu `Wigo:ForceHttps` bật.
+2. `UseHttpsRedirection()` chỉ khi `Wigo:ForceHttps` bật. Mặc định bật ở Development, tắt ở các môi trường khác (xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md)).
+3. `UseRouting`, `UseAuthentication`, `UseAuthorization`.
+4. `MapStaticAssets()` và một route MVC mặc định `{controller=Home}/{action=Index}/{id?}`. Không có `UseStaticFiles`, xem [Giới hạn hiện tại](cau-hinh-trien-khai.md#giới-hạn-hiện-tại).
+
+Trước khi pipeline chạy, `Program.cs` gọi `DbInitializer.SeedAsync` (migrate và seed), nên mỗi lần khởi động ứng dụng đều chạm database.
+
+Một request quản lý điển hình, ví dụ duyệt giao dịch:
+
+1. Trình duyệt gửi `POST /Expenses/Decide/{id}` kèm cookie đăng nhập.
+2. Authentication đọc cookie Identity, `[Authorize(Roles = "FinanceLead,Admin")]` kiểm tra vai trò hệ thống.
+3. Action gọi `IProjectAccessService.RoleAsync` để lấy vai trò theo dự án, rồi `WigoRoles.CanApprove`.
+4. `IWigoUiService.DecideAsync` đổi trạng thái, ghi `AuditLog`, lưu bằng `WigoDbContext`.
+5. Controller đặt toast (qua `TempData`) và redirect; view kế tiếp hiển thị toast bằng `Views/Shared/_Toast.cshtml`.
+
+Quyền được kiểm hai tầng: vai trò hệ thống bằng attribute, vai trò theo dự án bằng code trong action. Chi tiết ở [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md).
+
+## Service trong DI
+
+Đăng ký ở `Program.cs`, tất cả scoped trừ khi ghi khác.
+
+| Service | Vai trò | Ai gọi |
+|---|---|---|
+| `IWigoUiService` / `WigoUiService` | Service chính của các màn hình mới: tổng hợp dự án và giao dịch thành view model, tạo dự án, nộp và nộp bổ sung chứng từ, quyết định duyệt, hạng mục và nguồn tài trợ, bật/tắt cổng công khai và nhận chứng từ, thông báo, nhật ký thao tác, logo/con dấu, báo cáo nhà tài trợ, lưu file chứng từ. | Hầu hết controller. |
+| `IProjectAccessService` / `ProjectAccessService` | Vai trò theo dự án (`owner`, `approver`, `viewer`, `admin`), danh sách dự án một người được mở, thêm/đổi/xóa thành viên. | Mọi controller khu quản lý, hai ViewComponent. |
+| `IReportExportService` / `ReportExportService` | Xuất Excel (EPPlus) và PDF (QuestPDF). Có hai nhóm: báo cáo dự án có watermark theo gói (`GenerateProjectReportPdf`, `GenerateProjectReportExcel`) và bảng kê cũ (`GenerateExcelReportAsync`, `GeneratePdfReportAsync`). | `ProjectsController`, `ReportsController`, `PortalController.ExportPdf`. |
+| `IRouterAiService` / `RouterAiService` | Gọi API kiểu OpenAI `chat/completions`: OCR chứng từ và hỏi đáp có ảnh. Xem [Tích hợp AI](#tích-hợp-ai). | `ExpensesController`, `ChatController`. |
+| `IExpenseService` / `ExpenseService` | Thế hệ cũ. | Chỉ các action `Edit`, `Delete`, `Review` của `ExpensesController`. |
+| `IProjectService` / `ProjectService` | Thế hệ cũ. | Chỉ `ProjectsController.ToggleArchive` (gọi `ToggleArchiveAsync`). |
+| `IPublicPortalService` / `PublicPortalService` | Cổng công khai thế hệ cũ. | Không có nơi nào gọi. |
+| `IMemberOtpService` / `MemberOtpService` | Tạo và kiểm tra mã OTP SMS cho đăng nhập bằng số điện thoại. | Không có nơi nào gọi. |
+| `ISmsSender` | Gửi SMS. Triển khai chọn theo `Sms:Provider`: `EsmsSmsSender`, `TwilioSmsSender`, hoặc `LogSmsSender` (mặc định, chỉ ghi log). | Chỉ `MemberOtpService`. |
+
+Ngoài ra `Program.cs` đăng ký `AddHttpClient()`, `AddMemoryCache()` (OTP dùng) và `AddHttpContextAccessor()` (để `WigoUiService` lấy người dùng và IP hiện tại khi ghi nhật ký).
+
+Các thành phần static không đi qua DI: `AnomalyRules`, `LedgerQuery`, `WigoPlan`, `WigoUi`.
+
+### Service cũ còn trong DI
+
+`ExpenseService` còn các phương thức tạo, liệt kê và xem chi tiết giao dịch, `ProjectService` còn các phương thức liệt kê, tạo, sửa dự án, nhưng không action nào gọi chúng. Màn hình nộp chứng từ hiện tại đi qua `WigoUiService.SubmitAsync`. `PublicPortalService` và `MemberOtpService` được đăng ký nhưng chưa có caller, nên các khóa `Sms:*` hiện không ảnh hưởng đến đăng nhập (xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md)).
+
+## Giao diện
+
+### Razor và Tailwind
+
+View là Razor thuần, không có bước build front end. Điểm đáng chú ý:
+
+- `Views/Shared/_WigoHead.cshtml` là phần `<head>` dùng chung. Nó nạp Tailwind CSS v4 bản chạy trong trình duyệt (`wwwroot/lib/tailwindcss-browser/tailwindcss.browser.js`), nên các class tiện ích được biên dịch ở client khi tải trang, và các design token (màu, bo góc) nằm trong khối `<style type="text/tailwindcss">` của chính file này.
+- Icon dùng Lucide (`wwwroot/lib/lucide/lucide.min.js`), mã QR dùng `wwwroot/lib/qrcode-generator/qrcode.js`; cả hai được vẽ ở client từ thuộc tính `data-lucide` và `data-qr`.
+- Font Be Vietnam Pro tải từ Google Fonts, nên trang cần truy cập internet để hiển thị đúng font.
+- `wwwroot/css/live-bundle.css` và `wwwroot/css/site.css` nằm trong repo nhưng không view nào tham chiếu.
+- Layout `_DashboardLayout.cshtml` chứa luôn khung chat "Hỏi WIGO" và đoạn script `wigoChat` gọi `POST /api/Chat`.
+
+### wigo-voice.js
+
+`wwwroot/js/wigo-voice.js` thêm nút micro vào mọi input có thuộc tính `data-voice` (`text`, `money`, `date`, `time`). Nó dùng Web Speech API của trình duyệt (tiếng Việt), nên âm thanh do dịch vụ nhận dạng của trình duyệt xử lý và server chỉ nhận chuỗi văn bản. File còn có bộ phân tích câu nói thành số tiền, ngày, giờ ("4 triệu 680 nghìn", "ngày 28 tháng 8") và gợi ý hạng mục dựa trên danh sách hạng mục của dự án. Nơi dùng chính là form nộp chứng từ `Views/Expenses/Create.cshtml` và ô hỏi của chat.
+
+### wigo-ledger.js
+
+`wwwroot/js/wigo-ledger.js` hiển thị câu trả lời của `LedgerQuery` (dạng `{ text, groups[], suggestions[] }`): danh sách nhóm giao dịch, nút xem chi tiết và một trình xem bằng chứng (dialog) cho ảnh/PDF. Cổng công khai gọi nó với endpoint `/Portal/{projectId}/Ask`; khung chat quản lý dùng chung phần hiển thị này với `/api/Chat`.
+
+## Tích hợp AI
+
+Mọi lệnh gọi AI đi qua `RouterAiService`, theo giao thức `POST {RouterAi:BaseUrl}/chat/completions` với header `Authorization: Bearer`. Có đúng hai tác vụ.
+
+| Tác vụ | Điểm vào | Model | Ghi chú |
+|---|---|---|---|
+| OCR chứng từ | `POST /Expenses/ExtractOcr`, `POST /Expenses/ExtractOcrBatch` | `RouterAi:VisionModel` | Gửi ảnh dưới dạng data URL, yêu cầu model trả JSON (đơn vị bán, ngày, tổng tiền, số hóa đơn, giờ, danh sách mặt hàng, độ tin cậy từng trường). Batch tối đa 20 file, song song 5. |
+| Hỏi đáp có kèm ảnh | `POST /api/Chat` khi body có `imageBase64` | `RouterAi:VisionModel` | Gửi tổng thu/chi đã ghi nhận, số giao dịch chờ duyệt và 10 giao dịch gần nhất của dự án làm ngữ cảnh. |
+
+Điểm cần lưu ý:
+
+- Câu hỏi chỉ có chữ (không ảnh) trong `/api/Chat` và `/Portal/{projectId}/Ask` không dùng AI. Chúng được trả lời bởi `LedgerQuery` hoàn toàn bằng luật và so khớp chuỗi, xem [luong-nghiep-vu.md](luong-nghiep-vu.md#chatbot-tra-cứu-sổ). Vì vậy khóa `RouterAi:ChatModel` chỉ được đọc trong nhánh không ảnh của `AskWigoAsync`, mà `ChatController` hiện không gọi nhánh đó.
+- OCR có chế độ dự phòng. Khi thiếu khóa API, khi file không phải `image/*`, khi API trả lỗi hoặc khi có exception, `ExtractReceiptAsync` trả `IsFallback = true` cùng thông báo nhập thủ công và người dùng điền tay. PDF luôn rơi vào nhánh nhập thủ công.
+- Kết quả OCR chỉ gợi ý điền sẵn form. Trường có độ tin cậy dưới 85 hoặc thiếu tổng tiền được đánh dấu `NeedsReview`.
+- Hai nhánh dùng `RouterAi:BaseUrl` mặc định khác nhau khi khóa này trống (OCR và hỏi đáp có ảnh). Chi tiết ở [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#khóa-cấu-hình).
+
+## Sơ đồ thành phần
+
+```mermaid
+flowchart LR
+    Browser["Trình duyệt<br/>Razor, Tailwind browser build,<br/>wigo-voice.js, wigo-ledger.js"]
+
+    subgraph App["Ứng dụng ASP.NET Core MVC"]
+        Ctrl["Controllers"]
+        Ui["WigoUiService"]
+        Access["ProjectAccessService"]
+        Report["ReportExportService"]
+        Ai["RouterAiService"]
+        Rules["AnomalyRules<br/>LedgerQuery"]
+        Init["DbInitializer<br/>migrate và seed"]
+        Ctx["WigoDbContext<br/>EF Core và Identity"]
+    end
+
+    Db[("SQL Server")]
+    Files["wwwroot/uploads<br/>file chứng từ"]
+    Router["API kiểu OpenAI<br/>chat/completions"]
+
+    Browser -->|HTTP| Ctrl
+    Ctrl --> Ui
+    Ctrl --> Access
+    Ctrl --> Report
+    Ctrl --> Ai
+    Ui --> Rules
+    Ui --> Ctx
+    Access --> Ctx
+    Report --> Ctx
+    Ai --> Ctx
+    Init --> Ctx
+    Ctx --> Db
+    Ui -->|ghi file| Files
+    Ai -->|OCR và hỏi đáp có ảnh| Router
+```
+
+## File upload
+
+`WigoUiService.SaveFilesAsync` ghi chứng từ vào `wwwroot/uploads/receipts/` với tên `{sha256}_{tên file gốc}`; trước khi lưu nó tìm file đã có cùng mã băm để từ chối nộp trùng nội dung. Logo và con dấu báo cáo nhà tài trợ ghi vào `wwwroot/uploads/brand/` (chỉ nhận `.png`, `.jpg`, `.jpeg`, `.webp`, `.svg`, tối đa 5 MB). Đường dẫn lưu trong cột `Expense.EvidenceUrls` (nhiều file, ngăn cách bằng `|`) và `OrganizationProfile.LogoUrl`/`StampUrl`.
+
+Cổng công khai không trỏ thẳng vào `/uploads/`. Action `PortalController.Evidence` kiểm tra giao dịch đã ghi nhận và dự án đang công khai rồi mới đọc và trả file, nên không phụ thuộc cách static file được phục vụ.
