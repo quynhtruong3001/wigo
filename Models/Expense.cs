@@ -82,6 +82,18 @@ public class Expense
     /// <summary>Date/time printed on the receipt (CreatedDate is when it was submitted).</summary>
     public DateTime? TransactionDate { get; set; }
 
+    /// <summary>Ngày hóa đơn sớm nhất của giao dịch (giờ địa phương). Ngày chuyển khoản không tính.</summary>
+    public DateTime? DateFrom { get; set; }
+
+    /// <summary>Ngày hóa đơn muộn nhất ("ngày cuối"), dùng để sắp xếp và lọc. Ngày chuyển khoản không tính.</summary>
+    public DateTime? DateTo { get; set; }
+
+    /// <summary>Các hóa đơn của giao dịch. Các cột hóa đơn cũ trên Expense vẫn được ghi song song đến batch 3.</summary>
+    public virtual ICollection<ExpenseInvoice> Invoices { get; set; } = new List<ExpenseInvoice>();
+
+    /// <summary>Các ảnh chuyển khoản của giao dịch.</summary>
+    public virtual ICollection<ExpenseTransfer> Transfers { get; set; } = new List<ExpenseTransfer>();
+
     /// <summary>Comma separated: transfer,invoice,ecommerce,invoice_pdf</summary>
     [StringLength(100)]
     public string? EvidenceKinds { get; set; }

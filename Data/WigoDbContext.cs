@@ -28,6 +28,8 @@ public class WigoDbContext : IdentityDbContext<User>
     public DbSet<OcrTestRun> OcrTestRuns { get; set; } = null!;
     public DbSet<OcrTestResult> OcrTestResults { get; set; } = null!;
 
+    public DbSet<ExpenseInvoice> ExpenseInvoices { get; set; } = null!;
+    public DbSet<ExpenseTransfer> ExpenseTransfers { get; set; } = null!;
     public DbSet<ExpenseDraft> ExpenseDrafts { get; set; } = null!;
     public DbSet<OcrCacheEntry> OcrCacheEntries { get; set; } = null!;
 
@@ -46,6 +48,13 @@ public class WigoDbContext : IdentityDbContext<User>
             .HasForeignKey(r => r.SampleId).OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<Expense>().Property(e => e.Amount).HasPrecision(18, 2);
+        modelBuilder.Entity<Expense>().HasIndex(e => new { e.ProjectId, e.DateTo });
+        modelBuilder.Entity<ExpenseInvoice>().HasOne(i => i.Expense).WithMany(e => e.Invoices)
+            .HasForeignKey(i => i.ExpenseId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ExpenseInvoice>().HasIndex(i => new { i.ExpenseId, i.SortOrder });
+        modelBuilder.Entity<ExpenseTransfer>().HasOne(t => t.Expense).WithMany(e => e.Transfers)
+            .HasForeignKey(t => t.ExpenseId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ExpenseTransfer>().HasIndex(t => new { t.ExpenseId, t.SortOrder });
         modelBuilder.Entity<Project>().Property(p => p.Budget).HasPrecision(18, 2);
 
         modelBuilder.Entity<TrackingToken>().HasIndex(t => t.Token).IsUnique();

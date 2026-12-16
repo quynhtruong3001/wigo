@@ -35,6 +35,8 @@ erDiagram
     Project ||--o{ FundingSource : "ProjectId"
     Project ||--o{ ProjectMember : "ProjectId"
     Expense ||--o{ TrackingToken : "ExpenseId"
+    Expense ||--o{ ExpenseInvoice : "ExpenseId"
+    Expense ||--o{ ExpenseTransfer : "ExpenseId"
     Project ||..o{ AuditLog : "ProjectId, không có FK"
     Expense ||..o{ AuditLog : "ExpenseId, không có FK"
     Project ||..o{ LeadNotification : "ProjectId, không có FK"
@@ -142,6 +144,10 @@ Mỗi dòng là một giao dịch Thu hoặc Chi (hiển thị là "khoản thu"
 | `ReviewedByUserId` | nvarchar(450) | có | Id tài khoản người xử lý, không có FK. |
 | `ReviewedAt` | datetime2 | có | Lúc xử lý, UTC. |
 | `SubmitterIp` | nvarchar(45) | có | IP lúc nộp. |
+| `DateFrom` | datetime2 | có | 1w23: ngày hóa đơn sớm nhất của giao dịch (giờ Việt Nam). Ngày chuyển khoản không tính. |
+| `DateTo` | datetime2 | có | 1w23: ngày hóa đơn muộn nhất ("ngày cuối"), dùng để sắp xếp và lọc; màn hình hiển thị `TransactionDate = DateTo ?? TransactionDate ?? ngày nộp`. |
+
+**Cầu nối 1w23 (batch 1).** Một giao dịch nay có 1..n hóa đơn (`ExpenseInvoices`) và 0..n ảnh chuyển khoản (`ExpenseTransfers`). Các cột hóa đơn cũ trên `Expenses` (`Vendor`, `InvoiceNumber`, `ItemsJson`, `Subtotal`, `DiscountAmount`, `DiscountNote`, `OcrData`, `TransactionDate`, `EvidenceUrls`...) vẫn được GHI SONG SONG như trước để luật bất thường, báo cáo, cổng công khai và chatbot chạy nguyên; batch 3 sẽ chuyển các nơi đó sang bảng mới rồi bỏ cột cũ. Hiện form nộp chưa đổi (batch 2) nên mỗi lần nộp tạo tối đa MỘT hóa đơn (thông tin từ form, tệp là hóa đơn đầu tiên) và một dòng `ExpenseTransfers` cho mỗi ảnh chuyển khoản khác nhau. Tối đa 20 hóa đơn và 20 ảnh chuyển khoản mỗi giao dịch.
 
 **Dạng JSON của `Expense.OcrData`** (camelCase, `Services/Rules/OcrComparison.cs`): server tự băm SHA-256 từng file chứng từ rồi tra `OcrCacheEntries` (bản MỚI NHẤT, bất kể model), không bao giờ lấy số liệu AI từ trình duyệt.
 
@@ -160,6 +166,33 @@ Mỗi dòng là một giao dịch Thu hoặc Chi (hiển thị là "khoản thu"
 - `match`: `true`/`false`/`null` (null = thiếu dữ liệu một phía). Quy tắc ở [luong-nghiep-vu.md](luong-nghiep-vu.md#đối-chiếu-với-ai).
 - `version` 2 (1w21) thêm `subtotal`, `discountAmount`, `discountNote` ở mỗi file, `ai.subtotal`, `ai.discountAmount` và dòng so sánh `discount`; bản 1 vẫn đọc được (các trường mới rỗng, không có dòng `discount`).
 - `userEditedFields`: trường AI đã điền mà người nộp sửa lại (do JS ở form gửi lên), chỉ để hiển thị, không tạo cảnh báo.
+
+### ExpenseInvoices (`ExpenseInvoice`)
+
+Hóa đơn của một giao dịch (1w23). FK `ExpenseId` tới `Expenses` (cascade), index `(ExpenseId, SortOrder)`.
+
+| Cột | Kiểu | Null | Ý nghĩa |
+|---|---|---|---|
+| `Id` | int, PK | | |
+| `ExpenseId` | int | | FK tới `Expenses`. |
+| `SortOrder` | int | | Thứ tự hiển thị, từ 0. |
+| `FileUrl` | nvarchar(200) | có | `/uploads/receipts/...` của tệp hóa đơn này (cũng nằm trong `Expenses.EvidenceUrls`). Null với dòng chuyển từ dữ liệu cũ. |
+| `FileSha256` | nvarchar(64) | có | SHA-256 do server tính. |
+| `FileName` | nvarchar(260) | có | Tên tệp gốc. |
+| `Vendor` | nvarchar(200) | có | Đơn vị bán. |
+| `TaxCode` | nvarchar(20) | có | Mã số thuế bên bán. |
+| `InvoiceSymbol` | nvarchar(20) | có | Ký hiệu hóa đơn. |
+| `InvoiceNumber` | nvarchar(100) | có | Số hóa đơn. |
+| `InvoiceDate` | datetime2 | có | Ngày trên hóa đơn, giờ Việt Nam. |
+| `ItemsJson` | nvarchar(max) | có | Cùng dạng `Expenses.ItemsJson`. |
+| `Subtotal`, `DiscountAmount` | decimal(18,2) | có | Tạm tính, giảm giá (dương). |
+| `DiscountNote` | nvarchar(200) | có | Mô tả giảm giá. |
+| `Amount` | decimal(18,2) | | Tổng tiền đã trả của hóa đơn (dương). |
+| `OcrData` | nvarchar(max) | có | JSON đối chiếu cùng dạng `Expenses.OcrData`, chỉ dựng từ tệp của hóa đơn này. |
+
+### ExpenseTransfers (`ExpenseTransfer`)
+
+Ảnh chuyển khoản của một giao dịch (1w23). FK `ExpenseId` (cascade), index `(ExpenseId, SortOrder)`. Cột: `Id`, `ExpenseId`, `SortOrder`, `FileUrl` (nvarchar(200), bắt buộc), `FileSha256` (64), `FileName` (260), `Amount` (decimal(18,2), số tiền AI đọc từ bộ đệm OCR, null nếu chưa có), `TransferDate` (datetime2, ngày chuyển khoản AI đọc), `OcrModelKey` (100). Không gọi AI lúc nộp: chỉ tra `OcrCacheEntries`.
 
 ### BudgetCategories (`BudgetCategory`)
 
@@ -291,6 +324,7 @@ Bộ nhớ đệm kết quả OCR thành công cho form nộp giao dịch (xem [
 | Quan hệ | Khi xóa bản ghi cha |
 |---|---|
 | `Expense` thuộc `Project` | Cascade: xóa dự án xóa mọi giao dịch của nó |
+| `ExpenseInvoice`, `ExpenseTransfer` thuộc `Expense` | Cascade |
 | `BudgetCategory`, `FundingSource`, `ProjectMember`, `ExpenseDraft` thuộc `Project` | Cascade |
 | `Project.CreatedByUserId`, `Expense.CreatedByUserId`, `TrackingToken.UserId`, `Report.GeneratedByUserId` tới `AspNetUsers` | SetNull |
 | `TrackingToken.ExpenseId` tới `Expenses` | SetNull (nhưng `DeleteProjectAsync` xóa luôn token của dự án trước) |
@@ -306,6 +340,8 @@ Index khai báo trong `WigoDbContext` (ngoài index FK mặc định của EF):
 | `ProjectMembers` | `(ProjectId, Email)` (unique) |
 | `ExpenseDrafts` | `(UserId, UpdatedAt)` |
 | `OcrCacheEntries` | `(ImageSha256, ModelKey)` (unique) |
+| `Expenses` | `(ProjectId, DateTo)` (thay index `ProjectId` mặc định của EF) |
+| `ExpenseInvoices`, `ExpenseTransfers` | `(ExpenseId, SortOrder)` |
 | `AuditLogs` | `(ProjectId, CreatedAt)`, `ExpenseId` |
 | `LeadNotifications` | `(ProjectId, ReadAt)` |
 
@@ -320,6 +356,7 @@ Cấu hình khác: `Projects.Organization` có default `Nhóm Nắng Ấm`, `Pro
 | `20261115142557_AddProjectArchiving` | Thêm `Projects.IsArchived`, `Projects.ArchivedAt`. |
 | `20261117180306_AddWigoUiFields` | Các cột của giao diện WIGO trên `Projects` và `Expenses`; tạo `BudgetCategories`, `FundingSources`. |
 | `20261117184928_AddTraceAccessAlerts` | `Projects.ApprovalThreshold`, các cột truy vết trên `Expenses` (`NoEvidence`, `RecipientName`, `ReviewedAt`, `SubmitterIp`, ...); tạo `AuditLogs`, `LeadNotifications`, `OrganizationProfiles`, `ProjectMembers`. |
+| `20261216181403_AddExpenseInvoices` | 1w23: tạo `ExpenseInvoices`, `ExpenseTransfers`; thêm `Expenses.DateFrom/DateTo` và index `(ProjectId, DateTo)`. Chuyển dữ liệu: mỗi giao dịch KHÔNG thuộc dạng (`NoEvidence`=1 và không có `EvidenceUrls`) thành đúng một hóa đơn `SortOrder` 0 chép từ cột cũ (`Amount` = giá trị tuyệt đối, `InvoiceDate` = `TransactionDate`, `FileUrl` null vì không biết tệp cũ thuộc hóa đơn nào; tệp cũ vẫn ở `EvidenceUrls` và hiện ở mục "Chứng từ gốc"); không tạo dòng chuyển khoản; `DateFrom` = `DateTo` = `TransactionDate`, thiếu thì ngày nộp cộng 7 giờ. `Down` xóa bảng/cột/index mới, cột cũ còn nguyên nên không mất dữ liệu. |
 
 Thêm migration mới và lệnh áp dụng thủ công xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#migration).
 

@@ -172,7 +172,20 @@ public class WigoUiService : IWigoUiService
             Payer = e.PayerName ?? e.SubmitterName ?? "—",
             Amount = Math.Abs(e.Amount),
             IsIncome = e.Amount > 0,
-            TransactionDate = e.TransactionDate ?? submitted,
+            TransactionDate = e.DateTo ?? e.TransactionDate ?? submitted,
+            DateFrom = e.DateFrom,
+            DateTo = e.DateTo,
+            Invoices = (e.Invoices ?? new List<ExpenseInvoice>()).OrderBy(i => i.SortOrder).Select(i => new WigoInvoice
+            {
+                Id = i.Id, FileUrl = i.FileUrl, FileName = i.FileName, Vendor = i.Vendor, TaxCode = i.TaxCode,
+                InvoiceSymbol = i.InvoiceSymbol, InvoiceNumber = i.InvoiceNumber, InvoiceDate = i.InvoiceDate,
+                Items = ParseItems(i.ItemsJson), Subtotal = i.Subtotal, DiscountAmount = i.DiscountAmount,
+                DiscountNote = i.DiscountNote, Amount = i.Amount, Ocr = OcrComparison.Parse(i.OcrData),
+            }).ToList(),
+            Transfers = (e.Transfers ?? new List<ExpenseTransfer>()).OrderBy(t => t.SortOrder).Select(t => new WigoTransfer
+            {
+                Id = t.Id, FileUrl = t.FileUrl, FileName = t.FileName, Amount = t.Amount, TransferDate = t.TransferDate,
+            }).ToList(),
             SubmittedAt = submitted,
             Category = e.Category ?? (e.Amount > 0 ? "Khoản thu" : "Chưa phân hạng mục"),
             FundingSource = e.FundingSourceName ?? "—",
@@ -312,7 +325,8 @@ public class WigoUiService : IWigoUiService
 
     public async Task<WigoExpensePageVm?> GetExpenseAsync(int expenseId)
     {
-        var e = await _ctx.Expenses.Include(x => x.CreatedByUser).AsNoTracking().FirstOrDefaultAsync(x => x.Id == expenseId);
+        var e = await _ctx.Expenses.Include(x => x.CreatedByUser).Include(x => x.Invoices).Include(x => x.Transfers)
+            .AsSplitQuery().AsNoTracking().FirstOrDefaultAsync(x => x.Id == expenseId);
         if (e == null) return null;
         var project = await GetProjectAsync(e.ProjectId);
         if (project == null) return null;
@@ -473,9 +487,16 @@ public class WigoUiService : IWigoUiService
 
     private async Task<(List<string> Urls, string? Error)> SaveFilesAsync(IEnumerable<IFormFile> files)
     {
+        var saved = await SaveFilesDetailedAsync(files);
+        return (saved.Select(x => x.Url).Distinct().ToList(), null);
+    }
+
+    /// <summary>Lưu file như <see cref="SaveFilesAsync"/> nhưng trả theo từng file (đúng thứ tự, bỏ file rỗng): url, SHA-256, tên gốc.</summary>
+    private async Task<List<(IFormFile File, string Url, string Hash)>> SaveFilesDetailedAsync(IEnumerable<IFormFile> files)
+    {
         var folder = Path.Combine(_env.WebRootPath, "uploads", "receipts");
         Directory.CreateDirectory(folder);
-        var urls = new List<string>();
+        var result = new List<(IFormFile, string, string)>();
         foreach (var file in files.Where(f => f.Length > 0))
         {
             await using var read = file.OpenReadStream();
@@ -489,10 +510,9 @@ public class WigoUiService : IWigoUiService
                 await using var write = new FileStream(path, FileMode.Create);
                 await read.CopyToAsync(write);
             }
-            var url = $"/uploads/receipts/{stored}";
-            if (!urls.Contains(url)) urls.Add(url);
+            result.Add((file, $"/uploads/receipts/{stored}", hash));
         }
-        return (urls, null);
+        return result;
     }
 
     /// <summary>
@@ -514,6 +534,8 @@ public class WigoUiService : IWigoUiService
             ? new OcrFileEntry(x.Hash, x.Kind, x.Name, r.ModelKey, true, r.TotalAmount, r.TransactionDate, r.MerchantName, r.InvoiceNumber, r.AmountConfidence, r.Subtotal, r.DiscountAmount, r.DiscountNote)
             : new OcrFileEntry(x.Hash, x.Kind, x.Name, null, false)).ToList();
     }
+
+    private static string? Truncate(string? value, int max) => value == null || value.Length <= max ? value : value[..max];
 
     private static decimal ParseMoney(string? value)
     {
@@ -541,6 +563,8 @@ public class WigoUiService : IWigoUiService
         return result;
     }
 
+    private const int MaxFilesPerKind = 20;
+
     private async Task<(bool Success, string? Error, int ExpenseId)> SubmitCoreAsync(WigoSubmitInput input, string? userId,
         List<IFormFile> transfer, List<IFormFile> invoice)
     {
@@ -562,8 +586,11 @@ public class WigoUiService : IWigoUiService
         if ((ParseDate(input.TransactionDate) ?? NowLocal().Date).Date > NowLocal().Date.AddDays(1))
             return (false, "Ngày giao dịch không được ở tương lai.", 0);
 
-        var (urls, error) = await SaveFilesAsync(transfer.Concat(invoice));
-        if (error != null) return (false, error, 0);
+        if (invoice.Count > MaxFilesPerKind || transfer.Count > MaxFilesPerKind)
+            return (false, "Mỗi giao dịch tối đa 20 hóa đơn và 20 ảnh chuyển khoản.", 0);
+
+        var savedFiles = await SaveFilesDetailedAsync(transfer.Concat(invoice));
+        var urls = savedFiles.Select(x => x.Url).Distinct().ToList();
         var ocrFiles = await BuildOcrFilesAsync(invoice.Select(f => (f, "invoice")).Concat(transfer.Select(f => (f, "transfer"))));
 
         var isIncome = input.TransactionType.Equals("thu", StringComparison.OrdinalIgnoreCase);
@@ -615,6 +642,55 @@ public class WigoUiService : IWigoUiService
             NoEvidenceReason = noEvidence ? input.NoEvidenceReason!.Trim() : null,
             RecipientName = string.IsNullOrWhiteSpace(input.RecipientName) ? null : input.RecipientName.Trim(),
         };
+
+        // 1w23 (cầu nối): ghi thêm bảng hóa đơn / ảnh chuyển khoản; các cột hóa đơn cũ trên Expense vẫn được ghi như trước.
+        // savedFiles = [ảnh chuyển khoản..., hóa đơn...] theo thứ tự tải lên.
+        var savedTransfers = savedFiles.Take(transfer.Count(f => f.Length > 0)).DistinctBy(x => x.Hash).ToList();
+        var savedInvoices = savedFiles.Skip(transfer.Count(f => f.Length > 0)).ToList();
+        var hasInvoiceData = !string.IsNullOrWhiteSpace(input.Vendor) || !string.IsNullOrWhiteSpace(input.InvoiceNumber)
+            || !string.IsNullOrWhiteSpace(input.ItemsJson) || subtotal > 0 || discount > 0;
+        if (!noEvidence && (savedInvoices.Count > 0 || (hasInvoiceData && !isIncome)))
+        {
+            var first = savedInvoices.FirstOrDefault();
+            var invoiceOcr = OcrComparison.Build(ocrFiles.Where(o => o.Kind == "invoice").ToList(), amount, ParseDate(input.TransactionDate), input.Vendor, input.InvoiceNumber,
+                (input.OcrEditedFields ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), DateTime.UtcNow,
+                discount > 0 ? discount : null);
+            expense.Invoices.Add(new ExpenseInvoice
+            {
+                SortOrder = 0,
+                FileUrl = first.Url,
+                FileSha256 = first.Url == null ? null : first.Hash,
+                FileName = first.File?.FileName is { } fn ? Truncate(Path.GetFileName(fn), 260) : null,
+                Vendor = expense.Vendor,
+                InvoiceNumber = expense.InvoiceNumber,
+                InvoiceDate = txDate,
+                ItemsJson = expense.ItemsJson,
+                Subtotal = expense.Subtotal,
+                DiscountAmount = expense.DiscountAmount,
+                DiscountNote = expense.DiscountNote,
+                Amount = amount,
+                OcrData = invoiceOcr == null ? null : OcrComparison.Serialize(invoiceOcr),
+            });
+        }
+        var order = 0;
+        foreach (var t in savedTransfers)
+        {
+            var hit = ocrFiles.FirstOrDefault(o => o.Sha256 == t.Hash && o.Found);
+            expense.Transfers.Add(new ExpenseTransfer
+            {
+                SortOrder = order++,
+                FileUrl = t.Url,
+                FileSha256 = t.Hash,
+                FileName = Truncate(Path.GetFileName(t.File.FileName), 260),
+                Amount = hit?.Amount,
+                TransferDate = ParseDate(hit?.Date),
+                OcrModelKey = hit?.ModelKey,
+            });
+        }
+        var invDates = expense.Invoices.Where(i => i.InvoiceDate.HasValue).Select(i => i.InvoiceDate!.Value).ToList();
+        expense.DateFrom = invDates.Count > 0 ? invDates.Min() : txDate;
+        expense.DateTo = invDates.Count > 0 ? invDates.Max() : txDate;
+
         var actor = await CurrentActorAsync(input.SubmitterName);
         expense.SubmitterIp = actor.Ip;
         _ctx.Expenses.Add(expense);

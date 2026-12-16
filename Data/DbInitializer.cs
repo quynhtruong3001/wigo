@@ -137,7 +137,21 @@ public static class DbInitializer
             context.BudgetCategories.Add(new BudgetCategory { ProjectId = ttce.Id, Name = name, Total = total, Color = color, SortOrder = order++ });
         }
 
+        // 1w23: mỗi giao dịch demo có một hóa đơn (cùng số liệu), giống dữ liệu đã chuyển bởi migration AddExpenseInvoices.
+        ExpenseInvoice InvoiceOf(Expense e) => new()
+        {
+            SortOrder = 0, Vendor = e.Vendor, InvoiceNumber = e.InvoiceNumber, InvoiceDate = e.TransactionDate, ItemsJson = e.ItemsJson,
+            Subtotal = e.Subtotal, DiscountAmount = e.DiscountAmount, DiscountNote = e.DiscountNote, Amount = Math.Abs(e.Amount), OcrData = e.OcrData,
+        };
         Expense Tx(string title, string submitter, string payer, decimal amount, DateTime txDate, string category, string funding,
+            string vendor, string invoice, ExpenseStatus status, DateTime submitted, string evidence, string items, string risk, string? note = null)
+        {
+            var e = TxCore(title, submitter, payer, amount, txDate, category, funding, vendor, invoice, status, submitted, evidence, items, risk, note);
+            e.DateFrom = e.DateTo = txDate;
+            e.Invoices.Add(InvoiceOf(e));
+            return e;
+        }
+        Expense TxCore(string title, string submitter, string payer, decimal amount, DateTime txDate, string category, string funding,
             string vendor, string invoice, ExpenseStatus status, DateTime submitted, string evidence, string items, string risk, string? note = null) => new()
         {
             ProjectId = ttce.Id,
@@ -188,6 +202,10 @@ public static class DbInitializer
             sample.Category = first.Category; sample.FundingSourceName = first.FundingSourceName; sample.Vendor = first.Vendor;
             sample.InvoiceNumber = first.InvoiceNumber; sample.Status = first.Status; sample.CreatedDate = first.CreatedDate;
             sample.EvidenceKinds = first.EvidenceKinds; sample.ItemsJson = first.ItemsJson; sample.Risk = first.Risk; sample.DocumentType = first.DocumentType;
+            sample.DateFrom = first.DateFrom; sample.DateTo = first.DateTo;
+            // Migration có thể đã tạo hóa đơn từ dữ liệu mẫu cũ: thay bằng hóa đơn khớp số liệu mới.
+            context.ExpenseInvoices.RemoveRange(context.ExpenseInvoices.Where(i => i.ExpenseId == sample.Id));
+            sample.Invoices.Add(InvoiceOf(sample));
         }
         context.Expenses.AddRange(demo);
         await context.SaveChangesAsync();

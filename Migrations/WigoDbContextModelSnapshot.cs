@@ -292,6 +292,12 @@ namespace Wigo.Migrations
                         .IsRequired()
                         .HasColumnType("nchar(3)");
 
+                    b.Property<DateTime?>("DateFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DateTo")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -394,7 +400,7 @@ namespace Wigo.Migrations
 
                     b.HasIndex("CreatedByUserId");
 
-                    b.HasIndex("ProjectId");
+                    b.HasIndex("ProjectId", "DateTo");
 
                     b.ToTable("Expenses");
 
@@ -448,6 +454,121 @@ namespace Wigo.Migrations
                     b.HasIndex("UserId", "UpdatedAt");
 
                     b.ToTable("ExpenseDrafts");
+                });
+
+            modelBuilder.Entity("Wigo.Models.ExpenseInvoice", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("DiscountAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("DiscountNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("ExpenseId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<string>("FileSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("FileUrl")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("InvoiceDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("InvoiceNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("InvoiceSymbol")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ItemsJson")
+                        .HasColumnType("nvarchar(MAX)");
+
+                    b.Property<string>("OcrData")
+                        .HasColumnType("nvarchar(MAX)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("Subtotal")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("TaxCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Vendor")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpenseId", "SortOrder");
+
+                    b.ToTable("ExpenseInvoices");
+                });
+
+            modelBuilder.Entity("Wigo.Models.ExpenseTransfer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("ExpenseId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<string>("FileSha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("FileUrl")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("OcrModelKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("TransferDate")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpenseId", "SortOrder");
+
+                    b.ToTable("ExpenseTransfers");
                 });
 
             modelBuilder.Entity("Wigo.Models.FundingSource", b =>
@@ -1221,6 +1342,28 @@ namespace Wigo.Migrations
                     b.Navigation("Project");
                 });
 
+            modelBuilder.Entity("Wigo.Models.ExpenseInvoice", b =>
+                {
+                    b.HasOne("Wigo.Models.Expense", "Expense")
+                        .WithMany("Invoices")
+                        .HasForeignKey("ExpenseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Expense");
+                });
+
+            modelBuilder.Entity("Wigo.Models.ExpenseTransfer", b =>
+                {
+                    b.HasOne("Wigo.Models.Expense", "Expense")
+                        .WithMany("Transfers")
+                        .HasForeignKey("ExpenseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Expense");
+                });
+
             modelBuilder.Entity("Wigo.Models.FundingSource", b =>
                 {
                     b.HasOne("Wigo.Models.Project", "Project")
@@ -1297,6 +1440,13 @@ namespace Wigo.Migrations
                     b.Navigation("Expense");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Wigo.Models.Expense", b =>
+                {
+                    b.Navigation("Invoices");
+
+                    b.Navigation("Transfers");
                 });
 
             modelBuilder.Entity("Wigo.Models.OcrTestRun", b =>

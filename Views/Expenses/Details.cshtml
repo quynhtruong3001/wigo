@@ -17,6 +17,12 @@
     var safe = alerts.Count == 0;
     var ocr = e.Ocr;
     var canApprove = WigoRoles.CanApprove(Model.Role);
+    // 1w23: tệp đã gắn vào hóa đơn / ảnh chuyển khoản hiện ở mục riêng; "Chứng từ gốc" chỉ giữ tệp cũ chưa gắn.
+    var referenced = e.Invoices.Where(i => i.FileUrl != null).Select(i => i.FileUrl!).Concat(e.Transfers.Select(t => t.FileUrl)).ToHashSet();
+    var legacyLeft = e.EvidenceUrls.Count(u => !referenced.Contains(u));
+    var showLegacy = e.NoEvidence || legacyLeft > 0 || (e.Invoices.Count == 0 && e.Transfers.Count == 0);
+    string EvidenceHref(string url) => Url.Action("Evidence", "Expenses", new { id = e.Id, index = e.EvidenceUrls.IndexOf(url) })!;
+    var invoiceSum = e.Invoices.Sum(i => i.Amount);
     string Tone(string action) => action switch { "approved" => "bg-success-soft text-success", "needs_more" or "flagged" => "bg-warning-soft text-warning", "rejected" => "bg-danger-soft text-destructive", _ => "bg-secondary text-primary" };
 }
 
@@ -31,6 +37,97 @@
 
 <div class="mt-7 grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_380px]">
     <div class="space-y-6">
+        @if (e.Invoices.Count > 0)
+        {
+            <section>
+                <div class="flex items-end justify-between gap-4"><div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Hóa đơn (@e.Invoices.Count)</h2><p class="mt-1 text-xs leading-5 text-muted-foreground">Ngày hóa đơn: @e.DateRangeText</p></div></div>
+                <div class="mt-4 space-y-4">
+                    @foreach (var inv in e.Invoices)
+                    {
+                        <div class="rounded-2xl border border-primary/10 bg-card p-4 shadow-[0_14px_36px_rgb(55_27_92/6%)]">
+                            <div class="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
+                                @if (inv.FileUrl != null && e.EvidenceUrls.Contains(inv.FileUrl))
+                                {
+                                    <partial name="_EvidenceCard" model='(inv.FileUrl.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "invoice_pdf" : "invoice", (string?)inv.FileUrl, (string?)EvidenceHref(inv.FileUrl), false)' />
+                                }
+                                else
+                                {
+                                    <div class="grid min-h-32 place-items-center rounded-xl border border-dashed border-primary/20 bg-brand-lavender/35 px-4 text-center text-xs text-muted-foreground">Chứng từ cũ, chưa tách theo hóa đơn</div>
+                                }
+                                <dl class="grid grid-cols-2 gap-3 text-[12px] content-start">
+                                    <div><dt class="text-muted-foreground">Đơn vị bán</dt><dd class="mt-0.5 font-semibold text-brand-ink">@(string.IsNullOrWhiteSpace(inv.Vendor) ? "—" : inv.Vendor)</dd></div>
+                                    <div><dt class="text-muted-foreground">Mã số thuế</dt><dd class="mt-0.5 font-semibold text-brand-ink">@(string.IsNullOrWhiteSpace(inv.TaxCode) ? "—" : inv.TaxCode)</dd></div>
+                                    <div><dt class="text-muted-foreground">Ký hiệu</dt><dd class="mt-0.5 font-semibold text-brand-ink">@(string.IsNullOrWhiteSpace(inv.InvoiceSymbol) ? "—" : inv.InvoiceSymbol)</dd></div>
+                                    <div><dt class="text-muted-foreground">Số hóa đơn</dt><dd class="mt-0.5 font-semibold text-brand-ink">@(string.IsNullOrWhiteSpace(inv.InvoiceNumber) ? "—" : inv.InvoiceNumber)</dd></div>
+                                    <div><dt class="text-muted-foreground">Ngày</dt><dd class="mt-0.5 font-semibold text-brand-ink">@(inv.InvoiceDate?.ToString("dd/MM/yyyy") ?? "—")</dd></div>
+                                    <div><dt class="text-muted-foreground">Tổng</dt><dd class="money mt-0.5 font-semibold text-brand-ink">@WigoUi.Money(inv.Amount)</dd></div>
+                                </dl>
+                            </div>
+                            <details class="mt-4 rounded-xl bg-[#faf9f7] p-3 text-xs">
+                                <summary class="cursor-pointer font-semibold text-brand-ink">Chi tiết hóa đơn và đối chiếu AI</summary>
+                                <div class="mt-3 space-y-3">
+                                    @if (inv.Items.Any())
+                                    {
+                                        <div class="ui-table-wrap"><table class="ui-table">
+                                            <thead><tr><th class="px-3">Sản phẩm</th><th>SL</th><th>Đơn giá</th><th class="px-3">Thành tiền</th></tr></thead>
+                                            <tbody>
+                                                @foreach (var item in inv.Items)
+                                                {
+                                                    <tr><td class="px-3 font-medium">@item.Name</td><td>@item.Quantity</td><td class="money">@WigoUi.Money(item.UnitPrice)</td><td class="money px-3">@WigoUi.Money(item.Total)</td></tr>
+                                                }
+                                            </tbody>
+                                        </table></div>
+                                    }
+                                    else
+                                    {
+                                        <p class="text-muted-foreground">Hóa đơn không có chi tiết sản phẩm.</p>
+                                    }
+                                    <div class="flex flex-wrap gap-x-6 gap-y-1">
+                                        <span>Tạm tính: <b class="money">@(inv.Subtotal.HasValue ? WigoUi.Money(inv.Subtotal.Value) : "—")</b></span>
+                                        <span>Giảm giá: <b class="money">@(inv.DiscountAmount is > 0 ? "−" + WigoUi.Money(inv.DiscountAmount.Value) : "—")</b>@(string.IsNullOrWhiteSpace(inv.DiscountNote) ? "" : " (" + inv.DiscountNote + ")")</span>
+                                    </div>
+                                    @if (inv.Ocr != null && inv.Ocr.HasAiResult)
+                                    {
+                                        <partial name="_OcrComparisonTable" model="inv.Ocr" />
+                                    }
+                                    else
+                                    {
+                                        <p class="text-muted-foreground">Không có kết quả AI để so cho hóa đơn này.</p>
+                                    }
+                                </div>
+                            </details>
+                        </div>
+                    }
+                </div>
+                <p class="mt-3 text-sm font-semibold text-brand-ink">Tổng các hóa đơn: <span class="money">@WigoUi.Money(invoiceSum)</span>
+                    @if (invoiceSum != e.Amount) { <span class="ml-2 text-xs font-semibold text-warning">⚠ Khác số tiền giao dịch (@WigoUi.Money(e.Amount))</span> }</p>
+            </section>
+        }
+
+        @if (e.Transfers.Count > 0)
+        {
+            var unknown = e.Transfers.Any(t => t.Amount == null);
+            var transferSum = e.Transfers.Sum(t => t.Amount ?? 0);
+            <section>
+                <div class="flex items-end justify-between gap-4"><div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Chuyển khoản (@e.Transfers.Count)</h2></div></div>
+                <div class="mt-4 grid gap-4 md:grid-cols-2">
+                    @foreach (var t in e.Transfers)
+                    {
+                        <div>
+                            <partial name="_EvidenceCard" model='("transfer", (string?)t.FileUrl, (string?)(e.EvidenceUrls.Contains(t.FileUrl) ? EvidenceHref(t.FileUrl) : null), false)' />
+                            <p class="mt-2 text-xs text-muted-foreground">Số tiền: <b class="money text-brand-ink">@(t.Amount.HasValue ? WigoUi.Money(t.Amount.Value) : "—")</b> · Ngày: <b class="text-brand-ink">@(t.TransferDate?.ToString("dd/MM/yyyy") ?? "—")</b></p>
+                        </div>
+                    }
+                </div>
+                <p class="mt-3 text-sm font-semibold text-brand-ink">Chuyển khoản: @string.Join(" + ", e.Transfers.Select(t => t.Amount.HasValue ? WigoUi.Money(t.Amount.Value) : "—"))@(e.Transfers.Count > 1 ? " = " + WigoUi.Money(transferSum) : "")
+                    @if (unknown) { <span class="ml-2 text-xs font-semibold text-warning">chưa đọc được số tiền</span> }
+                    else if (transferSum == e.Amount) { <span class="ml-2 text-success">✓</span> }
+                    else { <span class="ml-2 text-destructive">✗ Khác số tiền giao dịch (@WigoUi.Money(e.Amount))</span> }</p>
+            </section>
+        }
+
+        @if (showLegacy)
+        {
         <section>
             <div class="flex items-end justify-between gap-4"><div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Chứng từ gốc</h2><p class="mt-1 text-xs leading-5 text-muted-foreground">Chỉ người phụ trách tài chính có quyền xem ảnh đầy đủ.</p></div></div>
             @if (e.NoEvidence)
@@ -45,17 +142,20 @@
                 <div class="mt-4 grid gap-4 md:grid-cols-2">
                     @for (var i = 0; i < e.Evidence.Count; i++)
                     {
+                        if (i < e.EvidenceUrls.Count && referenced.Contains(e.EvidenceUrls[i])) { continue; }
                         var href = i < e.EvidenceUrls.Count ? Url.Action("Evidence", "Expenses", new { id = e.Id, index = i }) : null;
                         <partial name="_EvidenceCard" model="(e.Evidence[i], e.EvidenceUrls.ElementAtOrDefault(i), href, false)" />
                     }
                     @for (var i = e.Evidence.Count; i < e.EvidenceUrls.Count; i++)
                     {
+                        if (referenced.Contains(e.EvidenceUrls[i])) { continue; }
                         var href = i < e.EvidenceUrls.Count ? Url.Action("Evidence", "Expenses", new { id = e.Id, index = i }) : null;
                         <partial name="_EvidenceCard" model='(e.Evidence.LastOrDefault() ?? "invoice", (string?)e.EvidenceUrls[i], href, false)' />
                     }
                 </div>
             }
         </section>
+        }
 
         <section>
             <div class="flex items-end justify-between gap-4">
@@ -84,31 +184,7 @@
             }
             else
             {
-                <div class="mt-4 overflow-hidden rounded-lg border bg-card">
-                    <div class="ui-table-wrap">
-                        <table class="ui-table">
-                            <thead class="bg-[#faf9f7]"><tr><th class="px-5">Trường</th><th>AI đọc</th><th class="px-5">Người nộp ghi</th></tr></thead>
-                            <tbody>
-                                @foreach (var row in ocr.Comparison)
-                                {
-                                    var label = row.Field switch { "amount" => "Số tiền", "date" => "Ngày giao dịch", "vendor" => "Đơn vị bán", "discount" => "Giảm giá", _ => "Số hóa đơn" };
-                                    string Show(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : row.Field switch
-                                    {
-                                        "amount" or "discount" => decimal.TryParse(v, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var amt) ? WigoUi.Money(amt) : v,
-                                        "date" => Wigo.Services.Rules.OcrComparison.ParseDate(v)?.ToString("dd/MM/yyyy") ?? v,
-                                        _ => v,
-                                    };
-                                    var tone = row.Match == false ? "bg-danger-soft text-destructive" : "";
-                                    <tr class="@tone">
-                                        <td class="px-5 font-medium">@label @if (row.Match == false) { <span class="ml-1 text-[11px] font-semibold">· lệch</span> }</td>
-                                        <td class="@(row.Field == "amount" ? "money " : "")font-medium">@Show(row.Ai)</td>
-                                        <td class="@(row.Field == "amount" ? "money " : "")px-5">@Show(row.Submitted)@if (ocr.UserEditedFields.Contains(row.Field)) { <span class="ml-2 text-[11px] font-medium text-warning">Người nộp đã sửa sau khi AI điền</span> }</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                <div class="mt-4"><partial name="_OcrComparisonTable" model="ocr" /></div>
             }
         </section>
 
@@ -204,7 +280,7 @@
                 <div><dt class="text-muted-foreground">@(e.IsIncome ? "Người nộp tiền" : "Người thanh toán")</dt><dd class="mt-0.5 font-semibold text-brand-ink">@e.Payer</dd></div>
                 <div><dt class="text-muted-foreground">Người nhận tiền</dt><dd class="mt-0.5 font-semibold text-brand-ink">@e.Recipient</dd></div>
                 <div><dt class="text-muted-foreground">Người duyệt</dt><dd class="mt-0.5 font-semibold text-brand-ink">@(e.ReviewedBy ?? "Chưa duyệt")</dd></div>
-                <div><dt class="text-muted-foreground">Thời điểm giao dịch</dt><dd class="mt-0.5 font-semibold text-brand-ink">@e.Date · @e.Time</dd></div>
+                <div><dt class="text-muted-foreground">Thời điểm giao dịch</dt><dd class="mt-0.5 font-semibold text-brand-ink">@(e.HasDateRange ? e.DateRangeText : e.Date + " · " + e.Time)</dd></div>
                 <div><dt class="text-muted-foreground">Thời điểm nộp</dt><dd class="mt-0.5 font-semibold text-brand-ink">@e.SubmittedText</dd></div>
             </dl>
             <ol class="relative mt-4 space-y-4 border-l border-primary/15 pl-5">

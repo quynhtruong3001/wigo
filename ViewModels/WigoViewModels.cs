@@ -66,6 +66,37 @@ public record WigoExpenseItem(string Name, int Quantity, decimal UnitPrice)
     public decimal Total => Quantity * UnitPrice;
 }
 
+/// <summary>Một hóa đơn của giao dịch (bảng ExpenseInvoices).</summary>
+public class WigoInvoice
+{
+    public int Id { get; set; }
+    /// <summary>Null = dòng chuyển từ dữ liệu cũ, chưa tách tệp theo hóa đơn.</summary>
+    public string? FileUrl { get; set; }
+    public string? FileName { get; set; }
+    public string? Vendor { get; set; }
+    public string? TaxCode { get; set; }
+    public string? InvoiceSymbol { get; set; }
+    public string? InvoiceNumber { get; set; }
+    public DateTime? InvoiceDate { get; set; }
+    public List<WigoExpenseItem> Items { get; set; } = new();
+    public decimal? Subtotal { get; set; }
+    public decimal? DiscountAmount { get; set; }
+    public string? DiscountNote { get; set; }
+    public decimal Amount { get; set; }
+    public Wigo.Services.Rules.OcrData? Ocr { get; set; }
+}
+
+/// <summary>Một ảnh chuyển khoản của giao dịch (bảng ExpenseTransfers).</summary>
+public class WigoTransfer
+{
+    public int Id { get; set; }
+    public string FileUrl { get; set; } = string.Empty;
+    public string? FileName { get; set; }
+    /// <summary>Số tiền AI đọc từ ảnh; null = chưa đọc được.</summary>
+    public decimal? Amount { get; set; }
+    public DateTime? TransferDate { get; set; }
+}
+
 public class WigoExpense
 {
     public int Id { get; set; }
@@ -78,7 +109,14 @@ public class WigoExpense
     /// <summary>Always positive (the React app keeps sign in <see cref="IsIncome"/>).</summary>
     public decimal Amount { get; set; }
     public bool IsIncome { get; set; }
+    /// <summary>Ngày dùng để hiển thị/sắp xếp: ngày cuối của các hóa đơn (DateTo), thiếu thì ngày trên chứng từ hoặc ngày nộp.</summary>
     public DateTime TransactionDate { get; set; }
+    /// <summary>Khoảng ngày hóa đơn (giờ địa phương); null với dữ liệu chưa có.</summary>
+    public DateTime? DateFrom { get; set; }
+    public DateTime? DateTo { get; set; }
+    /// <summary>Hóa đơn của giao dịch; rỗng nếu không nạp (<c>Include</c>) hoặc giao dịch không có.</summary>
+    public List<WigoInvoice> Invoices { get; set; } = new();
+    public List<WigoTransfer> Transfers { get; set; } = new();
     public DateTime SubmittedAt { get; set; }
     public string Category { get; set; } = string.Empty;
     public string FundingSource { get; set; } = string.Empty;
@@ -112,6 +150,17 @@ public class WigoExpense
     public List<Wigo.Services.Rules.AnomalyFlag> Flags { get; set; } = new();
     /// <summary>"Nhật ký truy vết": submit → review → resubmit…</summary>
     public List<WigoAuditEntry> Trail { get; set; } = new();
+
+    /// <summary>Khoảng ngày hóa đơn: "10/12 – 15/12/2026"; một ngày thì "15/12/2026".</summary>
+    public string DateRangeText
+    {
+        get
+        {
+            if (DateFrom is not { } from || DateTo is not { } to || from.Date == to.Date) return Date;
+            return from.Year == to.Year ? $"{from:dd/MM} – {to:dd/MM/yyyy}" : $"{from:dd/MM/yyyy} – {to:dd/MM/yyyy}";
+        }
+    }
+    public bool HasDateRange => DateFrom is { } f && DateTo is { } t && f.Date != t.Date;
 
     public string Date => TransactionDate.ToString("dd/MM/yyyy");
     public string ShortDate => TransactionDate.ToString("dd/MM");

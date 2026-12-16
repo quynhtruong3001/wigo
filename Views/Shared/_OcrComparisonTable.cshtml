@@ -1,0 +1,29 @@
+﻿@model Wigo.Services.Rules.OcrData
+@{
+    var ocr = Model;
+}
+    <div class="overflow-hidden rounded-lg border bg-card">
+        <div class="ui-table-wrap">
+            <table class="ui-table">
+                <thead class="bg-[#faf9f7]"><tr><th class="px-5">Trường</th><th>AI đọc</th><th class="px-5">Người nộp ghi</th></tr></thead>
+                <tbody>
+                    @foreach (var row in ocr.Comparison)
+                    {
+                        var label = row.Field switch { "amount" => "Số tiền", "date" => "Ngày giao dịch", "vendor" => "Đơn vị bán", "discount" => "Giảm giá", _ => "Số hóa đơn" };
+                        string Show(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : row.Field switch
+                        {
+                            "amount" or "discount" => decimal.TryParse(v, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var amt) ? WigoUi.Money(amt) : v,
+                            "date" => Wigo.Services.Rules.OcrComparison.ParseDate(v)?.ToString("dd/MM/yyyy") ?? v,
+                            _ => v,
+                        };
+                        var tone = row.Match == false ? "bg-danger-soft text-destructive" : "";
+                        <tr class="@tone">
+                            <td class="px-5 font-medium">@label @if (row.Match == false) { <span class="ml-1 text-[11px] font-semibold">· lệch</span> }</td>
+                            <td class="@(row.Field == "amount" ? "money " : "")font-medium">@Show(row.Ai)</td>
+                            <td class="@(row.Field == "amount" ? "money " : "")px-5">@Show(row.Submitted)@if (ocr.UserEditedFields.Contains(row.Field)) { <span class="ml-2 text-[11px] font-medium text-warning">Người nộp đã sửa sau khi AI điền</span> }</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
