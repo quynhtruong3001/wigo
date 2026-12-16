@@ -30,6 +30,7 @@
         input.classList.add('sr-only');
         input.multiple = false;
         var compact = input.hasAttribute('data-compact');
+        function short(n) { return window.wigoShortName ? window.wigoShortName(n, compact ? 22 : 32) : n; }
 
         var box = document.createElement('div');
         box.className = 'group relative flex w-full cursor-pointer rounded-2xl border border-dashed border-primary/20 bg-white/60 p-4 transition-all hover:border-primary/50 hover:bg-secondary/30 ' + (compact ? 'min-h-36 flex-1 flex-col items-center justify-center gap-2 text-center' : 'min-h-28 items-center gap-3 text-left');
@@ -37,7 +38,7 @@
         input.insertAdjacentElement('afterend', box);
 
         var message = document.createElement('p');
-        message.className = 'mt-1 hidden text-xs font-medium text-destructive';
+        message.className = 'mt-1 hidden min-w-0 text-xs font-medium text-destructive [overflow-wrap:anywhere]';
         message.setAttribute('role', 'alert');
         box.insertAdjacentElement('afterend', message);
 
@@ -103,8 +104,8 @@
             var info = document.createElement('span');
             info.className = compact ? 'block w-full min-w-0' : 'min-w-0 flex-1';
             var name = document.createElement('strong');
-            name.className = 'block max-w-full truncate text-sm text-brand-ink';
-            name.textContent = file.name;
+            name.className = 'block min-w-0 max-w-full text-sm text-brand-ink [overflow-wrap:anywhere]';
+            name.textContent = short(file.name);
             name.title = file.name;
             var size = document.createElement('span');
             size.className = 'mt-0.5 block text-[11px] text-muted-foreground';
@@ -143,7 +144,7 @@
             if (!files || !files.length) return;
             var file = files[0];
             if (!accepts(input.getAttribute('accept'), file)) {
-                showError('File "' + file.name + '" không đúng định dạng.' + (input.dataset.hint ? ' ' + input.dataset.hint + '.' : ''));
+                showError('File "' + short(file.name) + '" không đúng định dạng.' + (input.dataset.hint ? ' ' + input.dataset.hint + '.' : ''));
                 return;
             }
             var transfer = new DataTransfer();

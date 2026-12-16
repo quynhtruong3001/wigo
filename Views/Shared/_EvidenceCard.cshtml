@@ -24,13 +24,13 @@
     @if (!string.IsNullOrEmpty(Model.Href))
     {
         <a href="@Model.Href" target="_blank" rel="noopener" class="subtle-grid mt-4 grid min-h-32 place-items-center rounded-xl border border-dashed border-primary/20 bg-brand-lavender/35 px-5 text-center hover:bg-brand-lavender/60">
-            <div><i data-lucide="@icon" class="mx-auto size-7 text-primary/55" stroke-width="1.5"></i><p class="mt-2 text-xs font-medium text-brand-ink">@fileName</p><p class="mt-1 text-[11px] text-muted-foreground">Ảnh gốc được bảo vệ@(size != null ? " · " + size : "")</p></div>
+            <div class="min-w-0 max-w-full"><i data-lucide="@icon" class="mx-auto size-7 text-primary/55" stroke-width="1.5"></i><p title="@fileName" class="mt-2 line-clamp-2 max-w-full text-xs font-medium text-brand-ink [overflow-wrap:anywhere]">@Wigo.Helpers.FileNames.ShortName(fileName)</p><p class="mt-1 text-[11px] text-muted-foreground">Ảnh gốc được bảo vệ@(size != null ? " · " + size : "")</p></div>
         </a>
     }
     else
     {
         <div class="subtle-grid mt-4 grid min-h-32 place-items-center rounded-xl border border-dashed border-primary/20 bg-brand-lavender/35 px-5 text-center">
-            <div><i data-lucide="@icon" class="mx-auto size-7 text-primary/55" stroke-width="1.5"></i><p class="mt-2 text-xs font-medium text-brand-ink">@fileName</p><p class="mt-1 text-[11px] text-muted-foreground">Ảnh gốc được bảo vệ</p></div>
+            <div class="min-w-0 max-w-full"><i data-lucide="@icon" class="mx-auto size-7 text-primary/55" stroke-width="1.5"></i><p title="@fileName" class="mt-2 line-clamp-2 max-w-full text-xs font-medium text-brand-ink [overflow-wrap:anywhere]">@Wigo.Helpers.FileNames.ShortName(fileName)</p><p class="mt-1 text-[11px] text-muted-foreground">Ảnh gốc được bảo vệ</p></div>
         </div>
     }
 </div>

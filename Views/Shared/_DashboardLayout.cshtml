@@ -204,7 +204,8 @@
                     canvas.getContext('2d').drawImage(img, 0, 0, w, h);
                     base64Image = canvas.toDataURL('image/jpeg', 0.7);
                     document.getElementById('chatImagePreview').src = base64Image;
-                    document.getElementById('chatImageName').textContent = file.name + ' (đã nén)';
+                    document.getElementById('chatImageName').textContent = wigoShortName(file.name, 24) + ' (đã nén)';
+                    document.getElementById('chatImageName').title = file.name;
                     var box = document.getElementById('imagePreviewContainer');
                     box.classList.remove('hidden'); box.classList.add('flex');
                 };

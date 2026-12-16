@@ -18,7 +18,7 @@ Dữ liệu lưu trong SQL Server qua Entity Framework Core. Tài khoản dùng 
 | Truy cập dữ liệu | `Data/` | `WigoDbContext` (kế thừa `IdentityDbContext<User>`), `DbInitializer` (migrate và seed lúc khởi động), `Data/Sql/` (script mẫu chạy tay). |
 | Entity | `Models/` | Các entity EF, enum trong `Models/Enums/`. `Models/ValueObjects/Money.cs` hiện không có nơi nào dùng. |
 | ViewModel | `ViewModels/` | `WigoViewModels.cs` chứa các DTO cho màn hình (`WigoProject`, `WigoExpense`, ...). Các file `Expense*ViewModel`, `Project*ViewModel` thuộc nhóm màn hình cũ. |
-| Helper | `Helpers/` | `WigoUi` (định dạng tiền, ngày giờ giờ Việt Nam, nhãn trạng thái), `WigoPlan` (gói Free/Pro/Business), `WigoControllerExtensions` (toast, cookie dự án, cookie token theo dõi). |
+| Helper | `Helpers/` | `WigoUi` (định dạng tiền, ngày giờ giờ Việt Nam, nhãn trạng thái), `WigoPlan` (gói Free/Pro/Business), `WigoControllerExtensions` (toast, cookie dự án, cookie token theo dõi), `FileNames.ShortName` (rút gọn tên file "đầu…cuối"; bản JS `wigoShortName` ở `wwwroot/js/wigo-shortname.js`). |
 | View | `Views/` | Razor. Layout: `_Layout` (trang công khai), `_DashboardLayout` (khu quản lý), `_AuthLayout` (đăng nhập, đăng ký). |
 | ViewComponent | `ViewComponents/` | `Sidebar` (menu và dự án gần đây) và `Notifications` (chuông cảnh báo). Cả hai lọc theo `IProjectAccessService.VisibleProjectIdsAsync`. |
 

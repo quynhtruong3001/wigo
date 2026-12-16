@@ -64,7 +64,7 @@ public static class OcrComparison
         var vi = CultureInfo.GetCultureInfo("vi-VN");
         string Money(decimal v) => v.ToString("#,0", vi) + "₫";
         string Describe(IEnumerable<OcrFileEntry> fs) => string.Join(", ", fs.Select(f =>
-            $"{(f.Kind == "transfer" ? "chuyển khoản" : "hóa đơn")} {(string.IsNullOrWhiteSpace(f.FileName) ? "(không tên)" : f.FileName)} {Money(f.Amount!.Value)}"));
+            $"{(f.Kind == "transfer" ? "chuyển khoản" : "hóa đơn")} {(string.IsNullOrWhiteSpace(f.FileName) ? "(không tên)" : Wigo.Helpers.FileNames.ShortName(f.FileName))} {Money(f.Amount!.Value)}"));
 
         if (inv.Count > 0 && tr.Count > 0)
         {
