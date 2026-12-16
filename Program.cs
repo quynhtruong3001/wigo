@@ -27,6 +27,15 @@ builder.Services.AddRateLimiter(options =>
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0
         }));
+    options.AddPolicy("ocrlab", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anon",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("OcrLab:RequestsPerMinute", 60),
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
     options.OnRejected = async (context, token) =>
     {
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
@@ -79,6 +88,7 @@ builder.Services.AddScoped<IPublicPortalService, PublicPortalService>();
 builder.Services.AddScoped<IReportExportService, ReportExportService>();
 builder.Services.AddScoped<IRouterAiService, RouterAiService>();
 builder.Services.AddScoped<IOcrModelCatalog, OcrModelCatalog>();
+builder.Services.AddScoped<IOcrLabService, OcrLabService>();
 builder.Services.AddScoped<IWigoUiService, WigoUiService>();
 builder.Services.AddScoped<IProjectAccessService, ProjectAccessService>();
 

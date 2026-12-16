@@ -186,3 +186,18 @@ Danh sách các điểm đã xác nhận trong code và cần biết khi dùng h
 **Môi trường nhiều instance.** Mỗi instance đều chạy migration và seed khi khởi động. Phần OTP lưu trạng thái trong `IMemoryCache` của từng instance (hiện chưa được dùng).
 
 **Không có test tự động** trong repo, và không có solution (`.sln`).
+## Cấu hình phòng thử OCR
+
+Đọc bằng `IConfiguration`; mặc định trong mã, không cần thêm vào tệp cấu hình:
+
+| Khóa | Mặc định | Ý nghĩa |
+|---|---|---|
+| `OcrLab:MaxCostPerRunUsd` | `0.50` | Trần ước tính khi thử nhanh/tạo lần chạy và kiểm tra trước từng bước |
+| `OcrLab:EstimatedInputTokensPerImage` | `1500` | Token đầu vào ước tính mỗi ảnh |
+| `OcrLab:EstimatedOutputTokensPerCall` | `500` | Token đầu ra ước tính mỗi lần gọi |
+| `OcrLab:RequestsPerMinute` | `60` | Chính sách `ocrlab` riêng, theo người dùng/IP, cho thử nhanh và từng bước |
+| `OcrLab:MaxParallel` | `4` | Số bước tối đa phát đồng thời từ trình duyệt ở chế độ song song |
+
+Chi phí một lần = `(token vào × giá vào/triệu + token ra × giá ra/triệu) / 1.000.000`. Hai giá bằng 0 hiển thị “chưa có giá”. Trước mỗi bước, cộng chi phí đã biết (thiếu thì dùng ước tính) và các cuộc gọi đang chờ; ngừng phát mới nếu vượt trần. Chi phí thực tế của cuộc gọi đã gửi có thể vượt dự toán theo số token trả về.
+
+Ảnh mẫu chứa dữ liệu cá nhân nằm tại `App_Data/ocr-lab/` dưới thư mục gốc ứng dụng, ngoài `wwwroot`, được gitignore; chỉ action Admin phục vụ, không cache. Sao lưu thư mục cùng cơ sở dữ liệu, giới hạn quyền truy cập trên máy chủ. Không ghi nhãn, đáp án, giá trị OCR hoặc dữ liệu ảnh vào log. Khóa đồng thời và đặt chỗ chi phí trong bộ nhớ dùng cho một tiến trình ứng dụng; cần cơ chế khóa dùng chung trước khi triển khai nhiều tiến trình phục vụ cùng bộ thử.

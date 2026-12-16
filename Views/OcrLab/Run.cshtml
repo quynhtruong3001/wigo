@@ -1,0 +1,145 @@
+@model Wigo.Controllers.OcrLabRunViewModel
+@using Wigo.Services
+@{
+    ViewData["Title"] = "Kết quả bộ thử OCR";
+    Layout = "_DashboardLayout";
+    var detail = Model.Detail;
+    var run = detail.Run;
+    string Score(FieldScore s) => s.Scored == 0 ? "—" : $"{s.Correct}/{s.Scored} ({100m * s.Correct / s.Scored:0.#}%)";
+    string Mark(bool? correct) => correct == null ? "—" : correct.Value ? "✓" : "✗";
+    string Color(bool? correct) => correct == null ? "text-muted-foreground" : correct.Value ? "text-success" : "text-warning";
+    string Status(string s) => s switch { "running" => "Đang chạy", "stopped" => "Đã dừng", "completed" => "Hoàn tất", "cap-reached" => "Chạm trần", _ => "Không xác định" };
+}
+<h1 class="text-[28px] font-semibold text-brand-ink">Lần chạy OCR #@run.Id</h1>
+<a asp-action="Samples" class="btn btn-outline mt-3">Bộ thử &amp; các lần chạy</a>
+<section class="soft-card mt-5 p-5 space-y-3">
+    <p>@(run.Mode == "parallel" ? "Song song" : "Lần lượt") · <span id="runStatus">@Status(run.Status)</span> · @run.CreatedAt.ToString("dd/MM/yyyy HH:mm") UTC</p>
+    <p>Đã chạy @detail.Results.Count/@run.TotalCalls · Ước tính $@run.EstimatedCostUsd.ToString("0.######") / trần $@run.CostCapUsd.ToString("0.######")</p>
+    <p class="text-sm text-muted-foreground">Dừng sẽ ngừng phát thêm yêu cầu; các cuộc gọi đã gửi vẫn hoàn tất và được lưu. Giữ trang mở khi chạy.</p>
+    @Html.AntiForgeryToken()
+    <button type="button" id="startRun" class="btn btn-primary" hidden="@(!(run.Status is "running" or "stopped") || detail.Pending.Count == 0)">Bắt đầu / Tiếp tục</button>
+    <button type="button" id="stopRun" class="btn btn-outline" hidden="@(run.Status != "running")">Dừng</button>
+    <p id="progress" role="status" aria-live="polite" class="text-sm">@detail.Pending.Count bước còn chờ.</p>
+    @if (detail.Samples.Count < run.SampleIds.Split(',').Length)
+    {
+        <p class="text-warning">Một số mẫu đã bị xóa; các bước tương ứng không còn khả dụng.</p>
+    }
+</section>
+<section class="soft-card mt-5 p-5 overflow-x-auto">
+    <h2 class="text-lg font-semibold text-brand-ink">Bảng xếp hạng</h2>
+    <table class="mt-3 w-full text-left text-sm">
+        <thead><tr class="border-b"><th class="p-2">Model</th><th class="p-2">Đã chạy</th><th class="p-2">Rơi về nhập tay</th><th class="p-2">Số tiền %</th><th class="p-2">Ngày %</th><th class="p-2">Nơi mua %</th><th class="p-2">Số HĐ %</th><th class="p-2">Thời gian TB</th><th class="p-2">Tổng chi phí</th><th class="p-2">Thao tác</th></tr></thead>
+        <tbody>
+        @foreach (var m in detail.Leaderboard)
+        {
+            <tr class="border-b"><td class="p-2">@m.ModelName</td><td class="p-2">@m.Done</td><td class="p-2">@m.Fallbacks</td><td class="p-2">@Score(m.Amount)</td><td class="p-2">@Score(m.Date)</td><td class="p-2">@Score(m.Merchant)</td><td class="p-2">@Score(m.Invoice)</td><td class="p-2">@m.AvgElapsedMs.ToString("N0") ms</td><td class="p-2">$@m.TotalCostUsd.ToString("0.######")@(m.CostMissing ? "*" : "")</td>
+                <td class="p-2"><form asp-action="SetDefault" method="post"><input type="hidden" name="modelKey" value="@m.ModelKey" /><button type="submit" class="btn btn-outline" disabled="@(!m.InCatalog)">Đặt làm mặc định</button></form></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    <p class="mt-3 text-xs text-muted-foreground">* Có kết quả chưa có chi phí; tổng chỉ cộng các khoản đã biết. “—” nghĩa là chưa có trường được chấm.</p>
+</section>
+<section class="soft-card mt-5 p-5 overflow-x-auto">
+    <h2 class="text-lg font-semibold text-brand-ink">Chi tiết theo mẫu</h2>
+    <table class="mt-3 w-full text-left text-sm">
+        <thead><tr class="border-b"><th class="p-2">Mẫu / đáp án đúng</th>@foreach (var m in detail.Leaderboard) { <th class="p-2">@m.ModelName</th> }</tr></thead>
+        <tbody>
+        @foreach (var sample in detail.Samples)
+        {
+            <tr class="border-b align-top">
+                <td class="p-2"><a asp-action="SampleImage" asp-route-id="@sample.Id" class="font-medium text-primary">@sample.Label</a><p>Số tiền: @(sample.ExpectedAmount?.ToString("N0") ?? "—")</p><p>Ngày: @(sample.ExpectedDate?.ToString("yyyy-MM-dd") ?? "—")</p><p>Nơi mua: @(sample.ExpectedMerchant ?? "—")</p><p>Số HĐ: @(sample.ExpectedInvoiceNumber ?? "—")</p></td>
+                @foreach (var m in detail.Leaderboard)
+                {
+                    var result = detail.Results.FirstOrDefault(r => r.SampleId == sample.Id && r.ModelKey == m.ModelKey);
+                    <td class="p-2">
+                    @if (result == null) { <span class="text-muted-foreground">Chưa chạy</span> }
+                    else
+                    {
+                        <p class="@Color(result.AmountCorrect)">@Mark(result.AmountCorrect) Số tiền: @(result.Amount?.ToString("N0") ?? "—")</p>
+                        <p class="@Color(result.DateCorrect)">@Mark(result.DateCorrect) Ngày: @(result.TransactionDate ?? "—")</p>
+                        <p class="@Color(result.MerchantCorrect)">@Mark(result.MerchantCorrect) Nơi mua: @(result.Merchant ?? "—")</p>
+                        <p class="@Color(result.InvoiceCorrect)">@Mark(result.InvoiceCorrect) Số HĐ: @(result.InvoiceNumber ?? "—")</p>
+                        <p class="text-muted-foreground">@result.ElapsedMs ms · Token @result.InputTokens / @result.OutputTokens · @(result.CostUsd is decimal cost ? $"${cost:0.######}" : "chưa có giá")</p>
+                        @if (result.IsFallback) { <p class="text-warning">Rơi về nhập tay: @result.Message</p> }
+                    }
+                    </td>
+                }
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>
+@section Scripts {
+<script>
+(() => {
+    let pending = @Json.Serialize(detail.Pending), status = @Json.Serialize(run.Status);
+    const limit = @(run.Mode == "parallel" ? Model.MaxParallel : 1), runId = @run.Id;
+    const start = document.getElementById('startRun'), stop = document.getElementById('stopRun');
+    const progress = document.getElementById('progress'), statusText = document.getElementById('runStatus');
+    const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+    let active = false, halted = false, stopping = false, done = @detail.Results.Count;
+    async function post(url, values) {
+        const body = new FormData(); body.append('__RequestVerificationToken', token);
+        Object.entries(values).forEach(([k, v]) => body.append(k, v));
+        return fetch(url, {method: 'POST', body});
+    }
+    async function worker(queue) {
+        while (!halted && queue.length) {
+            const pair = queue.shift();
+            try {
+                let res = await post(@Json.Serialize(Url.Action("RunStep")), {runId, sampleId: pair.sampleId, modelKey: pair.modelKey});
+                if (res.status === 429) {
+                    progress.textContent = 'Đạt giới hạn tần suất; chờ 15 giây rồi thử lại một lần…';
+                    await new Promise(resolve => setTimeout(resolve, 15000));
+                    if (halted) { queue.unshift(pair); return; }
+                    res = await post(@Json.Serialize(Url.Action("RunStep")), {runId, sampleId: pair.sampleId, modelKey: pair.modelKey});
+                }
+                const data = await res.json();
+                if (data.stop || res.status === 409) {
+                    halted = true; queue.unshift(pair); status = data.runStatus || status;
+                    progress.textContent = data.message || 'Lần chạy đã dừng.'; return;
+                }
+                if (!res.ok || !data.success) throw new Error(data.message || 'Chưa hoàn tất bước. Tải lại trang để tiếp tục.');
+                done++; status = data.runStatus;
+                if (!halted) progress.textContent = `Đã chạy ${done}/@run.TotalCalls`;
+            } catch (error) {
+                queue.unshift(pair); halted = true;
+                progress.textContent = error.message || 'Mất kết nối; tải lại trang để kiểm tra kết quả đã lưu.';
+            }
+        }
+    }
+    start.addEventListener('click', async () => {
+        if (active || stopping) return;
+        start.disabled = true;
+        if (status === 'stopped') {
+            try {
+                const res = await post(@Json.Serialize(Url.Action("ResumeRun")), {id: runId});
+                if (!res.ok) throw new Error('Không thể tiếp tục; tải lại trang để kiểm tra trạng thái.');
+                status = 'running';
+            } catch (error) { progress.textContent = error.message; start.disabled = false; return; }
+        }
+        active = true; halted = false; stop.hidden = false; statusText.textContent = 'Đang chạy';
+        try {
+            await Promise.all(Array.from({length: Math.min(limit, pending.length)}, () => worker(pending)));
+            if (!halted && !stopping) { location.reload(); return; }
+        } finally {
+            active = false; start.disabled = false;
+            start.hidden = !['running', 'stopped'].includes(status) || pending.length === 0;
+        }
+    });
+    stop.addEventListener('click', async () => {
+        if (stopping) return;
+        halted = true; stopping = true; stop.disabled = true; start.disabled = true;
+        try {
+            const res = await post(@Json.Serialize(Url.Action("StopRun")), {id: runId});
+            if (!res.ok) throw new Error('Không đổi được trạng thái; tải lại trang để kiểm tra.');
+            status = 'stopped'; statusText.textContent = 'Đã dừng';
+            progress.textContent = 'Đã dừng phát bước mới. Các cuộc gọi đã gửi vẫn đang được lưu; tải lại trang để xem kết quả.';
+            stop.hidden = true;
+        } catch (error) { progress.textContent = error.message; }
+        finally { stopping = false; stop.disabled = false; start.disabled = active; }
+    });
+})();
+</script>
+}

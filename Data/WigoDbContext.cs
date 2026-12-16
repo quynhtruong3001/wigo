@@ -24,11 +24,19 @@ public class WigoDbContext : IdentityDbContext<User>
     public DbSet<ProjectMember> ProjectMembers { get; set; } = null!;
     public DbSet<OrganizationProfile> OrganizationProfiles { get; set; } = null!;
     public DbSet<AppSetting> AppSettings { get; set; } = null!;
+    public DbSet<OcrTestSample> OcrTestSamples { get; set; } = null!;
+    public DbSet<OcrTestRun> OcrTestRuns { get; set; } = null!;
+    public DbSet<OcrTestResult> OcrTestResults { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.Entity<AppSetting>().ToTable("AppSettings");
+        modelBuilder.Entity<OcrTestResult>().HasIndex(r => new { r.RunId, r.SampleId, r.ModelKey }).IsUnique();
+        modelBuilder.Entity<OcrTestResult>().HasOne(r => r.Run).WithMany(r => r.Results)
+            .HasForeignKey(r => r.RunId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<OcrTestResult>().HasOne(r => r.Sample).WithMany()
+            .HasForeignKey(r => r.SampleId).OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<Expense>().Property(e => e.Amount).HasPrecision(18, 2);
         modelBuilder.Entity<Project>().Property(p => p.Budget).HasPrecision(18, 2);

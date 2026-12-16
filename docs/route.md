@@ -159,3 +159,20 @@ Controller dùng `[ApiController]` với `[Route("api/[controller]")]` và `[Aut
 
 - `Views/Projects/Reports.cshtml` và `Views/Expenses/Review.cshtml` không được action nào trả về trong luồng bình thường (`Review.cshtml` chỉ hiện khi POST `Review` có lỗi validation).
 - `Views/Account/ForgotPassword.cshtml`, `Views/Expenses/Delete.cshtml`: không có action GET tương ứng.
+## Bộ thử OCR — chỉ Admin
+
+| Phương thức | Route | Chức năng |
+|---|---|---|
+| POST | `/OcrLab/QuickTest` | Thử một ảnh với nhiều model; JSON, giới hạn `ocrlab`, tối đa 10 MB ảnh |
+| GET | `/OcrLab/Samples` | Quản lý mẫu và 20 lần chạy gần đây |
+| POST | `/OcrLab/AddSample` | Lưu ảnh riêng tư và đáp án đúng |
+| POST | `/OcrLab/DeleteSample/{id}` | Xóa mẫu, ảnh và kết quả liên quan |
+| GET | `/OcrLab/SampleImage/{id}` | Ảnh riêng tư, `private, no-store`, `nosniff` |
+| GET | `/OcrLab/ConfirmRun` | Ước tính theo `modelKeys`, `sampleIds`, `mode`; chưa gọi AI |
+| POST | `/OcrLab/CreateRun` | Tính lại chi phí và tạo lần chạy sau xác nhận |
+| GET | `/OcrLab/Run/{id}` | Tiến độ, bảng xếp hạng và chi tiết chấm điểm |
+| POST | `/OcrLab/RunStep` | Chạy một cặp `runId`, `sampleId`, `modelKey`; JSON, giới hạn `ocrlab` |
+| POST | `/OcrLab/StopRun/{id}` | Ngừng phát thêm bước; cuộc gọi đã gửi vẫn hoàn tất |
+| POST | `/OcrLab/ResumeRun/{id}` | Tiếp tục lần chạy đã dừng |
+
+Mọi POST kiểm token chống CSRF. Bảng xếp hạng dùng lại `POST /OcrLab/SetDefault`. Không chọn sẵn model hoặc chế độ; phải xem số lần gọi và chi phí trước khi xác nhận. Chạy qua trình duyệt, cần giữ trang mở; tải lại để lấy các bước chưa có kết quả.

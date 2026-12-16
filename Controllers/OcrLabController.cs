@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Wigo.Helpers;
 using Wigo.Models;
 using Wigo.Services;
 
@@ -14,30 +16,35 @@ public class OcrLabController : Controller
     private readonly UserManager<User> _userManager;
     private readonly ILogger<OcrLabController> _logger;
     private readonly IConfiguration _config;
+    private readonly IOcrLabService _lab;
 
-    public OcrLabController(IOcrModelCatalog catalog, UserManager<User> userManager, ILogger<OcrLabController> logger, IConfiguration config)
+    public OcrLabController(IOcrModelCatalog catalog, UserManager<User> userManager, ILogger<OcrLabController> logger, IConfiguration config, IOcrLabService lab)
     {
         _catalog = catalog;
         _userManager = userManager;
         _logger = logger;
         _config = config;
+        _lab = lab;
     }
+
+    private List<OcrLabModelViewModel> Models() => _catalog.GetModels().Select(m =>
+    {
+        var provider = _catalog.GetProvider(m.ProviderName);
+        return new OcrLabModelViewModel(m.Key, m.Name, m.ProviderName, m.ModelId,
+            m.InputPricePerMillion, m.OutputPricePerMillion, m.ReasoningEffort,
+            m.JsonMode ?? provider?.JsonMode ?? false, provider?.HasKey == true,
+            _lab.EstimateCallCost(m), m.InputPricePerMillion != 0 || m.OutputPricePerMillion != 0);
+    }).ToList();
 
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
         var defaultKey = await _catalog.GetDefaultModelKeyAsync(cancellationToken);
-        var models = _catalog.GetModels().Select(m =>
-        {
-            var provider = _catalog.GetProvider(m.ProviderName)!;
-            return new OcrLabModelViewModel(m.Key, m.Name, m.ProviderName, m.ModelId,
-                m.InputPricePerMillion, m.OutputPricePerMillion, m.ReasoningEffort,
-                m.JsonMode ?? provider.JsonMode, provider.HasKey);
-        }).ToList();
+        var models = Models();
         var legacyModelId = OcrModelCatalog.OrDefault(_config["RouterAi:VisionModel"], OcrModelCatalog.DefaultModel);
         return View(new OcrLabIndexViewModel(models, defaultKey,
             models.Any(m => string.Equals(m.Key, defaultKey, StringComparison.OrdinalIgnoreCase)),
-            legacyModelId, _catalog.GetLegacyProvider().HasKey));
+            legacyModelId, _catalog.GetLegacyProvider().HasKey, _lab.CostCapUsd));
     }
 
     [HttpPost]
@@ -56,12 +63,109 @@ public class OcrLabController : Controller
         }
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("ocrlab"), RequestSizeLimit(11 * 1024 * 1024)]
+    public async Task<IActionResult> QuickTest(IFormFile? image, List<string>? modelKeys, CancellationToken ct)
+    {
+        var (results, error) = await _lab.QuickTestAsync(image, modelKeys, ct);
+        if (error != null) return BadRequest(new { success = false, message = error, results = Array.Empty<object>() });
+        return Json(new
+        {
+            success = true, message = "Đã thử xong.",
+            results = results.Select(r => new
+            {
+                r.ModelKey, modelName = _catalog.GetModels().FirstOrDefault(m => m.Key == r.ModelKey)?.Name ?? r.ModelKey,
+                r.IsFallback, r.Message, r.MerchantName, r.TransactionDate, r.TotalAmount, r.InvoiceNumber,
+                r.MerchantConfidence, r.DateConfidence, r.AmountConfidence, r.InvoiceConfidence,
+                r.ElapsedMs, r.InputTokens, r.OutputTokens, r.EstimatedCostUsd
+            })
+        });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Samples(CancellationToken ct) => View(new OcrLabSamplesViewModel(
+        await _lab.GetSamplesAsync(ct), Models(), await _lab.GetRecentRunsAsync(20, ct), _lab.CostCapUsd));
+
+    [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(11 * 1024 * 1024)]
+    public async Task<IActionResult> AddSample(IFormFile? image, OcrTestSampleInput input, CancellationToken ct)
+    {
+        if (!ModelState.IsValid) TempData["Error"] = "Dữ liệu mẫu không hợp lệ. Kiểm tra các trường và độ dài.";
+        else
+        {
+            var (_, error) = await _lab.AddSampleAsync(image, input, _userManager.GetUserId(User), ct);
+            TempData[error == null ? "Success" : "Error"] = error ?? "Đã thêm mẫu thử.";
+        }
+        return RedirectToAction(nameof(Samples));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteSample(int id, CancellationToken ct)
+    {
+        var deleted = await _lab.DeleteSampleAsync(id, ct);
+        TempData[deleted ? "Success" : "Error"] = deleted ? "Đã xóa mẫu và kết quả liên quan." : "Không tìm thấy mẫu.";
+        return RedirectToAction(nameof(Samples));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> SampleImage(int id, CancellationToken ct)
+    {
+        var sample = (await _lab.GetSamplesAsync(ct)).FirstOrDefault(s => s.Id == id);
+        var path = sample == null ? null : _lab.SampleImagePath(sample);
+        return this.PrivateFile(path == null ? null : (path, sample!.ContentType));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ConfirmRun(List<string>? modelKeys, List<int>? sampleIds, string? mode, CancellationToken ct) =>
+        View(await _lab.EstimateRunAsync(modelKeys, sampleIds, mode, ct));
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateRun(List<string>? modelKeys, List<int>? sampleIds, string? mode, CancellationToken ct)
+    {
+        var (run, error) = await _lab.CreateRunAsync(modelKeys, sampleIds, mode, _userManager.GetUserId(User), ct);
+        if (run != null) return RedirectToAction(nameof(Run), new { id = run.Id });
+        TempData["Error"] = error;
+        return RedirectToAction(nameof(Samples));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Run(int id, CancellationToken ct)
+    {
+        var detail = await _lab.GetRunAsync(id, ct);
+        return detail == null ? NotFound() : View(new OcrLabRunViewModel(detail, _lab.MaxParallel));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("ocrlab")]
+    public async Task<IActionResult> RunStep(int runId, int sampleId, string modelKey, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(modelKey)) return BadRequest(new { success = false, message = "Chọn model hợp lệ.", stop = false, runStatus = (string?)null });
+        var outcome = await _lab.RunStepAsync(runId, sampleId, modelKey, ct);
+        var code = outcome.Kind switch { StepKind.NotFound => 404, StepKind.BadRequest => 400, StepKind.Conflict => 409, _ => 200 };
+        return StatusCode(code, new { success = outcome.Kind == StepKind.Ok, outcome.Message, outcome.Stop, outcome.RunStatus, outcome.Result });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> StopRun(int id, CancellationToken ct)
+    {
+        var success = await _lab.SetRunStatusAsync(id, "stopped", ct);
+        return StatusCode(success ? 200 : 409, new { success, runStatus = success ? "stopped" : null });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResumeRun(int id, CancellationToken ct)
+    {
+        var success = await _lab.SetRunStatusAsync(id, "running", ct);
+        return StatusCode(success ? 200 : 409, new { success, runStatus = success ? "running" : null });
+    }
 }
 
 /// <summary>Dữ liệu hiển thị danh mục, không chứa khóa API hoặc URL nhà cung cấp.</summary>
 public sealed record OcrLabModelViewModel(string Key, string Name, string ProviderName, string ModelId,
     decimal InputPricePerMillion, decimal OutputPricePerMillion, string? ReasoningEffort,
-    bool JsonMode, bool ProviderHasKey);
+    bool JsonMode, bool ProviderHasKey, decimal EstimatedCallCostUsd, bool HasPrice);
 
 public sealed record OcrLabIndexViewModel(IReadOnlyList<OcrLabModelViewModel> Models,
-    string? DefaultModelKey, bool IsDefaultModelValid, string LegacyModelId, bool LegacyProviderHasKey);
+    string? DefaultModelKey, bool IsDefaultModelValid, string LegacyModelId, bool LegacyProviderHasKey, decimal CostCapUsd);
+
+public sealed record OcrLabSamplesViewModel(IReadOnlyList<OcrTestSample> Samples,
+    IReadOnlyList<OcrLabModelViewModel> Models, IReadOnlyList<OcrTestRun> RecentRuns, decimal CostCapUsd);
+public sealed record OcrLabRunViewModel(RunDetail Detail, int MaxParallel);

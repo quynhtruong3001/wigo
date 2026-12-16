@@ -7,6 +7,7 @@
 
 <h1 class="text-[28px] font-semibold tracking-tight text-brand-ink">Phòng thử OCR</h1>
 <p class="mt-2 text-sm text-muted-foreground">Quản lý model mặc định cho việc đọc chứng từ tự động.</p>
+<a asp-action="Samples" class="btn btn-outline mt-4">Bộ thử &amp; bảng xếp hạng</a>
 
 @if (TempData["Success"] is string success)
 {
@@ -33,6 +34,70 @@
         <button type="submit" class="btn btn-outline" disabled="@(string.IsNullOrEmpty(Model.DefaultModelKey))">Dùng cấu hình cũ</button>
     </form>
 </section>
+
+<section class="soft-card mt-5 p-5 sm:p-6">
+    <h2 class="text-lg font-semibold text-brand-ink">Thử nhanh một ảnh</h2>
+    <p class="mt-2 text-sm text-muted-foreground">Không lưu ảnh hoặc kết quả. Trần mỗi lần thử: $@Model.CostCapUsd.ToString("0.######").</p>
+    <form id="quickForm" asp-action="QuickTest" method="post" enctype="multipart/form-data" class="mt-4 space-y-4">
+        <label class="block">Ảnh chứng từ <input type="file" name="image" accept="image/jpeg,image/png,image/webp" required class="block mt-2" /></label>
+        <fieldset class="space-y-2">
+            <legend class="font-medium">Chọn model</legend>
+            @foreach (var item in Model.Models)
+            {
+                <label class="block text-sm">
+                    <input type="checkbox" name="modelKeys" value="@item.Key" disabled="@(!item.ProviderHasKey)" data-cost="@item.EstimatedCallCostUsd.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                    @item.Name — @(item.HasPrice ? $"~${item.EstimatedCallCostUsd:0.######}/lần" : "chưa có giá") @(!item.ProviderHasKey ? " · chưa có khóa API" : "")
+                </label>
+            }
+        </fieldset>
+        <p id="quickEstimate" class="text-sm text-muted-foreground" aria-live="polite"></p>
+        <button type="submit" class="btn btn-primary" id="quickButton">Chạy thử</button>
+    </form>
+    <p id="quickMessage" role="status" class="mt-3 text-sm"></p>
+    <div id="quickResults" class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+</section>
+
+@section Scripts {
+<script>
+(() => {
+    const form = document.getElementById('quickForm'), button = document.getElementById('quickButton');
+    const message = document.getElementById('quickMessage'), grid = document.getElementById('quickResults');
+    const boxes = [...form.querySelectorAll('[name="modelKeys"]')];
+    function estimate() {
+        const chosen = boxes.filter(b => b.checked), total = chosen.reduce((s, b) => s + Number(b.dataset.cost), 0);
+        document.getElementById('quickEstimate').textContent = `${chosen.length} lần gọi · Ước tính ~$${total.toFixed(6)}`;
+    }
+    boxes.forEach(b => b.addEventListener('change', estimate)); estimate();
+    function line(card, label, value, warning = false) {
+        const p = document.createElement('p'); p.textContent = `${label}: ${value ?? '—'}`;
+        if (warning) p.className = 'text-warning'; card.appendChild(p);
+    }
+    form.addEventListener('submit', async event => {
+        event.preventDefault(); button.disabled = true; grid.replaceChildren();
+        message.textContent = 'Đang đọc ảnh…';
+        try {
+            const res = await fetch(form.action, {method: 'POST', body: new FormData(form)});
+            const data = await res.json();
+            if (!res.ok || !data.success) throw new Error(data.message || 'Chưa chạy được. Vui lòng thử lại.');
+            message.textContent = data.message;
+            data.results.forEach(r => {
+                const card = document.createElement('article'); card.className = 'soft-card p-4 space-y-2 text-sm';
+                const title = document.createElement('h3'); title.className = 'font-semibold text-brand-ink'; title.textContent = r.modelName; card.appendChild(title);
+                line(card, 'Nơi mua', r.merchantName); line(card, 'Ngày', r.transactionDate);
+                line(card, 'Số tiền', r.totalAmount == null ? null : new Intl.NumberFormat('vi-VN').format(r.totalAmount));
+                line(card, 'Số hóa đơn', r.invoiceNumber);
+                line(card, 'Độ tin cậy (nơi mua/ngày/tiền/số HĐ)', `${r.merchantConfidence}% / ${r.dateConfidence}% / ${r.amountConfidence}% / ${r.invoiceConfidence}%`);
+                line(card, 'Thời gian', `${r.elapsedMs} ms`); line(card, 'Token vào/ra', `${r.inputTokens ?? '—'} / ${r.outputTokens ?? '—'}`);
+                line(card, 'Chi phí', r.estimatedCostUsd == null ? 'chưa có giá' : `$${r.estimatedCostUsd.toFixed(6)}`);
+                if (r.message || r.isFallback) line(card, r.isFallback ? 'Rơi về nhập tay' : 'Thông báo', r.message, r.isFallback);
+                grid.appendChild(card);
+            });
+        } catch (error) { message.textContent = error.message || 'Không kết nối được. Vui lòng thử lại.'; }
+        finally { button.disabled = false; }
+    });
+})();
+</script>
+}
 
 <section class="soft-card mt-5 overflow-x-auto p-5 sm:p-6">
     @if (Model.Models.Count == 0)

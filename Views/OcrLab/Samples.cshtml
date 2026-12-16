@@ -1,0 +1,97 @@
+@model Wigo.Controllers.OcrLabSamplesViewModel
+@using Wigo.Models
+@{
+    ViewData["Title"] = "Bộ thử OCR";
+    Layout = "_DashboardLayout";
+}
+<h1 class="text-[28px] font-semibold text-brand-ink">Bộ thử OCR</h1>
+<a asp-action="Index" class="btn btn-outline mt-3">Thử nhanh &amp; danh mục</a>
+@if (TempData["Success"] is string success)
+{
+    <div role="status" class="mt-5 rounded-lg bg-success-soft p-4 text-sm text-success">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div role="alert" class="mt-5 rounded-lg bg-warning-soft p-4 text-sm text-warning">@error</div>
+}
+<section class="soft-card mt-5 p-5 sm:p-6">
+    <h2 class="text-lg font-semibold text-brand-ink">Thêm mẫu và đáp án đúng</h2>
+    <p class="mt-2 text-sm text-muted-foreground">Ảnh tối đa 10 MB, chỉ Admin được xem. Nhập ít nhất một đáp án để chấm điểm.</p>
+    <form asp-action="AddSample" method="post" enctype="multipart/form-data" class="mt-4 grid gap-4 sm:grid-cols-2">
+        <label>Ảnh <input class="block mt-1" type="file" name="image" required accept="image/jpeg,image/png,image/webp" /></label>
+        <label>Nhãn <input class="block w-full rounded-lg border p-2" name="Label" maxlength="100" required /></label>
+        <label>Loại <select class="block w-full rounded-lg border p-2" name="Kind" required>
+            @foreach (var kind in OcrTestSample.Kinds) { <option value="@kind">@OcrTestSample.KindLabel(kind)</option> }
+        </select></label>
+        <label>Số tiền đúng <input class="block w-full rounded-lg border p-2" type="number" step="1" name="ExpectedAmount" /></label>
+        <label>Ngày đúng <input class="block w-full rounded-lg border p-2" type="date" name="ExpectedDate" /></label>
+        <label>Nơi mua đúng <input class="block w-full rounded-lg border p-2" name="ExpectedMerchant" maxlength="200" /></label>
+        <label>Số hóa đơn đúng <input class="block w-full rounded-lg border p-2" name="ExpectedInvoiceNumber" maxlength="100" /></label>
+        <label>Ghi chú <textarea class="block w-full rounded-lg border p-2" name="Note" maxlength="500"></textarea></label>
+        <div><button class="btn btn-primary" type="submit">Thêm mẫu</button></div>
+    </form>
+</section>
+<section class="soft-card mt-5 overflow-x-auto p-5">
+    <h2 class="text-lg font-semibold text-brand-ink">Mẫu đã lưu (@Model.Samples.Count)</h2>
+    <table class="mt-3 w-full text-left text-sm">
+        <thead><tr class="border-b"><th class="p-2">Ảnh</th><th class="p-2">Nhãn / loại</th><th class="p-2">Đáp án đúng</th><th class="p-2">Thao tác</th></tr></thead>
+        <tbody>
+        @foreach (var sample in Model.Samples)
+        {
+            <tr class="border-b">
+                <td class="p-2"><a asp-action="SampleImage" asp-route-id="@sample.Id"><img src="@Url.Action("SampleImage", new { id = sample.Id })" alt="Ảnh chứng từ mẫu" loading="lazy" class="h-20 w-20 object-contain" /></a></td>
+                <td class="p-2">@sample.Label · @OcrTestSample.KindLabel(sample.Kind)<p class="text-muted-foreground">@sample.Note</p></td>
+                <td class="p-2"><p>Số tiền: @(sample.ExpectedAmount?.ToString("N0") ?? "—")</p><p>Ngày: @(sample.ExpectedDate?.ToString("yyyy-MM-dd") ?? "—")</p><p>Nơi mua: @(sample.ExpectedMerchant ?? "—")</p><p>Số HĐ: @(sample.ExpectedInvoiceNumber ?? "—")</p></td>
+                <td class="p-2"><form asp-action="DeleteSample" asp-route-id="@sample.Id" method="post"><button type="submit" class="btn btn-outline">Xóa mẫu</button></form></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>
+<section class="soft-card mt-5 p-5">
+    <h2 class="text-lg font-semibold text-brand-ink">Chạy bộ thử</h2>
+    <p class="mt-2 text-sm text-muted-foreground">Trần mỗi lần chạy: $@Model.CostCapUsd.ToString("0.######"). Xem ước tính và xác nhận trước khi gọi AI.</p>
+    <form asp-action="ConfirmRun" method="get" class="mt-4 space-y-4" id="estimateForm">
+        <fieldset class="space-y-2"><legend class="font-medium">Model</legend>
+        @foreach (var item in Model.Models)
+        {
+            <label class="block text-sm"><input type="checkbox" name="modelKeys" value="@item.Key" disabled="@(!item.ProviderHasKey)" data-cost="@item.EstimatedCallCostUsd.ToString(System.Globalization.CultureInfo.InvariantCulture)" /> @item.Name — @(item.HasPrice ? $"~${item.EstimatedCallCostUsd:0.######}/lần" : "chưa có giá") @(!item.ProviderHasKey ? " · chưa có khóa API" : "")</label>
+        }
+        </fieldset>
+        <fieldset class="space-y-2"><legend class="font-medium">Mẫu (bỏ chọn hết sẽ dùng toàn bộ mẫu)</legend>
+        @foreach (var sample in Model.Samples)
+        {
+            <label class="block text-sm"><input type="checkbox" name="sampleIds" value="@sample.Id" checked /> @sample.Label</label>
+        }
+        </fieldset>
+        <fieldset class="space-y-2"><legend class="font-medium">Chế độ</legend>
+            <label class="block"><input type="radio" name="mode" value="parallel" required /> Song song — nhanh</label>
+            <label class="block"><input type="radio" name="mode" value="sequential" required /> Lần lượt — dừng được giữa chừng</label>
+        </fieldset>
+        <p id="runEstimate" class="text-sm text-muted-foreground" aria-live="polite"></p>
+        <button type="submit" class="btn btn-primary">Xem ước tính</button>
+    </form>
+</section>
+<section class="soft-card mt-5 p-5">
+    <h2 class="text-lg font-semibold text-brand-ink">20 lần chạy gần đây</h2>
+    <ul class="mt-3 space-y-2">
+    @foreach (var run in Model.RecentRuns)
+    {
+        <li><a asp-action="Run" asp-route-id="@run.Id" class="text-primary">Lần #@run.Id · @run.CreatedAt.ToString("dd/MM/yyyy HH:mm") UTC · @(run.Mode == "parallel" ? "Song song" : "Lần lượt") · @(run.Status switch { "running" => "Đang chạy", "stopped" => "Đã dừng", "completed" => "Hoàn tất", _ => "Chạm trần" }) · @run.TotalCalls lần gọi</a></li>
+    }
+    </ul>
+</section>
+@section Scripts {
+<script>
+(() => {
+    const form = document.getElementById('estimateForm');
+    function update() {
+        const models = [...form.querySelectorAll('[name="modelKeys"]:checked')];
+        const samples = form.querySelectorAll('[name="sampleIds"]:checked').length || @Model.Samples.Count;
+        const cost = samples * models.reduce((sum, m) => sum + Number(m.dataset.cost), 0);
+        document.getElementById('runEstimate').textContent = `${models.length * samples} lần gọi · Ước tính ~$${cost.toFixed(6)}`;
+    }
+    form.addEventListener('change', update); update();
+})();
+</script>
+}

@@ -152,3 +152,4 @@ flowchart LR
 `WigoUiService.SaveFilesAsync` ghi chứng từ vào `wwwroot/uploads/receipts/` với tên `{sha256}_{tên file gốc}`; trước khi lưu nó tìm file đã có cùng mã băm để từ chối nộp trùng nội dung. Logo và con dấu báo cáo nhà tài trợ ghi vào `wwwroot/uploads/brand/` (chỉ nhận `.png`, `.jpg`, `.jpeg`, `.webp`, `.svg`, tối đa 5 MB). Đường dẫn lưu trong cột `Expense.EvidenceUrls` (nhiều file, ngăn cách bằng `|`) và `OrganizationProfile.LogoUrl`/`StampUrl`.
 
 Cổng công khai không trỏ thẳng vào `/uploads/`. Action `PortalController.Evidence` kiểm tra giao dịch đã ghi nhận và dự án đang công khai rồi mới đọc và trả file, nên không phụ thuộc cách static file được phục vụ.
+- `IOcrLabService` / `OcrLabService`: bộ thử OCR chỉ Admin, ảnh riêng tư trong `App_Data/ocr-lab`, ước tính/trần chi phí, chạy từng bước và tổng hợp bảng xếp hạng. `Services/Rules/OcrScoring` chấm số tiền, ngày, nơi mua, số hóa đơn bằng luật thuần, không truy cập DB.

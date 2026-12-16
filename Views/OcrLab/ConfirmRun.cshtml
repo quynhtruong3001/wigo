@@ -1,0 +1,35 @@
+@model Wigo.Services.RunEstimate
+@{
+    ViewData["Title"] = "Xác nhận chạy bộ thử";
+    Layout = "_DashboardLayout";
+}
+<h1 class="text-[28px] font-semibold text-brand-ink">Xác nhận chạy bộ thử</h1>
+<a asp-action="Samples" class="btn btn-outline mt-3">Về bộ thử</a>
+<section class="soft-card mt-5 p-5 space-y-3">
+    <p>Chế độ: @(Model.Mode == "parallel" ? "Song song" : Model.Mode == "sequential" ? "Lần lượt" : "Chưa chọn")</p>
+    <p>@Model.SampleIds.Count mẫu × @Model.Models.Count model = <strong>@Model.Calls lần gọi</strong></p>
+    <table class="w-full text-left text-sm">
+        <thead><tr class="border-b"><th class="p-2">Model</th><th class="p-2">Ước tính / lần</th><th class="p-2">Ước tính cả bộ</th></tr></thead>
+        <tbody>
+        @foreach (var m in Model.Models)
+        {
+            <tr class="border-b"><td class="p-2">@m.Model.Name @(m.Model.InputPricePerMillion == 0 && m.Model.OutputPricePerMillion == 0 ? " · chưa có giá" : "")</td><td class="p-2">$@m.CallCostUsd.ToString("0.######")</td><td class="p-2">$@m.TotalCostUsd.ToString("0.######")</td></tr>
+        }
+        </tbody>
+    </table>
+    <p>Tổng ước tính: <strong>$@Model.TotalEstimateUsd.ToString("0.######")</strong> · Trần: $@Model.CostCapUsd.ToString("0.######")</p>
+    <p class="text-sm text-muted-foreground">Chi phí thực tế phụ thuộc token trả về. Các model chưa có giá được ước tính bằng 0. Có thể dừng phát thêm yêu cầu; cuộc gọi đã gửi vẫn được tính phí.</p>
+    @if (Model.Error != null || Model.ExceedsCap)
+    {
+        <p role="alert" class="text-warning">@(Model.Error ?? "Chi phí ước tính vượt trần. Giảm số mẫu hoặc model trước khi chạy.")</p>
+    }
+    else
+    {
+        <form asp-action="CreateRun" method="post">
+            <input type="hidden" name="mode" value="@Model.Mode" />
+            @foreach (var m in Model.Models) { <input type="hidden" name="modelKeys" value="@m.Model.Key" /> }
+            @foreach (var id in Model.SampleIds) { <input type="hidden" name="sampleIds" value="@id" /> }
+            <button type="submit" class="btn btn-primary">Xác nhận chạy (@Model.Calls lần gọi, ~$@Model.TotalEstimateUsd.ToString("0.######"))</button>
+        </form>
+    }
+</section>
