@@ -8,10 +8,19 @@
     string Score(FieldScore s) => s.Scored == 0 ? "—" : $"{s.Correct}/{s.Scored} ({100m * s.Correct / s.Scored:0.#}%)";
     string Mark(bool? correct) => correct == null ? "—" : correct.Value ? "✓" : "✗";
     string Color(bool? correct) => correct == null ? "text-muted-foreground" : correct.Value ? "text-success" : "text-warning";
+    var apiErrorCount = detail.Results.Count(r => r.ErrorKind == OcrErrorKind.Api && detail.Samples.Any(sm => sm.Id == r.SampleId));
     string Status(string s) => s switch { "running" => "Đang chạy", "stopped" => "Đã dừng", "completed" => "Hoàn tất", "cap-reached" => "Chạm trần", _ => "Không xác định" };
 }
 <h1 class="text-[28px] font-semibold text-brand-ink">Lần chạy OCR #@run.Id</h1>
 <a asp-action="Samples" class="btn btn-outline mt-3">Bộ thử &amp; các lần chạy</a>
+@if (TempData["Success"] is string success)
+{
+    <div role="status" class="mt-5 rounded-lg bg-success-soft p-4 text-sm text-success">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div role="alert" class="mt-5 rounded-lg bg-warning-soft p-4 text-sm text-warning">@error</div>
+}
 <section class="soft-card mt-5 p-5 space-y-3">
     <p>@(run.Mode == "parallel" ? "Song song" : "Lần lượt") · <span id="runStatus">@Status(run.Status)</span> · @run.CreatedAt.ToString("dd/MM/yyyy HH:mm") UTC</p>
     <p>Đã chạy @detail.Results.Count/@run.TotalCalls · Ước tính $@run.EstimatedCostUsd.ToString("0.######") / trần $@run.CostCapUsd.ToString("0.######")</p>
@@ -20,6 +29,10 @@
     <button type="button" id="startRun" class="btn btn-primary" hidden="@(!(run.Status is "running" or "stopped") || detail.Pending.Count == 0)">Bắt đầu / Tiếp tục</button>
     <button type="button" id="stopRun" class="btn btn-outline" hidden="@(run.Status != "running")">Dừng</button>
     <p id="progress" role="status" aria-live="polite" class="text-sm">@detail.Pending.Count bước còn chờ.</p>
+    @if (apiErrorCount > 0 && run.Status is not ("cap-reached" or "running"))
+    {
+        <form asp-action="RetryApiErrors" asp-route-id="@run.Id" method="post"><button type="submit" class="btn btn-outline">Chạy lại các bước lỗi gọi API (@apiErrorCount)</button></form>
+    }
     @if (detail.Samples.Count < run.SampleIds.Split(',').Length)
     {
         <p class="text-warning">Một số mẫu đã bị xóa; các bước tương ứng không còn khả dụng.</p>
@@ -28,17 +41,17 @@
 <section class="soft-card mt-5 p-5 overflow-x-auto">
     <h2 class="text-lg font-semibold text-brand-ink">Bảng xếp hạng</h2>
     <table class="mt-3 w-full text-left text-sm">
-        <thead><tr class="border-b"><th class="p-2">Model</th><th class="p-2">Đã chạy</th><th class="p-2">Rơi về nhập tay</th><th class="p-2">Số tiền %</th><th class="p-2">Ngày %</th><th class="p-2">Nơi mua %</th><th class="p-2">Số HĐ %</th><th class="p-2">Thời gian TB</th><th class="p-2">Tổng chi phí</th><th class="p-2">Thao tác</th></tr></thead>
+        <thead><tr class="border-b"><th class="p-2">Model</th><th class="p-2">Đã chạy</th><th class="p-2">Không đọc được</th><th class="p-2">Lỗi gọi API</th><th class="p-2">Số tiền %</th><th class="p-2">Ngày %</th><th class="p-2">Nơi mua %</th><th class="p-2">Số HĐ %</th><th class="p-2">Thời gian TB</th><th class="p-2">Tổng chi phí</th><th class="p-2">Thao tác</th></tr></thead>
         <tbody>
         @foreach (var m in detail.Leaderboard)
         {
-            <tr class="border-b"><td class="p-2">@m.ModelName</td><td class="p-2">@m.Done</td><td class="p-2">@m.Fallbacks</td><td class="p-2">@Score(m.Amount)</td><td class="p-2">@Score(m.Date)</td><td class="p-2">@Score(m.Merchant)</td><td class="p-2">@Score(m.Invoice)</td><td class="p-2">@m.AvgElapsedMs.ToString("N0") ms</td><td class="p-2">$@m.TotalCostUsd.ToString("0.######")@(m.CostMissing ? "*" : "")</td>
+            <tr class="border-b"><td class="p-2">@m.ModelName</td><td class="p-2">@m.Done</td><td class="p-2">@m.Fallbacks</td><td class="p-2">@m.ApiErrors</td><td class="p-2">@Score(m.Amount)</td><td class="p-2">@Score(m.Date)</td><td class="p-2">@Score(m.Merchant)</td><td class="p-2">@Score(m.Invoice)</td><td class="p-2">@m.AvgElapsedMs.ToString("N0") ms</td><td class="p-2">$@m.TotalCostUsd.ToString("0.######")@(m.CostMissing ? "*" : "")</td>
                 <td class="p-2"><form asp-action="SetDefault" method="post"><input type="hidden" name="modelKey" value="@m.ModelKey" /><button type="submit" class="btn btn-outline" disabled="@(!m.InCatalog)">Đặt làm mặc định</button></form></td>
             </tr>
         }
         </tbody>
     </table>
-    <p class="mt-3 text-xs text-muted-foreground">* Có kết quả chưa có chi phí; tổng chỉ cộng các khoản đã biết. “—” nghĩa là chưa có trường được chấm.</p>
+    <p class="mt-3 text-xs text-muted-foreground">* Có kết quả chưa có chi phí; tổng chỉ cộng các khoản đã biết. “—” nghĩa là chưa có trường được chấm. Lỗi gọi API (HTTP lỗi, quá thời gian, mất mạng) không tính đúng/sai và không tính vào thời gian trung bình.</p>
 </section>
 <section class="soft-card mt-5 p-5 overflow-x-auto">
     <h2 class="text-lg font-semibold text-brand-ink">Chi tiết theo mẫu</h2>
@@ -54,6 +67,11 @@
                     var result = detail.Results.FirstOrDefault(r => r.SampleId == sample.Id && r.ModelKey == m.ModelKey);
                     <td class="p-2">
                     @if (result == null) { <span class="text-muted-foreground">Chưa chạy</span> }
+                    else if (result.ErrorKind == OcrErrorKind.Api)
+                    {
+                        <p class="text-warning">Lỗi gọi API: @result.Message</p>
+                        <p class="text-muted-foreground">@result.ElapsedMs ms</p>
+                    }
                     else
                     {
                         <p class="@Color(result.AmountCorrect)">@Mark(result.AmountCorrect) Số tiền: @(result.Amount?.ToString("N0") ?? "—")</p>

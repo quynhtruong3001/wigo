@@ -55,7 +55,7 @@ Quyền được kiểm hai tầng: vai trò hệ thống bằng attribute, vai 
 | `IProjectAccessService` / `ProjectAccessService` | Vai trò theo dự án (`owner`, `approver`, `viewer`, `admin`), danh sách dự án một người được mở, thêm/đổi/xóa thành viên. | Mọi controller khu quản lý, hai ViewComponent. |
 | `IReportExportService` / `ReportExportService` | Xuất Excel (EPPlus) và PDF (QuestPDF). Có hai nhóm: báo cáo dự án có watermark theo gói (`GenerateProjectReportPdf`, `GenerateProjectReportExcel`) và bảng kê cũ (`GenerateExcelReportAsync`, `GeneratePdfReportAsync`). | `ProjectsController`, `ReportsController`, `PortalController.ExportPdf`. |
 | `IRouterAiService` / `RouterAiService` | Gọi API kiểu OpenAI `chat/completions`: OCR chứng từ và hỏi đáp có ảnh. Xem [Tích hợp AI](#tích-hợp-ai). | `ExpensesController`, `ChatController`. |
-| `IOcrModelCatalog` / `OcrModelCatalog` | Đọc provider và danh mục model một lần trong mỗi scope, kiểm tra model, đọc/đổi mặc định trong `AppSettings`, phân giải model OCR. | `RouterAiService`, `OcrLabController` (chỉ Admin). |
+| `IOcrModelCatalog` / `OcrModelCatalog` | Đọc provider và danh mục model từ singleton `OcrCatalogSettings` (phân tích một lần, nạp lại khi cấu hình đổi), kiểm tra model, đọc/đổi mặc định trong `AppSettings`, phân giải model OCR. | `RouterAiService`, `OcrLabController` (chỉ Admin). |
 | `IExpenseService` / `ExpenseService` | Thế hệ cũ. | Chỉ các action `Edit`, `Delete`, `Review` của `ExpensesController`. |
 | `IProjectService` / `ProjectService` | Thế hệ cũ. | Chỉ `ProjectsController.ToggleArchive` (gọi `ToggleArchiveAsync`). |
 | `IPublicPortalService` / `PublicPortalService` | Cổng công khai thế hệ cũ. | Không có nơi nào gọi. |

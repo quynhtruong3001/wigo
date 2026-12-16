@@ -518,6 +518,10 @@ namespace Wigo.Migrations
                     b.Property<long>("ElapsedMs")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("ErrorKind")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<int?>("InputTokens")
                         .HasColumnType("int");
 

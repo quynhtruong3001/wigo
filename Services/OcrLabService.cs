@@ -23,6 +23,14 @@ public sealed class OcrLabService : IOcrLabService
     }
     private static readonly ConcurrentDictionary<int, RunGate> Gates = new();
 
+    // Gọi khi đang giữ Mutex. Request đang giữ gate cũ chỉ thấy lần chạy không còn "running" và trả về;
+    // chỉ mục duy nhất (RunId, SampleId, ModelKey) vẫn chặn kết quả trùng.
+    private static void ReleaseGateIfIdle(int runId, RunGate gate, string status)
+    {
+        if (status != "running" && gate.Pending.Count == 0)
+            Gates.TryRemove(new KeyValuePair<int, RunGate>(runId, gate));
+    }
+
     public OcrLabService(WigoDbContext db, IOcrModelCatalog catalog, IRouterAiService ai,
         IWebHostEnvironment env, IConfiguration config, ILogger<OcrLabService> logger)
     {
@@ -108,8 +116,26 @@ public sealed class OcrLabService : IOcrLabService
         _db.OcrTestSamples.Remove(sample);
         await _db.SaveChangesAsync(ct);
         if (path != null) File.Delete(path);
+
+        // Lần chạy đang chạy mà thiếu mẫu vừa xóa có thể đã hết bước còn lại: đóng lại thành completed.
+        var running = await _db.OcrTestRuns.Where(r => r.Status == "running").ToListAsync(ct);
+        foreach (var run in running.Where(r => r.SampleIds.Split(',').Contains(id.ToString())))
+        {
+            var gate = Gates.GetOrAdd(run.Id, _ => new());
+            await gate.Mutex.WaitAsync(ct);
+            try
+            {
+                await _db.Entry(run).ReloadAsync(ct);
+                await TryCompleteAsync(run, ct);
+                ReleaseGateIfIdle(run.Id, gate, run.Status);
+            }
+            finally { gate.Mutex.Release(); }
+        }
         return true;
     }
+
+    public Task<OcrTestSample?> GetSampleAsync(int id, CancellationToken ct) =>
+        _db.OcrTestSamples.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id, ct);
 
     public string? SampleImagePath(OcrTestSample s)
     {
@@ -186,7 +212,7 @@ public sealed class OcrLabService : IOcrLabService
         r.IsFallback, r.Message, r.Merchant, r.TransactionDate, r.Amount, r.InvoiceNumber,
         r.AmountConfidence, r.DateConfidence, r.MerchantConfidence, r.InvoiceConfidence,
         r.AmountCorrect, r.DateCorrect, r.MerchantCorrect, r.InvoiceCorrect,
-        r.ElapsedMs, r.InputTokens, r.OutputTokens, r.CostUsd);
+        r.ElapsedMs, r.InputTokens, r.OutputTokens, r.CostUsd, r.ErrorKind);
 
     public async Task<StepOutcome> RunStepAsync(int runId, int sampleId, string modelKey, CancellationToken ct)
     {
@@ -250,7 +276,8 @@ public sealed class OcrLabService : IOcrLabService
                 MerchantCorrect = OcrScoring.MerchantCorrect(sample.ExpectedMerchant, extraction.MerchantName),
                 InvoiceCorrect = OcrScoring.InvoiceCorrect(sample.ExpectedInvoiceNumber, extraction.InvoiceNumber),
                 ElapsedMs = extraction.ElapsedMs, InputTokens = extraction.InputTokens,
-                OutputTokens = extraction.OutputTokens, CostUsd = extraction.EstimatedCostUsd, CreatedAt = DateTime.UtcNow
+                OutputTokens = extraction.OutputTokens, CostUsd = extraction.EstimatedCostUsd, ErrorKind = Cut(extraction.ErrorKind, 20),
+                CreatedAt = DateTime.UtcNow
             };
             await gate.Mutex.WaitAsync(ct);
             try
@@ -267,11 +294,7 @@ public sealed class OcrLabService : IOcrLabService
                     if (existing == null) throw;
                     result = existing;
                 }
-                if (await _db.OcrTestResults.CountAsync(r => r.RunId == runId, ct) >= run.TotalCalls)
-                {
-                    run.Status = "completed"; run.FinishedAt = DateTime.UtcNow;
-                    await _db.SaveChangesAsync(ct);
-                }
+                await TryCompleteAsync(run, ct);
                 gate.Pending.Remove(pair);
                 return new(StepKind.Ok, RunStatus: run.Status, Result: ToDto(result));
             }
@@ -280,9 +303,54 @@ public sealed class OcrLabService : IOcrLabService
         finally
         {
             await gate.Mutex.WaitAsync(CancellationToken.None);
-            try { gate.Pending.Remove(pair); }
+            try
+            {
+                gate.Pending.Remove(pair);
+                ReleaseGateIfIdle(runId, gate, run.Status);
+            }
             finally { gate.Mutex.Release(); }
         }
+    }
+
+    /// <summary>Gọi khi đang giữ Mutex của lần chạy: đóng lần chạy khi mọi cặp (mẫu còn tồn tại, model) đã có kết quả.</summary>
+    private async Task<bool> TryCompleteAsync(OcrTestRun run, CancellationToken ct)
+    {
+        if (run.Status != "running") return false;
+        var sampleIds = run.SampleIds.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray();
+        var keys = run.ModelKeys.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        var existing = await _db.OcrTestSamples.AsNoTracking().Where(s => sampleIds.Contains(s.Id)).Select(s => s.Id).ToListAsync(ct);
+        var results = await _db.OcrTestResults.AsNoTracking()
+            .Where(r => r.RunId == run.Id && existing.Contains(r.SampleId)).Select(r => new { r.SampleId, r.ModelKey }).ToListAsync(ct);
+        var done = results.Where(r => keys.Contains(r.ModelKey)).Select(r => (r.SampleId, r.ModelKey)).Distinct().Count();
+        if (existing.Count * keys.Length - done > 0) return false;
+        run.Status = "completed"; run.FinishedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task<(bool Success, string? Error, int Removed)> RetryApiErrorsAsync(int runId, CancellationToken ct)
+    {
+        var gate = Gates.GetOrAdd(runId, _ => new());
+        await gate.Mutex.WaitAsync(ct);
+        try
+        {
+            var run = await _db.OcrTestRuns.FindAsync([runId], ct);
+            if (run == null) return (false, "Không tìm thấy lần chạy.", 0);
+            if (run.Status == "cap-reached") return (false, "Lần chạy đã chạm trần chi phí.", 0);
+            if (run.Status is not ("completed" or "stopped" or "running")) return (false, "Trạng thái lần chạy không cho phép chạy lại.", 0);
+            var failed = await _db.OcrTestResults
+                .Where(r => r.RunId == runId && r.ErrorKind == OcrErrorKind.Api && _db.OcrTestSamples.Any(s => s.Id == r.SampleId))
+                .ToListAsync(ct);
+            if (failed.Count == 0) return (false, "Không có bước lỗi gọi API để chạy lại.", 0);
+            _db.OcrTestResults.RemoveRange(failed);
+            run.Status = "stopped"; run.FinishedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync(ct);
+            _logger.LogInformation("Chạy lại {Count} bước lỗi gọi API của lần chạy OCR {RunId}, người dùng {UserId}",
+                failed.Count, runId, run.CreatedByUserId);
+            ReleaseGateIfIdle(runId, gate, run.Status);
+            return (true, null, failed.Count);
+        }
+        finally { gate.Mutex.Release(); }
     }
 
     public async Task<bool> SetRunStatusAsync(int runId, string status, CancellationToken ct)
@@ -297,6 +365,7 @@ public sealed class OcrLabService : IOcrLabService
             await _db.SaveChangesAsync(ct);
             _logger.LogInformation("Đổi trạng thái lần chạy OCR {RunId}: {Status}, người dùng {UserId}, model {ModelKeys}, {Calls} lần gọi",
                 run.Id, status, run.CreatedByUserId, run.ModelKeys, run.TotalCalls);
+            ReleaseGateIfIdle(runId, gate, run.Status);
             return true;
         }
         finally { gate.Mutex.Release(); }
@@ -316,10 +385,13 @@ public sealed class OcrLabService : IOcrLabService
         {
             var model = _catalog.GetModels().FirstOrDefault(m => m.Key == key);
             var rows = results.Where(r => r.ModelKey == key).ToList();
-            FieldScore Score(Func<OcrTestResult, bool?> select) => new(rows.Count(r => select(r) == true), rows.Count(r => select(r) != null));
-            return new ModelLeaderboard(key, model?.Name ?? key, model != null, rows.Count, rows.Count(r => r.IsFallback),
+            // Lỗi gọi API không tính đúng/sai và không tính vào thời gian trung bình.
+            var scored = rows.Where(r => r.ErrorKind != OcrErrorKind.Api).ToList();
+            FieldScore Score(Func<OcrTestResult, bool?> select) => new(scored.Count(r => select(r) == true), scored.Count(r => select(r) != null));
+            return new ModelLeaderboard(key, model?.Name ?? key, model != null, rows.Count,
+                scored.Count(r => r.IsFallback), rows.Count - scored.Count,
                 Score(r => r.AmountCorrect), Score(r => r.DateCorrect), Score(r => r.MerchantCorrect), Score(r => r.InvoiceCorrect),
-                rows.Count == 0 ? 0 : rows.Average(r => r.ElapsedMs), rows.Sum(r => r.CostUsd ?? 0), rows.Any(r => r.CostUsd == null));
+                scored.Count == 0 ? 0 : scored.Average(r => r.ElapsedMs), rows.Sum(r => r.CostUsd ?? 0), rows.Any(r => r.CostUsd == null));
         }).ToList();
         return new(run, samples, results, pending, leaderboard);
     }

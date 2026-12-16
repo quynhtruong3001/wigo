@@ -1,5 +1,6 @@
 ﻿using System.Net.Http.Headers;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -53,7 +54,26 @@ public class RouterAiService : IRouterAiService
     private static string Truncate(string? text, int max = 500) =>
         string.IsNullOrEmpty(text) ? "" : text.Length <= max ? text : text[..max];
 
-    private static OcrExtractionResult Failed(IFormFile file, int fileIndex, string message,
+    /// <summary>Đọc điểm tin cậy dung sai: chấp nhận số thực, chuỗi, thang 0-1 hoặc 0-100; ngoài khoảng thì kẹp về 0..100.</summary>
+    private static int ReadConfidence(JsonElement root, string name, int fallback)
+    {
+        if (!root.TryGetProperty(name, out var element)) return fallback;
+        double value;
+        if (element.ValueKind == JsonValueKind.Number)
+            value = element.GetDouble();
+        else if (element.ValueKind == JsonValueKind.String)
+        {
+            var text = element.GetString()?.Trim().TrimEnd('%').Trim();
+            if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return fallback;
+        }
+        else return fallback;
+
+        if (double.IsNaN(value) || double.IsInfinity(value)) return fallback;
+        if (value > 0 && value <= 1) value *= 100;
+        return (int)Math.Clamp(Math.Round(value, MidpointRounding.AwayFromZero), 0, 100);
+    }
+
+    private static OcrExtractionResult Failed(IFormFile file, int fileIndex, string message, string errorKind,
         string? modelKey = null, string? modelId = null, long elapsedMs = 0,
         int? inputTokens = null, int? outputTokens = null, decimal? estimatedCostUsd = null) => new(
         FileIndex: fileIndex,
@@ -71,15 +91,20 @@ public class RouterAiService : IRouterAiService
         SuggestedType: "chi",
         NeedsReview: true,
         Message: message, ModelKey: modelKey, ModelId: modelId, ElapsedMs: elapsedMs,
-        InputTokens: inputTokens, OutputTokens: outputTokens, EstimatedCostUsd: estimatedCostUsd);
+        InputTokens: inputTokens, OutputTokens: outputTokens, EstimatedCostUsd: estimatedCostUsd, ErrorKind: errorKind);
 
     public async Task<OcrExtractionResult> ExtractReceiptAsync(IFormFile file, int fileIndex = 0, string? modelKey = null, CancellationToken cancellationToken = default)
     {
         var model = await _catalog.ResolveAsync(modelKey, cancellationToken);
+        return await ExtractWithModelAsync(file, fileIndex, modelKey, model, cancellationToken);
+    }
+
+    private async Task<OcrExtractionResult> ExtractWithModelAsync(IFormFile file, int fileIndex, string? requestedKey, ResolvedOcrModel? model, CancellationToken cancellationToken)
+    {
         if (model == null)
         {
-            _logger.LogWarning("Không tìm thấy model OCR {ModelKey}", modelKey);
-            return Failed(file, fileIndex, "Không tìm thấy model OCR đã chọn, chuyển sang nhập thủ công.", modelKey);
+            _logger.LogWarning("Không tìm thấy model OCR {ModelKey}", requestedKey);
+            return Failed(file, fileIndex, "Không tìm thấy model OCR đã chọn, chuyển sang nhập thủ công.", OcrErrorKind.Config, requestedKey);
         }
         var isImage = file.ContentType.StartsWith("image/");
 
@@ -106,7 +131,7 @@ public class RouterAiService : IRouterAiService
                 SuggestedType: "chi",
                 NeedsReview: true,
                 Message: "Chế độ nhập thủ công: vui lòng kiểm tra và điền thông tin chứng từ.",
-                ModelKey: model.ModelKey, ModelId: model.ModelId
+                ModelKey: model.ModelKey, ModelId: model.ModelId, ErrorKind: OcrErrorKind.Config
             );
         }
 
@@ -115,7 +140,7 @@ public class RouterAiService : IRouterAiService
         int? inputTokens = null;
         int? outputTokens = null;
         decimal? estimatedCostUsd = null;
-        OcrExtractionResult Failure(string message) => Failed(file, fileIndex, message,
+        OcrExtractionResult Failure(string message, string errorKind) => Failed(file, fileIndex, message, errorKind,
             model.ModelKey, model.ModelId, stopwatch.ElapsedMilliseconds, inputTokens, outputTokens, estimatedCostUsd);
         try
         {
@@ -188,7 +213,7 @@ public class RouterAiService : IRouterAiService
                 stopwatch.Stop();
                 _logger.LogWarning("OCR request for {FileName} failed: HTTP {StatusCode}, model {ModelKey} ({ModelId}), provider {Provider}, base URL {BaseUrl}, body: {Body}",
                     file.FileName, (int)response.StatusCode, model.ModelKey, model.ModelId, model.Provider.Name, model.Provider.BaseUrl, Truncate(rawJson));
-                return Failure($"Không thể gọi dịch vụ AI ({(int)response.StatusCode}), chuyển sang nhập thủ công.");
+                return Failure($"Không thể gọi dịch vụ AI ({(int)response.StatusCode}), chuyển sang nhập thủ công.", OcrErrorKind.Api);
             }
 
             if (doc == null) throw new JsonException("Phản hồi API không phải JSON hợp lệ.");
@@ -200,21 +225,21 @@ public class RouterAiService : IRouterAiService
             var root = extracted.RootElement;
 
             string? merchant = root.TryGetProperty("merchantName", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
-            int mConf = root.TryGetProperty("merchantConfidence", out var mc) && mc.ValueKind == JsonValueKind.Number ? mc.GetInt32() : 70;
+            int mConf = ReadConfidence(root, "merchantConfidence", 70);
 
             string? txDate = root.TryGetProperty("transactionDate", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
-            int dConf = root.TryGetProperty("dateConfidence", out var dc) && dc.ValueKind == JsonValueKind.Number ? dc.GetInt32() : 70;
+            int dConf = ReadConfidence(root, "dateConfidence", 70);
 
             decimal? amount = root.TryGetProperty("totalAmount", out var a) && a.ValueKind == JsonValueKind.Number ? a.GetDecimal() : null;
-            int aConf = root.TryGetProperty("amountConfidence", out var ac) && ac.ValueKind == JsonValueKind.Number ? ac.GetInt32() : 70;
+            int aConf = ReadConfidence(root, "amountConfidence", 70);
 
             string? desc = root.TryGetProperty("suggestedDescription", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
-            int sConf = root.TryGetProperty("descriptionConfidence", out var sc) && sc.ValueKind == JsonValueKind.Number ? sc.GetInt32() : 70;
+            int sConf = ReadConfidence(root, "descriptionConfidence", 70);
 
             string? txType = root.TryGetProperty("suggestedType", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : "chi";
 
             string? invoice = root.TryGetProperty("invoiceNumber", out var inv) && inv.ValueKind == JsonValueKind.String ? inv.GetString() : null;
-            int iConf = root.TryGetProperty("invoiceConfidence", out var ic) && ic.ValueKind == JsonValueKind.Number ? ic.GetInt32() : 0;
+            int iConf = ReadConfidence(root, "invoiceConfidence", 0);
             string? txTime = root.TryGetProperty("transactionTime", out var tt) && tt.ValueKind == JsonValueKind.String ? tt.GetString() : null;
             var items = new List<OcrLineItem>();
             if (root.TryGetProperty("items", out var its) && its.ValueKind == JsonValueKind.Array)
@@ -223,7 +248,9 @@ public class RouterAiService : IRouterAiService
                 {
                     var name = it.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
                     if (string.IsNullOrWhiteSpace(name)) continue;
-                    var qty = it.TryGetProperty("quantity", out var q) && q.ValueKind == JsonValueKind.Number && q.TryGetInt32(out var qi) ? qi : 1;
+                    var qty = it.TryGetProperty("quantity", out var q) && q.ValueKind == JsonValueKind.Number
+                        ? (q.TryGetInt32(out var qi) ? qi : (int)Math.Clamp(Math.Round(q.GetDouble()), 1, int.MaxValue)) : 1;
+                    if (qty < 1) qty = 1;
                     var price = it.TryGetProperty("unitPrice", out var up) && up.ValueKind == JsonValueKind.Number ? up.GetDecimal() : 0;
                     items.Add(new OcrLineItem(name!, qty, price));
                 }
@@ -267,20 +294,26 @@ public class RouterAiService : IRouterAiService
         {
             stopwatch.Stop();
             _logger.LogWarning("OCR timed out for {FileName} after {Seconds}s (model {ModelKey}, provider {Provider})", file.FileName, _config.GetValue("RouterAi:TimeoutSeconds", 60), model.ModelKey, model.Provider.Name);
-            return Failure("Lỗi đọc chứng từ tự động, vui lòng kiểm tra và nhập thủ công.");
+            return Failure("Lỗi đọc chứng từ tự động, vui lòng kiểm tra và nhập thủ công.", OcrErrorKind.Api);
+        }
+        catch (HttpRequestException ex)
+        {
+            stopwatch.Stop();
+            _logger.LogError(ex, "OCR failed for {FileName} (model {ModelKey}, provider {Provider})", file.FileName, model.ModelKey, model.Provider.Name);
+            return Failure("Lỗi đọc chứng từ tự động, vui lòng kiểm tra và nhập thủ công.", OcrErrorKind.Api);
         }
         catch (JsonException ex)
         {
             stopwatch.Stop();
             _logger.LogWarning("OCR response for {FileName} is not valid JSON: {Error} (content length {Length}, model {ModelKey}, provider {Provider})",
                 file.FileName, ex.Message, contentLength, model.ModelKey, model.Provider.Name);
-            return Failure("Lỗi đọc chứng từ tự động, vui lòng kiểm tra và nhập thủ công.");
+            return Failure("Lỗi đọc chứng từ tự động, vui lòng kiểm tra và nhập thủ công.", OcrErrorKind.Parse);
         }
         catch (Exception ex)
         {
             stopwatch.Stop();
             _logger.LogError(ex, "OCR failed for {FileName} (model {ModelKey}, provider {Provider})", file.FileName, model.ModelKey, model.Provider.Name);
-            return Failure("Lỗi đọc chứng từ tự động, vui lòng kiểm tra và nhập thủ công.");
+            return Failure("Lỗi đọc chứng từ tự động, vui lòng kiểm tra và nhập thủ công.", OcrErrorKind.Parse);
         }
     }
 
@@ -296,13 +329,15 @@ public class RouterAiService : IRouterAiService
 
     public async Task<List<OcrExtractionResult>> ExtractReceiptBatchAsync(IReadOnlyList<IFormFile> files, string? modelKey = null, CancellationToken cancellationToken = default)
     {
+        // Resolve model (có truy vấn DB) một lần cho cả batch.
+        var model = await _catalog.ResolveAsync(modelKey, cancellationToken);
         using var throttler = new SemaphoreSlim(5);
         var tasks = files.Take(20).Select(async (file, idx) =>
         {
             await throttler.WaitAsync(cancellationToken);
             try
             {
-                return await ExtractReceiptAsync(file, idx, modelKey, cancellationToken);
+                return await ExtractWithModelAsync(file, idx, modelKey, model, cancellationToken);
             }
             finally
             {

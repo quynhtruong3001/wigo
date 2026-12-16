@@ -11,68 +11,24 @@ public class OcrModelCatalog : IOcrModelCatalog
     internal const string DefaultBaseUrl = "https://generativelanguage.googleapis.com/v1beta/openai";
     internal const string DefaultModel = "gemini-3.8-flash";
 
-    private readonly IConfiguration _config;
+    private readonly OcrCatalogSettings _settingsSource;
     private readonly WigoDbContext _context;
     private readonly ILogger<OcrModelCatalog> _logger;
-    private readonly Lazy<CatalogSettings> _settings;
     // Các file trong batch dùng chung DbContext; không truy vấn EF đồng thời.
     private readonly SemaphoreSlim _dbGate = new(1, 1);
 
-    private sealed record CatalogSettings(Dictionary<string, AiProviderSettings> Providers,
-        IReadOnlyList<OcrModelOption> Models, AiProviderSettings Legacy, string LegacyModelId);
-
-    public OcrModelCatalog(IConfiguration config, WigoDbContext context, ILogger<OcrModelCatalog> logger)
+    public OcrModelCatalog(OcrCatalogSettings settings, WigoDbContext context, ILogger<OcrModelCatalog> logger)
     {
-        _config = config;
+        _settingsSource = settings;
         _context = context;
         _logger = logger;
-        _settings = new Lazy<CatalogSettings>(ReadSettings);
     }
 
-    private CatalogSettings ReadSettings()
-    {
-        var providers = new Dictionary<string, AiProviderSettings>(StringComparer.OrdinalIgnoreCase);
-        foreach (var section in _config.GetSection("RouterAi:Providers").GetChildren())
-        {
-            var baseUrl = section["BaseUrl"]?.Trim().TrimEnd('/');
-            if (string.IsNullOrEmpty(baseUrl)) continue;
-            providers[section.Key] = new AiProviderSettings(section.Key, baseUrl,
-                NormalizeApiKey(section["ApiKey"]), section.GetValue("JsonMode", true));
-        }
+    private OcrCatalogSettings.Snapshot Settings => _settingsSource.Current;
 
-        var models = new List<OcrModelOption>();
-        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var section in _config.GetSection("RouterAi:OcrModels").GetChildren())
-        {
-            var key = section["Key"]?.Trim() ?? "";
-            var modelId = section["ModelId"]?.Trim();
-            var provider = section["Provider"]?.Trim() ?? "";
-            string? reason = string.IsNullOrEmpty(key) ? "thiếu Key"
-                : string.IsNullOrEmpty(modelId) ? "thiếu ModelId"
-                : !providers.ContainsKey(provider) ? "nhà cung cấp chưa được cấu hình BaseUrl"
-                : keys.Contains(key) ? "trùng Key" : null;
-            if (reason != null)
-            {
-                _logger.LogWarning("Bỏ qua model OCR {ModelKey}: {Reason}", key, reason);
-                continue;
-            }
-
-            keys.Add(key);
-            models.Add(new OcrModelOption(key, OrDefault(section["Name"], key), providers[provider].Name, modelId!,
-                section.GetValue("InputPricePerMillion", 0m), section.GetValue("OutputPricePerMillion", 0m),
-                string.IsNullOrWhiteSpace(section["ReasoningEffort"]) ? null : section["ReasoningEffort"]!.Trim(),
-                section.GetValue<bool?>("JsonMode")));
-        }
-
-        var legacy = new AiProviderSettings("legacy", OrDefault(_config["RouterAi:BaseUrl"], DefaultBaseUrl).TrimEnd('/'),
-            NormalizeApiKey(_config["RouterAi:ApiKey"]), _config.GetValue("RouterAi:JsonMode", true));
-        return new CatalogSettings(providers, models.AsReadOnly(), legacy,
-            OrDefault(_config["RouterAi:VisionModel"], DefaultModel));
-    }
-
-    public IReadOnlyList<OcrModelOption> GetModels() => _settings.Value.Models;
-    public AiProviderSettings? GetProvider(string name) => _settings.Value.Providers.GetValueOrDefault(name);
-    public AiProviderSettings GetLegacyProvider() => _settings.Value.Legacy;
+    public IReadOnlyList<OcrModelOption> GetModels() => Settings.Models;
+    public AiProviderSettings? GetProvider(string name) => Settings.Providers.GetValueOrDefault(name);
+    public AiProviderSettings GetLegacyProvider() => Settings.Legacy;
 
     public async Task<string?> GetDefaultModelKeyAsync(CancellationToken ct = default)
     {
@@ -126,7 +82,7 @@ public class OcrModelCatalog : IOcrModelCatalog
             if (FindModel(defaultKey) is { } model) return Resolve(model);
             _logger.LogWarning("Model OCR mặc định {ModelKey} không còn trong danh mục; dùng cấu hình cũ", defaultKey);
         }
-        var settings = _settings.Value;
+        var settings = Settings;
         return new ResolvedOcrModel(null, settings.LegacyModelId, settings.LegacyModelId, settings.Legacy,
             settings.Legacy.JsonMode, null, 0, 0);
     }
@@ -136,7 +92,7 @@ public class OcrModelCatalog : IOcrModelCatalog
 
     private ResolvedOcrModel Resolve(OcrModelOption model)
     {
-        var provider = _settings.Value.Providers[model.ProviderName];
+        var provider = Settings.Providers[model.ProviderName];
         return new ResolvedOcrModel(model.Key, model.Name, model.ModelId, provider,
             model.JsonMode ?? provider.JsonMode, model.ReasoningEffort, model.InputPricePerMillion, model.OutputPricePerMillion);
     }

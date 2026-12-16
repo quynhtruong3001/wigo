@@ -109,7 +109,7 @@ public class OcrLabController : Controller
     [HttpGet]
     public async Task<IActionResult> SampleImage(int id, CancellationToken ct)
     {
-        var sample = (await _lab.GetSamplesAsync(ct)).FirstOrDefault(s => s.Id == id);
+        var sample = await _lab.GetSampleAsync(id, ct);
         var path = sample == null ? null : _lab.SampleImagePath(sample);
         return this.PrivateFile(path == null ? null : (path, sample!.ContentType));
     }
@@ -148,6 +148,16 @@ public class OcrLabController : Controller
     {
         var success = await _lab.SetRunStatusAsync(id, "stopped", ct);
         return StatusCode(success ? 200 : 409, new { success, runStatus = success ? "stopped" : null });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RetryApiErrors(int id, CancellationToken ct)
+    {
+        var (success, error, removed) = await _lab.RetryApiErrorsAsync(id, ct);
+        TempData[success ? "Success" : "Error"] = success
+            ? $"Đã xóa {removed} bước lỗi gọi API; bấm \"Tiếp tục\" để chạy lại."
+            : error;
+        return RedirectToAction(nameof(Run), new { id });
     }
 
     [HttpPost, ValidateAntiForgeryToken]

@@ -174,5 +174,6 @@ Controller dùng `[ApiController]` với `[Route("api/[controller]")]` và `[Aut
 | POST | `/OcrLab/RunStep` | Chạy một cặp `runId`, `sampleId`, `modelKey`; JSON, giới hạn `ocrlab` |
 | POST | `/OcrLab/StopRun/{id}` | Ngừng phát thêm bước; cuộc gọi đã gửi vẫn hoàn tất |
 | POST | `/OcrLab/ResumeRun/{id}` | Tiếp tục lần chạy đã dừng |
+| POST | `/OcrLab/RetryApiErrors/{id}` | Xóa các kết quả lỗi gọi API để chạy lại (lần chạy chuyển sang đã dừng; bấm Tiếp tục) |
 
 Mọi POST kiểm token chống CSRF. Bảng xếp hạng dùng lại `POST /OcrLab/SetDefault`. Không chọn sẵn model hoặc chế độ; phải xem số lần gọi và chi phí trước khi xác nhận. Chạy qua trình duyệt, cần giữ trang mở; tải lại để lấy các bước chưa có kết quả.

@@ -30,5 +30,6 @@ public class OcrTestResult
     public int? InputTokens { get; set; }
     public int? OutputTokens { get; set; }
     [Column(TypeName = "decimal(18,6)")] public decimal? CostUsd { get; set; }
+    [StringLength(20)] public string? ErrorKind { get; set; }
     public DateTime CreatedAt { get; set; }
 }

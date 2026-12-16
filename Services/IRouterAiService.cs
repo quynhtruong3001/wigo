@@ -26,8 +26,17 @@ public record OcrExtractionResult(
     long ElapsedMs = 0,
     int? InputTokens = null,
     int? OutputTokens = null,
-    decimal? EstimatedCostUsd = null
+    decimal? EstimatedCostUsd = null,
+    string? ErrorKind = null
 );
+
+/// <summary>Phân loại lỗi OCR: api (gọi dịch vụ thất bại), parse (không đọc được phản hồi), config (thiếu cấu hình / không phải ảnh).</summary>
+public static class OcrErrorKind
+{
+    public const string Api = "api";
+    public const string Parse = "parse";
+    public const string Config = "config";
+}
 
 public record OcrLineItem(string Name, int Quantity, decimal UnitPrice);
 
