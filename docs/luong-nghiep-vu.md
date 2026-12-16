@@ -14,7 +14,7 @@ Thuật ngữ dùng xuyên suốt:
 
 Người nộp vào link của dự án (`/Expenses/Create?projectId=...`, thường qua mã QR trong tab "Chia sẻ"). Chưa đăng nhập bằng số điện thoại thì được chuyển sang `/Account/MemberLogin`.
 
-Các bước phía trình duyệt: chọn loại (chi hoặc thu), tải ảnh chuyển khoản và/hoặc hóa đơn, để hệ thống đọc tự động bằng OCR (tùy chọn, xem [kien-truc.md](kien-truc.md#tích-hợp-ai)), kiểm tra và sửa các trường, rồi gửi. Có thể nhập bằng giọng nói. Nếu không có chứng từ, người nộp chọn "Không có minh chứng", ghi lý do và tích cam kết.
+Các bước phía trình duyệt: chọn loại (chi hoặc thu), tải ảnh chuyển khoản và/hoặc hóa đơn, để hệ thống đọc tự động bằng OCR (tùy chọn, xem [kien-truc.md](kien-truc.md#tích-hợp-ai)), kiểm tra và sửa các trường, rồi gửi. Nhập bằng giọng nói đang tạm ẩn (xem [kien-truc.md](kien-truc.md#wigo-voicejs)). Nếu không có chứng từ, người nộp chọn "Không có minh chứng", ghi lý do và tích cam kết.
 
 `WigoUiService.SubmitAsync` xử lý lần gửi và dừng ở lỗi đầu tiên gặp phải:
 

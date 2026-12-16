@@ -109,7 +109,7 @@
                     <input type="file" id="chatImageUpload" accept="image/*" class="sr-only" onchange="wigoChat.previewImage(event)" />
                     <button type="button" class="btn btn-outline btn-icon" onclick="document.getElementById('chatImageUpload').click()" aria-label="Đính kèm ảnh chứng từ"><i data-lucide="paperclip"></i></button>
                     <input id="chatInput" class="input" placeholder="Nhập hoặc nói câu hỏi..." aria-label="Câu hỏi cho WIGO" autocomplete="off" />
-                    <button type="button" id="chatMic" class="btn btn-outline btn-icon" aria-label="Hỏi bằng giọng nói" onclick="wigoChat.voice()"><i data-lucide="mic"></i></button>
+                    <button type="button" id="chatMic" hidden class="btn btn-outline btn-icon" aria-label="Hỏi bằng giọng nói" onclick="wigoChat.voice()"><i data-lucide="mic"></i></button>
                     <button type="submit" class="btn btn-primary btn-icon" aria-label="Gửi câu hỏi"><i data-lucide="send"></i></button>
                 </form>
             </div>

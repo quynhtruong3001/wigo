@@ -17,6 +17,8 @@
 - **Người dùng:** thêm vài ảnh chứng từ thật vào bộ thử (`/OcrLab/Samples`, chạy `dotnet run --launch-profile https`), chạy so sánh, chọn model mặc định. Thử lại Gemini khi hết quá tải.
 - **Ưu tiên (người dùng chốt 16/12):** OCR chứng từ + phòng thử OCR trước, việc khác (1w1, 1w18, 1w14, 1w5) để sau.
 - **Đợt code kế tiếp: 1w22** (nháp giao dịch trên server, bộ nhớ đệm OCR theo SHA-256, bỏ chặn trùng SHA thay bằng cảnh báo; đầu đợt hỏi người dùng 3 thông số ghi trong BACKLOG). Sau đó 1w8, rồi 1w21 (OCR đọc giảm giá + danh sách món trong phòng thử), rồi 1w9, 1w10, 1w11, 1w13; 1w20 (2 lỗi nhỏ từ review) lúc nào tiện. Hỏi executor trước khi làm.
+- Nhập bằng giọng nói đang tạm ẩn (người dùng quyết định 16/12); cách bật lại ở [kien-truc.md](kien-truc.md#wigo-voicejs).
+- `wwwroot/uploads/` chưa được gitignore: hỏi người dùng có thêm vào `.gitignore` không; tới lúc đó không `git add` thư mục này.
 - Production chưa có khóa: khi đưa lên, điền `RouterAi:*` vào `appsettings.Production.json` và cập nhật secret `APPSETTINGS_PRODUCTION`.
 
 **Việc chặn trước một mốc**

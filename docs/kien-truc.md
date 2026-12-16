@@ -84,6 +84,8 @@ View là Razor thuần, không có bước build front end. Điểm đáng chú 
 
 ### wigo-voice.js
 
+> **Tạm ẩn (16/12/2026, người dùng quyết định):** `_WigoHead.cshtml` không nạp file này, nên không có nút micro trên các ô; khung "Nói một câu" ở form nộp và nút micro của hai ô chat (quản lý, cổng công khai) bị ẩn. Code còn nguyên; bật lại: bỏ comment dòng nạp script trong `_WigoHead.cshtml`, bỏ lớp `hidden` của khung "Nói một câu" trong `Views/Expenses/Create.cshtml` (chú thích "Giọng nói tạm ẩn"), bỏ thuộc tính `hidden` của nút `chatMic` (`_DashboardLayout.cshtml`) và `portalChatMic` (`Views/Portal/Project.cshtml`).
+
 `wwwroot/js/wigo-voice.js` thêm nút micro vào mọi input có thuộc tính `data-voice` (`text`, `money`, `date`, `time`). Nó dùng Web Speech API của trình duyệt (tiếng Việt), nên âm thanh do dịch vụ nhận dạng của trình duyệt xử lý và server chỉ nhận chuỗi văn bản. File còn có bộ phân tích câu nói thành số tiền, ngày, giờ ("4 triệu 680 nghìn", "ngày 28 tháng 8") và gợi ý hạng mục dựa trên danh sách hạng mục của dự án. Nơi dùng chính là form nộp chứng từ `Views/Expenses/Create.cshtml` và ô hỏi của chat.
 
 ### wigo-ledger.js
