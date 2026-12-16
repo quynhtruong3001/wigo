@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Wigo.Helpers;
 using Wigo.Models;
 using Wigo.Models.Enums;
@@ -202,12 +203,16 @@ public class ExpensesController : Controller
     [HttpPost]
     [AllowAnonymous]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("ocr")]
     public async Task<IActionResult> ExtractOcr(IFormFile? file)
     {
+        if (User.Identity?.IsAuthenticated != true)
+            return Unauthorized(new { success = false, message = "Vui lòng đăng nhập để đọc chứng từ." });
+
         if (file == null || file.Length == 0)
             return BadRequest(new { success = false, message = "Vui lòng chọn ít nhất một chứng từ." });
 
-        var result = await _routerAiService.ExtractReceiptAsync(file);
+        var result = await _routerAiService.ExtractReceiptAsync(file, 0, HttpContext.RequestAborted);
         return Ok(result);
     }
 
@@ -272,12 +277,16 @@ public class ExpensesController : Controller
     [HttpPost]
     [AllowAnonymous]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("ocr")]
     public async Task<IActionResult> ExtractOcrBatch(List<IFormFile>? files)
     {
+        if (User.Identity?.IsAuthenticated != true)
+            return Unauthorized(new { success = false, message = "Vui lòng đăng nhập để đọc chứng từ." });
+
         if (files == null || files.Count == 0)
             return BadRequest(new { success = false, message = "Vui lòng chọn ít nhất một chứng từ." });
 
-        var results = await _routerAiService.ExtractReceiptBatchAsync(files);
+        var results = await _routerAiService.ExtractReceiptBatchAsync(files, HttpContext.RequestAborted);
         return Ok(new { success = true, items = results });
     }
 }

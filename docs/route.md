@@ -86,8 +86,8 @@ Controller đặt `[Authorize]` ở cấp class; các action bên dưới ghi đ
 | `MyExpenses` | GET | `/Expenses/MyExpenses?projectId=` | Công khai, kiểm tra Member | "Giao dịch của tôi": giao dịch của tài khoản hoặc của mã theo dõi lưu trong cookie. |
 | `Resubmit` | GET | `/Expenses/Resubmit/{id}` | Công khai, kiểm tra Member | Form nộp bổ sung chứng từ; chỉ chủ giao dịch, người giữ mã theo dõi hoặc `FinanceLead`/`Admin` mở được, nếu không 404. |
 | `Resubmit` | POST | `/Expenses/Resubmit/{id}` | Công khai, kiểm tra Member | Gửi file bổ sung, giao dịch về "Chờ duyệt". Cùng điều kiện như GET. |
-| `ExtractOcr` | POST | `/Expenses/ExtractOcr` | Công khai | OCR một file (`file`), trả JSON kết quả hoặc `IsFallback`. |
-| `ExtractOcrBatch` | POST | `/Expenses/ExtractOcrBatch` | Công khai | OCR nhiều file (`files`), tối đa 20 file mỗi lần, trả `{ success, items }`. |
+| `ExtractOcr` | POST | `/Expenses/ExtractOcr` | Đã đăng nhập, giới hạn tần suất | OCR một file (`file`), trả JSON kết quả hoặc `IsFallback`. Chưa đăng nhập: 401; quá giới hạn: 429. |
+| `ExtractOcrBatch` | POST | `/Expenses/ExtractOcrBatch` | Đã đăng nhập, giới hạn tần suất | OCR nhiều file (`files`), tối đa 20 file mỗi lần, trả `{ success, items }`. Chưa đăng nhập: 401; quá giới hạn: 429. |
 | `Edit` | GET | `/Expenses/Edit/{id}` | FinanceLead, Admin | Form sửa giao dịch kiểu cũ. Không có liên kết nào dẫn tới. |
 | `Edit` | POST | `/Expenses/Edit/{id}` | FinanceLead, Admin | Lưu dự án, số tiền, tiền tệ, mô tả, trạng thái (qua `ExpenseService`). |
 | `Delete` | POST | `/Expenses/Delete/{id}` | FinanceLead, Admin | Xóa một giao dịch (qua `ExpenseService`). Không có GET tương ứng dù có `Views/Expenses/Delete.cshtml`. |

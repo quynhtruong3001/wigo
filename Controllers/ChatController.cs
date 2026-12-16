@@ -10,7 +10,7 @@ namespace Wigo.Controllers;
 /// <summary>
 /// "Hỏi WIGO" in the admin shell. Text questions are answered from the ledger by <see cref="LedgerQuery"/>
 /// (deterministic, every answer lists its transactions with links to the review page and the evidence).
-/// An attached receipt image is still analysed by router.AI.
+/// An attached receipt image is still analysed by the AI service.
 /// </summary>
 [Route("api/[controller]")]
 [ApiController]
@@ -20,9 +20,11 @@ public class ChatController : ControllerBase
     private readonly IRouterAiService _aiService;
     private readonly IWigoUiService _ui;
     private readonly IProjectAccessService _access;
+    private readonly ILogger<ChatController> _logger;
 
-    public ChatController(IRouterAiService aiService, IWigoUiService ui, IProjectAccessService access)
+    public ChatController(IRouterAiService aiService, IWigoUiService ui, IProjectAccessService access, ILogger<ChatController> logger)
     {
+        _logger = logger;
         _aiService = aiService;
         _ui = ui;
         _access = access;
@@ -42,12 +44,17 @@ public class ChatController : ControllerBase
         {
             try
             {
-                var reply = await _aiService.AskWigoAsync(request.Message, request.ImageBase64, projectId);
+                var reply = await _aiService.AskWigoAsync(request.Message, request.ImageBase64, projectId, HttpContext.RequestAborted);
                 return Ok(new { reply, groups = Array.Empty<object>() });
+            }
+            catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { reply = "Sự cố kết nối router.AI: " + ex.Message });
+                _logger.LogError(ex, "AI chat request failed for project {ProjectId}", projectId);
+                return StatusCode(500, new { reply = "Không kết nối được dịch vụ AI, vui lòng thử lại sau." });
             }
         }
 

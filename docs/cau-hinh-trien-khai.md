@@ -15,10 +15,13 @@ Mọi khóa được đọc qua `IConfiguration` (file `appsettings*.json`, bi�
 | `Wigo:ForceHttps` | `Program.cs` | `true` ở Development, `false` ở môi trường khác | Bật `UseHttpsRedirection`; ngoài Development bật thêm `UseHsts`. Comment trong code: để mặc định tắt vì host chưa có SSL, bật khi đã có chứng chỉ. |
 | `Wigo:Organization` | `Program.cs` | `WIGO` | Tên tổ chức khai báo cho giấy phép EPPlus phi thương mại. Chỉ dùng khi `EPPlus:ExcelPackage:License` trống. |
 | `EPPlus:ExcelPackage:License` | `Program.cs` | Trống | Trống: code chọn giấy phép phi thương mại (`SetNonCommercialOrganization`) để EPPlus 8 chịu tạo file Excel. Có giá trị: code không đặt giấy phép nào, để thư viện tự xử lý giá trị này. Chọn đúng loại giấy phép cho tổ chức của bạn. |
-| `RouterAi:BaseUrl` | `RouterAiService` | OCR: `https://openrouter.ai/api/v1`. Hỏi đáp có ảnh: `https://api.ai-router.dev/v1` | Gốc URL của API kiểu OpenAI; code gọi `{BaseUrl}/chat/completions`. Hai nhánh có mặc định khác nhau, nên đặt khóa này rõ ràng để cả hai dùng cùng một dịch vụ. |
-| `RouterAi:ApiKey` | `RouterAiService` | Trống | Khóa API. Trống hoặc bằng `YOUR_ROUTER_AI_API_KEY` thì OCR chạy chế độ nhập thủ công, và hỏi đáp có ảnh trả về tóm tắt số liệu thay vì gọi AI. OCR tự bỏ dấu nháy và tiền tố `Bearer ` nếu có; nhánh hỏi đáp thì dùng nguyên giá trị. |
-| `RouterAi:VisionModel` | `RouterAiService` | `google/gemini-2.5-flash` | Model cho OCR và hỏi đáp có ảnh. |
-| `RouterAi:ChatModel` | `RouterAiService` | `google/gemini-2.5-flash` | Model cho hỏi đáp không ảnh trong `AskWigoAsync`. Hiện không có đường gọi nào dùng nhánh này (câu hỏi chữ do `LedgerQuery` trả lời), nên khóa chưa có tác dụng. |
+| `RouterAi:BaseUrl` | `RouterAiService` | `https://generativelanguage.googleapis.com/v1beta/openai` | Gốc URL của API kiểu OpenAI; code gọi `{BaseUrl}/chat/completions`. Một mặc định duy nhất (endpoint tương thích OpenAI của Gemini) cho cả OCR và hỏi đáp có ảnh. Giá trị trống được coi như chưa đặt. |
+| `RouterAi:ApiKey` | `RouterAiService` | Trống | Khóa API. Trống hoặc bằng `YOUR_ROUTER_AI_API_KEY` thì OCR chạy chế độ nhập thủ công, và hỏi đáp có ảnh trả về tóm tắt số liệu thay vì gọi AI. Cả hai nhánh đều bỏ dấu nháy và tiền tố `Bearer ` nếu có. |
+| `RouterAi:VisionModel` | `RouterAiService` | `gemini-3.7-flash` | Model cho OCR và hỏi đáp có ảnh. |
+| `RouterAi:ChatModel` | `RouterAiService` | `gemini-3.7-flash` | Model cho hỏi đáp không ảnh trong `AskWigoAsync`. Hiện không có đường gọi nào dùng nhánh này (câu hỏi chữ do `LedgerQuery` trả lời), nên khóa chưa có tác dụng. |
+| `RouterAi:TimeoutSeconds` | `Program.cs` | `60` | Thời gian chờ tối đa cho mỗi lệnh gọi AI (HttpClient tên `RouterAi`). Quá hạn thì OCR chuyển sang nhập thủ công và ghi cảnh báo vào log. |
+| `RouterAi:JsonMode` | `RouterAiService` | `true` | Thêm `response_format: json_object` vào yêu cầu OCR. Đặt `false` nếu nhà cung cấp không hỗ trợ tham số này. |
+| `RouterAi:OcrPerMinute` | `Program.cs` | `10` | Số lần gọi `ExtractOcr` / `ExtractOcrBatch` tối đa mỗi phút cho mỗi tài khoản (cửa sổ cố định 1 phút); vượt quá trả HTTP 429. |
 | `Sms:Provider` | `Program.cs` | `Log` | `Esms`, `Twilio` hoặc `Log` (không phân biệt hoa thường; giá trị khác là `Log`). Chọn `ISmsSender`. |
 | `Sms:OtpTemplate` | `MemberOtpService` | `Ma xac thuc WIGO cua ban la {code}. Ma co hieu luc trong 5 phut. Khong chia se ma nay cho bat ky ai.` | Nội dung SMS, `{code}` được thay bằng mã. |
 | `Sms:ShowCodeOnScreen` | `MemberOtpService` | `false` | Với provider `Log`, hiện mã trên trang đăng nhập (luôn hiện ở Development). |
@@ -60,10 +63,10 @@ Mẫu `appsettings.Development.json`:
     "DefaultConnection": "Server=(localdb)\\MSSQLLocalDB;Database=WigoDev;Trusted_Connection=True;TrustServerCertificate=True"
   },
   "RouterAi": {
-    "BaseUrl": "https://openrouter.ai/api/v1",
+    "BaseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
     "ApiKey": "YOUR_ROUTER_AI_API_KEY",
-    "VisionModel": "google/gemini-2.5-flash",
-    "ChatModel": "google/gemini-2.5-flash"
+    "VisionModel": "gemini-3.7-flash",
+    "ChatModel": "gemini-3.7-flash"
   },
   "Wigo": {
     "Plan": "Free",
@@ -132,8 +135,8 @@ Profile `Properties/PublishProfiles/MyASP.pubxml` dùng Web Deploy (MSDeploy, qu
 | Ứng dụng báo lỗi ngay khi khởi động | Chuỗi kết nối sai hoặc thiếu, SQL Server không truy cập được, hoặc tài khoản không đủ quyền chạy migration. `DbInitializer` chạy trước khi nhận request nên lỗi database làm ứng dụng không lên được. |
 | Trang hiện nhưng mất định dạng hoặc icon | Kiểm tra `wwwroot/lib/tailwindcss-browser`, `wwwroot/lib/lucide`, `wwwroot/lib/qrcode-generator` có trong bản publish. Font Be Vietnam Pro tải từ Google Fonts nên cần internet. |
 | Ảnh chứng từ hoặc logo trên trang quản lý, báo cáo nhà tài trợ không hiện (404) | Xem [Giới hạn hiện tại](#giới-hạn-hiện-tại), mục file tải lên. Cổng công khai không bị ảnh hưởng vì `Portal/Evidence` tự đọc file. |
-| OCR luôn báo "Chế độ nhập thủ công" | `RouterAi:ApiKey` trống hoặc là giá trị mẫu; file không phải ảnh (PDF luôn nhập thủ công); hoặc API trả lỗi (thông báo ghi mã HTTP). |
-| Hỏi WIGO kèm ảnh báo "Sự cố kết nối router.AI" | Nhánh này mặc định dùng `api.ai-router.dev` khi `RouterAi:BaseUrl` trống, khác OCR. Đặt `RouterAi:BaseUrl` và kiểm tra khóa API. |
+| OCR luôn báo "Chế độ nhập thủ công" | `RouterAi:ApiKey` trống hoặc là giá trị mẫu; file không phải ảnh (PDF luôn nhập thủ công); hoặc API trả lỗi (thông báo ghi mã HTTP). Lý do cụ thể (mã HTTP, hết thời gian chờ, JSON không hợp lệ) nằm trong log ứng dụng. |
+| Hỏi WIGO kèm ảnh báo "Không kết nối được dịch vụ AI" | Kiểm tra khóa API và `RouterAi:BaseUrl`. Mã HTTP và nội dung lỗi (cắt ngắn) được ghi trong log ứng dụng, không hiện cho người dùng. |
 | "Bạn không có quyền với dự án này" | Dự án đã có dòng phân quyền (`ProjectMembers`) và email tài khoản không nằm trong đó. Nhờ Trưởng dự án cấp quyền ở tab Chia sẻ. |
 | Vào `/Expenses/Create` bị chuyển sang trang số điện thoại | Bình thường: trang nộp yêu cầu đăng nhập bằng số điện thoại (role `Member`), kể cả khi đã đăng nhập quản lý. |
 | Số điện thoại bị từ chối | Chỉ nhận số di động Việt Nam đầu 03, 05, 07, 08, 09. |

@@ -388,8 +388,12 @@
                     Object.keys(picked).forEach(function (k) { picked[k].forEach(function (x) { body.append('files', x.file); }); });
                     body.append('__RequestVerificationToken', form.querySelector('input[name="__RequestVerificationToken"]').value);
                     var res = await fetch('@Url.Action("ExtractOcrBatch", "Expenses")', { method: 'POST', body: body });
-                    var data = await res.json();
-                    results = (data && data.items) || [];
+                    var data = null;
+                    try { data = await res.json(); } catch (je) { data = null; }
+                    if (!res.ok) {
+                        window.wigoToast('Chưa đọc được chứng từ', (data && data.message) || 'Vui lòng nhập thông tin thủ công.', 'warning');
+                    }
+                    results = (res.ok && data && data.items) || [];
                 } catch (e) { results = []; }
                 overlay.classList.add('hidden'); overlay.classList.remove('grid');
 

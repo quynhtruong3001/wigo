@@ -27,7 +27,7 @@ public record OcrLineItem(string Name, int Quantity, decimal UnitPrice);
 
 public interface IRouterAiService
 {
-    Task<OcrExtractionResult> ExtractReceiptAsync(IFormFile file, int fileIndex = 0);
-    Task<List<OcrExtractionResult>> ExtractReceiptBatchAsync(IReadOnlyList<IFormFile> files);
-    Task<string> AskWigoAsync(string userMessage, string? imageBase64 = null, int? projectId = null);
+    Task<OcrExtractionResult> ExtractReceiptAsync(IFormFile file, int fileIndex = 0, CancellationToken cancellationToken = default);
+    Task<List<OcrExtractionResult>> ExtractReceiptBatchAsync(IReadOnlyList<IFormFile> files, CancellationToken cancellationToken = default);
+    Task<string> AskWigoAsync(string userMessage, string? imageBase64 = null, int? projectId = null, CancellationToken cancellationToken = default);
 }

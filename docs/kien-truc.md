@@ -103,7 +103,9 @@ Mọi lệnh gọi AI đi qua `RouterAiService`, theo giao thức `POST {RouterA
 - Câu hỏi chỉ có chữ (không ảnh) trong `/api/Chat` và `/Portal/{projectId}/Ask` không dùng AI. Chúng được trả lời bởi `LedgerQuery` hoàn toàn bằng luật và so khớp chuỗi, xem [luong-nghiep-vu.md](luong-nghiep-vu.md#chatbot-tra-cứu-sổ). Vì vậy khóa `RouterAi:ChatModel` chỉ được đọc trong nhánh không ảnh của `AskWigoAsync`, mà `ChatController` hiện không gọi nhánh đó.
 - OCR có chế độ dự phòng. Khi thiếu khóa API, khi file không phải `image/*`, khi API trả lỗi hoặc khi có exception, `ExtractReceiptAsync` trả `IsFallback = true` cùng thông báo nhập thủ công và người dùng điền tay. PDF luôn rơi vào nhánh nhập thủ công.
 - Kết quả OCR chỉ gợi ý điền sẵn form. Trường có độ tin cậy dưới 85 hoặc thiếu tổng tiền được đánh dấu `NeedsReview`.
-- Hai nhánh dùng `RouterAi:BaseUrl` mặc định khác nhau khi khóa này trống (OCR và hỏi đáp có ảnh). Chi tiết ở [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#khóa-cấu-hình).
+- Cả hai nhánh đọc cấu hình qua cùng một hàm (`ReadSettings`) và gọi qua HttpClient tên `RouterAi` với thời gian chờ `RouterAi:TimeoutSeconds` (mặc định 60 giây). Mặc định là endpoint tương thích OpenAI của Gemini. Chi tiết ở [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#khóa-cấu-hình).
+- Lỗi OCR (thiếu khóa, HTTP lỗi, hết thời gian chờ, JSON không hợp lệ, exception khác) được ghi log qua `ILogger`, không ghi khóa API hay nội dung ảnh. Người dùng vẫn nhận kết quả dự phòng.
+- `ExtractOcr` và `ExtractOcrBatch` yêu cầu đăng nhập (trả 401 JSON nếu chưa) và bị giới hạn tần suất theo tài khoản (`RouterAi:OcrPerMinute`, mặc định 10 lần mỗi phút, vượt thì trả 429).
 
 ## Sơ đồ thành phần
 
