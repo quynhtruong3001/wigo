@@ -13,7 +13,9 @@
 
 **Việc kế tiếp**
 - Đợt 1 nằm trên nhánh `dev` (commit `e7cbd04`), CHƯA merge `master`: người dùng muốn test kỹ trên local trước. Merge = deploy, phải hỏi.
-- Người dùng chốt backlog 16/12: làm 1w1 (tài khoản quản lý do quản trị tạo), 1w8 (lưu OCR + so với dữ liệu nộp), 1w15, 1w9, 1w10, 1w11; hoãn 1w3, 1w4. Đợt kế tiếp đề xuất: 1w8 + 1w15, làm trên nhánh `dev`. Hỏi người dùng chọn executor trước khi làm.
+- Người dùng chốt backlog 16/12: làm 1w1, 1w8, 1w15, 1w9, 1w10, 1w11; hoãn 1w3, 1w4.
+- **Đợt kế tiếp: 1w16 (nhiều nhà cung cấp + model mặc định trong DB), rồi 1w17 (trang Phòng thử OCR + bộ thử chấm điểm)**, trên nhánh `dev`, trước 1w8. Đặc tả đã chốt trong [BACKLOG.md](BACKLOG.md). Hỏi người dùng chọn executor trước khi làm.
+- Người dùng cần tạo 2 key: Google AI Studio (Gemini) và OpenRouter (bật chế độ không lưu dữ liệu). Điền vào `appsettings.Development.json`, không dán vào chat.
 - Khi có khóa Gemini (1w2): thử OCR thật trên local, xem log nếu rơi về nhập tay; nếu lỗi 400 vì `response_format` thì đặt `RouterAi:JsonMode=false`.
 
 **Việc chặn trước một mốc**
