@@ -18,7 +18,7 @@
     <h2 class="text-lg font-semibold text-brand-ink">Thêm mẫu và đáp án đúng</h2>
     <p class="mt-2 text-sm text-muted-foreground">Ảnh hoặc PDF tối đa 10 MB, chỉ Admin được xem. Nhập ít nhất một đáp án để chấm điểm.</p>
     <form asp-action="AddSample" method="post" enctype="multipart/form-data" class="mt-4 grid gap-4 sm:grid-cols-2">
-        <label>Ảnh hoặc PDF <input class="block mt-1" type="file" name="image" required accept="image/jpeg,image/png,image/webp,application/pdf" /></label>
+        <div class="sm:col-span-2"><label for="sampleImage">Ảnh hoặc PDF</label><input id="sampleImage" class="mt-1" type="file" name="image" required accept="image/jpeg,image/png,image/webp,application/pdf" data-wigo-file data-hint="JPG, PNG, WebP hoặc PDF · tối đa 10 MB" /></div>
         <label>Nhãn <input class="block w-full rounded-lg border p-2" name="Label" maxlength="100" required /></label>
         <label>Loại <select class="block w-full rounded-lg border p-2" name="Kind" required>
             @foreach (var kind in OcrTestSample.Kinds) { <option value="@kind">@OcrTestSample.KindLabel(kind)</option> }

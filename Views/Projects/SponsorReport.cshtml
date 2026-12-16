@@ -157,8 +157,8 @@
             <div class="flex flex-col gap-2"><h2 id="brandingTitle" class="ui-dialog-title">Logo, con dấu &amp; người ký</h2><p class="ui-dialog-desc">Áp dụng cho mọi báo cáo nhà tài trợ của tổ chức.</p></div>
             <div class="space-y-2"><label class="label">Tên tổ chức</label><input name="Name" class="input" value="@b.Name" /></div>
             <div class="grid gap-4 sm:grid-cols-2">
-                <div class="space-y-2"><label class="label">Logo (PNG/JPG/SVG)</label><input name="logo" type="file" accept="image/*" class="block w-full text-xs" /></div>
-                <div class="space-y-2"><label class="label">Con dấu / chữ ký (PNG nền trong)</label><input name="stamp" type="file" accept="image/*" class="block w-full text-xs" /></div>
+                <div class="space-y-2"><label class="label" for="brandLogo">Logo (PNG/JPG/SVG)</label><input id="brandLogo" name="logo" type="file" accept="image/*" data-wigo-file data-compact data-hint="PNG, JPG hoặc SVG" /></div>
+                <div class="space-y-2"><label class="label" for="brandStamp">Con dấu / chữ ký (PNG nền trong)</label><input id="brandStamp" name="stamp" type="file" accept="image/*" data-wigo-file data-compact data-hint="PNG nền trong" /></div>
             </div>
             <div class="grid gap-4 sm:grid-cols-2">
                 <div class="space-y-2"><label class="label">Người ký</label><input name="SignerName" class="input" value="@b.SignerName" placeholder="Trần Bảo Anh" data-voice="text" /></div>

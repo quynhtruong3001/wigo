@@ -92,6 +92,10 @@ View là Razor thuần, không có bước build front end. Điểm đáng chú 
 
 `wwwroot/js/wigo-ledger.js` hiển thị câu trả lời của `LedgerQuery` (dạng `{ text, groups[], suggestions[] }`): danh sách nhóm giao dịch, nút xem chi tiết và một trình xem bằng chứng (dialog) cho ảnh/PDF. Cổng công khai gọi nó với endpoint `/Portal/{projectId}/Ask`; khung chat quản lý dùng chung phần hiển thị này với `/api/Chat`.
 
+### wigo-filedrop.js
+
+`wwwroot/js/wigo-filedrop.js` (nạp trong `_WigoHead.cshtml`) thay ô chọn file mặc định của trình duyệt bằng khung kéo thả cho mọi `input[type=file][data-wigo-file]` (tùy chọn `data-hint`, `data-label`): hiện tên, dung lượng, ảnh thu nhỏ hoặc nhãn PDF, nút Đổi/Bỏ chọn. Input thật vẫn nằm trong form (`sr-only`). Dùng ở `OcrLab/Index`, `OcrLab/Samples`, `Projects/SponsorReport`.
+
 ## Tích hợp AI
 
 Mọi lệnh gọi AI đi qua `RouterAiService`, theo giao thức `POST {BaseUrl}/chat/completions` với header `Authorization: Bearer`. OCR dùng provider đã phân giải qua catalog; chat giữ nguyên `RouterAi:BaseUrl` và cấu hình cũ. Có đúng hai tác vụ.
