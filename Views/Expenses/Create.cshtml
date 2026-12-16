@@ -164,6 +164,7 @@
                     <div class="space-y-2" data-field="funding"><div class="flex items-center justify-between gap-3"><label class="label">Nguồn tài trợ</label><span data-conf class="text-[10px] font-semibold"></span></div><input name="FundingSource" class="input" list="fundingOptions" value="@(sources.LastOrDefault())" data-voice="text" /></div>
                     <div class="space-y-2" data-field="recipient"><div class="flex items-center justify-between gap-3"><label class="label" data-label-chi="Người nhận tiền" data-label-thu="Người giữ tiền thu">Người nhận tiền</label><span class="text-[10px] font-semibold text-muted-foreground">Nhật ký truy vết</span></div><input name="RecipientName" id="recipient" class="input" placeholder="Cửa hàng / người nhận" data-voice="text" /></div>
                 </div>
+                <div id="amountConflictWarning" role="alert" class="mt-3 hidden items-start gap-2 rounded-xl bg-warning-soft p-3 text-[11px] leading-5 text-warning"><i data-lucide="triangle-alert" class="mt-0.5 size-[15px] shrink-0"></i><span></span></div>
                 <datalist id="categoryOptions">@foreach (var c in categories){<option value="@c"></option>}</datalist>
                 <datalist id="fundingOptions">@foreach (var f in sources){<option value="@f"></option>}</datalist>
 
@@ -378,6 +379,18 @@
                 box.classList.toggle('hidden', !bad); box.classList.toggle('flex', bad);
                 if (bad) box.querySelector('span').textContent = 'Tổng các món ' + money(sum) + (discount ? ' trừ giảm giá ' + money(discount) : '') + ' = ' + money(sum - discount) + ', khác tổng tiền ' + money(total) + '. Hãy kiểm tra lại món, giảm giá hoặc tổng tiền; vẫn có thể gửi, người phụ trách sẽ thấy cảnh báo.';
             }
+            // Cảnh báo (không chặn gửi): các file chứng từ AI đọc ra số tiền khác nhau; một ảnh chuyển khoản có thể trả nhiều hóa đơn.
+            function refreshAmountConflict() {
+                var box = document.getElementById('amountConflictWarning');
+                var seen = {}, list = [];
+                results.forEach(function (r) {
+                    var v = Number(r && r.totalAmount) || 0;
+                    if (v > 0) { seen[v] = true; list.push((r.fileName || 'file') + ': ' + money(v)); }
+                });
+                var bad = Object.keys(seen).length > 1;
+                box.classList.toggle('hidden', !bad); box.classList.toggle('flex', bad);
+                if (bad) box.querySelector('span').textContent = 'Các chứng từ cho số tiền khác nhau (' + list.join('; ') + '). Hãy chọn đúng số vào ô “Tổng tiền”; vẫn có thể gửi, người phụ trách sẽ thấy cảnh báo.';
+            }
             document.getElementById('itemRows').addEventListener('input', refreshMismatch);
             form.DiscountAmount.addEventListener('input', refreshMismatch);
 
@@ -452,6 +465,7 @@
                 form.DiscountNote.value = disc.discountAmount ? (disc.discountNote || '') : '';
                 form.DiscountAmount.dataset.aiValue = form.DiscountAmount.value; // để biết người nộp có sửa giảm giá không
                 refreshMismatch();
+                refreshAmountConflict();
 
                 setMode(false);
                 renderEvidence();
@@ -578,6 +592,14 @@
 
             form.addEventListener('submit', function (e) {
                 if (document.getElementById('stepReview').classList.contains('hidden')) { e.preventDefault(); return; }
+                // Kiểm tra cứng (server vẫn là nơi quyết định): số tiền > 0, ngày không quá ngày mai.
+                if (parseMoney(form.Amount.value) <= 0) { e.preventDefault(); wigoToast('Chưa gửi được', 'Số tiền phải lớn hơn 0.', 'warning'); return; }
+                var dm = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(form.TransactionDate.value.trim());
+                if (dm) {
+                    var td = new Date(Number(dm[3]), Number(dm[2]) - 1, Number(dm[1])), lim = new Date();
+                    lim = new Date(lim.getFullYear(), lim.getMonth(), lim.getDate() + 1);
+                    if (td > lim) { e.preventDefault(); wigoToast('Chưa gửi được', 'Ngày giao dịch không được ở tương lai.', 'warning'); return; }
+                }
                 autosaveOn = false; clearTimeout(saveTimer); // server chuyển ảnh nháp thành chứng từ rồi xóa nháp; không lưu thêm nữa
                 document.getElementById('itemsJson').value = collectItems();
                 // Chỉ để hiển thị cho người duyệt: trường AI đã điền rồi bị người nộp sửa lại.
@@ -690,6 +712,7 @@
                     recipientTouched = !!st.recipientTouched;
                     confs = st.confs || {};
                     results = st.results || [];
+                    refreshAmountConflict();
 
                     // ảnh: tải lại từ server thành File để vẫn đọc lại/đổi file được như lúc đầu
                     for (var i = 0; i < (data.files || []).length; i++) {

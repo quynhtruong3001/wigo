@@ -20,12 +20,13 @@ Các bước phía trình duyệt: chọn loại (chi hoặc thu), tải ảnh c
 
 1. Dự án phải tồn tại; dự án đã lưu trữ hoặc có `SubmissionsOpen = false` thì từ chối ("Dự án đã dừng nhận chứng từ").
 2. Phải có ít nhất một file (ảnh chuyển khoản hoặc hóa đơn), hoặc chọn "không có minh chứng" kèm lý do và cam kết.
-3. Gom file: file tải kèm form cộng ảnh của nháp (nếu form có `DraftId`, xem [nháp](#nháp-giao-dịch-trên-server)), rồi lưu vào `wwwroot/uploads/receipts/` với tên `{sha256}_{tên gốc}`. File trùng nội dung với file đã nộp **không bị từ chối**: file đã có thì dùng lại, giao dịch mới trỏ tới cùng file, và người duyệt thấy cờ "Chứng từ trùng file" (xem [Cảnh báo bất thường](#cảnh-báo-bất-thường)).
-4. Tổng tiền phải lớn hơn 0 (chỉ đọc chữ số trong chuỗi nhập). Loại `thu` lưu số dương, mọi loại khác lưu số âm.
-5. Ngày giao dịch đọc theo `dd/MM/yyyy`, `d/M/yyyy` hoặc `yyyy-MM-dd`, mặc định là hôm nay theo giờ Việt Nam; giờ ghép thêm nếu có.
-6. Tạo `Expense` với `Status = Pending`, ghi IP người nộp, thêm dòng nhật ký `submitted`.
-7. Chạy luật cảnh báo cho giao dịch mới (xem [Cảnh báo bất thường](#cảnh-báo-bất-thường)), tạo thông báo nếu có.
-8. Tạo `TrackingToken` có giá trị `tk_` cộng 8 ký tự hex ngẫu nhiên, hạn ghi một năm, rồi chuyển sang `/Expenses/Submitted?token=...`. Token cũng được nhớ trong cookie `wigo_tracks` để trang "Giao dịch của tôi" hoạt động.
+3. Kiểm tra cứng (trước khi lưu file, nên lần lỗi không để lại file mồ côi; trình duyệt cũng kiểm trước khi gửi nhưng server quyết định): tổng tiền phải lớn hơn 0 (chỉ đọc chữ số trong chuỗi nhập, chuỗi rỗng hoặc không có chữ số thành 0) và ngày giao dịch không được muộn hơn ngày mai theo giờ Việt Nam (cho lệch 1 ngày vì múi giờ). Vi phạm thì trả lỗi "Số tiền phải lớn hơn 0." / "Ngày giao dịch không được ở tương lai."; trang gửi hiện lại với nháp còn nguyên.
+4. Gom file: file tải kèm form cộng ảnh của nháp (nếu form có `DraftId`, xem [nháp](#nháp-giao-dịch-trên-server)), rồi lưu vào `wwwroot/uploads/receipts/` với tên `{sha256}_{tên gốc}`. File trùng nội dung với file đã nộp **không bị từ chối**: file đã có thì dùng lại, giao dịch mới trỏ tới cùng file, và người duyệt thấy cờ "Chứng từ trùng file" (xem [Cảnh báo bất thường](#cảnh-báo-bất-thường)).
+5. Loại `thu` lưu số dương, mọi loại khác lưu số âm.
+6. Ngày giao dịch đọc theo `dd/MM/yyyy`, `d/M/yyyy` hoặc `yyyy-MM-dd`, mặc định là hôm nay theo giờ Việt Nam; giờ ghép thêm nếu có.
+7. Tạo `Expense` với `Status = Pending`, ghi IP người nộp, thêm dòng nhật ký `submitted`.
+8. Chạy luật cảnh báo cho giao dịch mới (xem [Cảnh báo bất thường](#cảnh-báo-bất-thường)), tạo thông báo nếu có.
+9. Tạo `TrackingToken` có giá trị `tk_` cộng 8 ký tự hex ngẫu nhiên, hạn ghi một năm, rồi chuyển sang `/Expenses/Submitted?token=...`. Token cũng được nhớ trong cookie `wigo_tracks` để trang "Giao dịch của tôi" hoạt động.
 
 ```mermaid
 sequenceDiagram
@@ -175,6 +176,7 @@ Ngưỡng là hằng số trong `AnomalyRules` (chỉ ngưỡng duyệt cấu h�
 | `no_evidence` | Không có chứng từ | Giao dịch nộp qua "Không có minh chứng". | Thu, chi | `high` |
 | `duplicate` | Nghi trùng giao dịch | Trùng số hóa đơn với một giao dịch khác, hoặc trùng đồng thời số tiền, loại thu/chi, ngày giao dịch và đơn vị. Chỉ báo giao dịch trùng đầu tiên tìm thấy. | Thu, chi | `high` |
 | `ocr_mismatch` | Số tiền khác AI đọc | Số tiền người nộp ghi không bằng số tiền AI đọc từ bất kỳ file chứng từ nào (xem [Đối chiếu với AI](#đối-chiếu-với-ai)). Ngày, đơn vị, số hóa đơn lệch không tạo cảnh báo. | Thu, chi | `high` |
+| `evidence_amount_mismatch` | Chứng từ lệch số tiền nhau | Các file có số tiền AI đọc được (`Found`, số > 0) lệch nhau; cần ít nhất 2 số tiền. Có cả hóa đơn và chuyển khoản: mỗi số tiền chuyển khoản phải bằng tổng các hóa đơn hoặc bằng một hóa đơn (một lần chuyển có thể trả nhiều hóa đơn), không thì cảnh báo. Chỉ một loại file: các số tiền phải bằng nhau. Logic ở `OcrComparison.EvidenceAmountConflict`; trình duyệt cũng hiện cảnh báo không chặn cạnh ô tổng tiền. | Thu, chi | `medium` |
 | `items_mismatch` | Tổng món không khớp | Giao dịch có món và tổng (số lượng × đơn giá) trừ giảm giá khác số tiền ghi; hoặc không có món nhưng có `Subtotal` và `Subtotal` − giảm giá khác số tiền. Nhánh món có dung sai 1₫ mỗi đơn vị (tối đa 1.000₫) vì đơn giá lưu là thành tiền làm tròn; bỏ qua khi mọi món có đơn giá 0. Nhánh tạm tính so đúng, không dung sai. | Thu, chi | `medium` |
 | `duplicate` | Chứng từ trùng file | Một file chứng từ có cùng SHA-256 (tiền tố tên file lưu `{sha256}_...`) với chứng từ của giao dịch khác còn tồn tại trong cùng dự án, kể cả giao dịch đã bị từ chối. Liệt kê tối đa 3 mã giao dịch trùng; không so sánh số tiền hay ngày. | Thu, chi | `high` |
 | `budget_over` | Vượt ngân sách hạng mục | Hạng mục khớp tên (không phân biệt hoa thường) và có ngân sách > 0; tổng chi đã ghi nhận của hạng mục cộng khoản này lớn hơn ngân sách hạng mục. | Chi | `high` |

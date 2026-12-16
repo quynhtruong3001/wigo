@@ -84,6 +84,10 @@ public static class AnomalyRules
             flags.Add(new("ocr_mismatch", "Số tiền khác AI đọc",
                 $"Người nộp ghi {M(submittedAmount)}, AI đọc {M(aiAmount)} trên chứng từ.", "high"));
 
+        // 2c-bis. Các file chứng từ lệch số tiền nhau (chỉ cảnh báo, không chặn)
+        if (OcrComparison.EvidenceAmountConflict(target.Ocr) is { } conflict)
+            flags.Add(new("evidence_amount_mismatch", "Chứng từ lệch số tiền nhau", conflict, "medium"));
+
         // 2d. Tổng các món trừ giảm giá không khớp số tiền đã ghi (so đúng, không dung sai)
         var discount = target.DiscountAmount ?? 0;
         // Nhánh món: đơn giá ở form là thành tiền làm tròn / số lượng, nên cho dung sai 1₫ mỗi đơn vị (tối đa 1.000₫);

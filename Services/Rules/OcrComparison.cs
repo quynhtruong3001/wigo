@@ -49,6 +49,35 @@ public static class OcrComparison
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
+    /// <summary>
+    /// Các file chứng từ lệch số tiền nhau (1w9)? Trả mô tả (liệt kê số tiền từng file) hoặc null khi không lệch / chưa đủ dữ liệu.
+    /// Có cả hóa đơn và chuyển khoản: mỗi số tiền chuyển khoản phải bằng tổng các hóa đơn hoặc bằng một hóa đơn (một lần chuyển có thể trả nhiều hóa đơn).
+    /// Chỉ một loại: các số tiền phải bằng nhau. Cần tối thiểu 2 số tiền (file Found và Amount > 0).
+    /// </summary>
+    public static string? EvidenceAmountConflict(OcrData? data)
+    {
+        if (data == null) return null;
+        var withAmount = data.Files.Where(f => f.Found && f.Amount is > 0).ToList();
+        if (withAmount.Count < 2) return null;
+        var inv = withAmount.Where(f => f.Kind != "transfer").ToList();
+        var tr = withAmount.Where(f => f.Kind == "transfer").ToList();
+        var vi = CultureInfo.GetCultureInfo("vi-VN");
+        string Money(decimal v) => v.ToString("#,0", vi) + "₫";
+        string Describe(IEnumerable<OcrFileEntry> fs) => string.Join(", ", fs.Select(f =>
+            $"{(f.Kind == "transfer" ? "chuyển khoản" : "hóa đơn")} {(string.IsNullOrWhiteSpace(f.FileName) ? "(không tên)" : f.FileName)} {Money(f.Amount!.Value)}"));
+
+        if (inv.Count > 0 && tr.Count > 0)
+        {
+            var sum = inv.Sum(f => f.Amount!.Value);
+            var bad = tr.Where(t => t.Amount != sum && !inv.Any(i => i.Amount == t.Amount)).ToList();
+            return bad.Count == 0 ? null
+                : $"Số tiền chuyển khoản không bằng tổng hóa đơn ({Money(sum)}) cũng không bằng hóa đơn nào: {Describe(withAmount)}.";
+        }
+        return withAmount.Select(f => f.Amount).Distinct().Count() > 1
+            ? $"Các {(tr.Count > 0 ? "chứng từ chuyển khoản" : "hóa đơn")} có số tiền khác nhau: {Describe(withAmount)}."
+            : null;
+    }
+
     /// <summary>Dựng <see cref="OcrData"/>; trả null khi không có file nào (giao dịch nhập tay).</summary>
     public static OcrData? Build(IReadOnlyList<OcrFileEntry> files, decimal? submittedAmount, DateTime? submittedDate,
         string? submittedVendor, string? submittedInvoice, IEnumerable<string>? editedFields, DateTime nowUtc,

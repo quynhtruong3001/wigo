@@ -554,13 +554,17 @@ public class WigoUiService : IWigoUiService
         }
         else if (transfer.Count + invoice.Count == 0) return (false, "Bạn cần tải ít nhất một chứng từ để tiếp tục.", 0);
 
+        // Kiểm tra cứng (1w9) trước khi lưu file, để lần gửi lỗi không để lại file mồ côi.
+        var amount = ParseMoney(input.Amount);
+        if (amount <= 0) return (false, "Số tiền phải lớn hơn 0.", 0);
+        if ((ParseDate(input.TransactionDate) ?? NowLocal().Date).Date > NowLocal().Date.AddDays(1))
+            return (false, "Ngày giao dịch không được ở tương lai.", 0);
+
         var (urls, error) = await SaveFilesAsync(transfer.Concat(invoice));
         if (error != null) return (false, error, 0);
         var ocrFiles = await BuildOcrFilesAsync(invoice.Select(f => (f, "invoice")).Concat(transfer.Select(f => (f, "transfer"))));
 
         var isIncome = input.TransactionType.Equals("thu", StringComparison.OrdinalIgnoreCase);
-        var amount = ParseMoney(input.Amount);
-        if (amount <= 0) return (false, "Vui lòng nhập tổng tiền.", 0);
 
         var kinds = new List<string>();
         if (transfer.Count > 0) kinds.Add("transfer");

@@ -63,3 +63,8 @@ Mỗi phiên một mục ở cuối file, không sửa mục cũ. Mẫu: ngày �
 
 ## 16/12/2026 — 1w13 (phần tra cứu): quyền riêng tư khi gửi ảnh cho AI
 - Trang [notes/quyen-rieng-tu-ai-ocr.md](notes/quyen-rieng-tu-ai-ocr.md): Gemini gói miễn phí cấm gửi dữ liệu cá nhân → cần khóa của project có billing trước dữ liệu thật; OpenRouter nên gửi `provider.data_collection: "deny"`; Luật 91/2025 + NĐ 356/2025 (hiệu lực 01/01/2026) yêu cầu đồng ý và hồ sơ chuyển dữ liệu ra nước ngoài (chi tiết chưa kiểm chứng, cần hỏi luật sư).
+
+## 16/12/2026 — 1w9: kiểm tra cứng khi nộp, cờ chứng từ lệch số tiền nhau
+- **Người dùng chốt:** chặn cứng số tiền ≤ 0 và ngày sau ngày mai; chứng từ lệch số tiền chỉ gắn cờ (một lần chuyển khoản có thể trả nhiều hóa đơn). Phần "tổng món so với tổng tiền" đã làm ở 1w21.
+- **Kết quả (Sonnet 5.5, Opus review 1 vòng, không lỗi chặn):** `SubmitCoreAsync` kiểm tra trước khi lưu file (không để file mồ côi), lỗi hiện toast và quay lại form với `draftId`. `Create.cshtml` kiểm tra giống server trước khi gửi và cảnh báo (không chặn) khi kết quả OCR của các file có số tiền khác nhau. `OcrComparison.EvidenceAmountConflict` + cờ `evidence_amount_mismatch` "Chứng từ lệch số tiền nhau" (medium): có cả hóa đơn và chuyển khoản thì mỗi số tiền chuyển khoản phải bằng tổng hóa đơn hoặc bằng một hóa đơn; chỉ một loại thì các số tiền phải bằng nhau.
+- **Lệnh kiểm tra:** `dotnet build` 0 lỗi; `node --check` script `Create.cshtml`. CHƯA chạy app.
