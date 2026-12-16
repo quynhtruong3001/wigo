@@ -170,6 +170,7 @@ public class WigoUiService : IWigoUiService
             Title = string.IsNullOrWhiteSpace(e.Description) ? "Giao dịch" : e.Description!,
             Submitter = e.SubmitterName ?? e.CreatedByUser?.FullName ?? "Thành viên dự án",
             Payer = e.PayerName ?? e.SubmitterName ?? "—",
+            Activity = e.Activity,
             Amount = Math.Abs(e.Amount),
             IsIncome = e.Amount > 0,
             TransactionDate = e.DateTo ?? e.TransactionDate ?? submitted,
@@ -535,6 +536,14 @@ public class WigoUiService : IWigoUiService
             : new OcrFileEntry(x.Hash, x.Kind, x.Name, null, false)).ToList();
     }
 
+    private record CardItem(string Name, int Quantity, decimal UnitPrice);
+
+    /// <summary>Các món của một thẻ hóa đơn (bỏ dòng không tên, số lượng tối thiểu 1, tên tối đa 200 ký tự).</summary>
+    private static List<CardItem> CardItems(WigoInvoiceInput card) =>
+        (card.Items ?? new()).Where(i => i != null && !string.IsNullOrWhiteSpace(i.Name))
+            .Select(i => new CardItem(Truncate(i.Name!.Trim(), 200)!, (int)Math.Clamp(Math.Round(i.Quantity ?? 1), 1, 100000), Math.Max(0, Math.Round(i.UnitPrice ?? 0))))
+            .Take(200).ToList();
+
     private static string? Truncate(string? value, int max) => value == null || value.Length <= max ? value : value[..max];
 
     private static decimal ParseMoney(string? value)
@@ -543,19 +552,56 @@ public class WigoUiService : IWigoUiService
         return decimal.TryParse(digits, out var d) ? d : 0;
     }
 
+    private static readonly JsonSerializerOptions CardJson = new(JsonSerializerDefaults.Web)
+    {
+        NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString,
+    };
+
+    /// <summary>Đọc <c>InvoicesJson</c>: null khi trường trống (form cũ / nhập tay), danh sách (có thể rỗng) khi có; lỗi cú pháp trả <paramref name="error"/>.</summary>
+    private static List<WigoInvoiceInput>? ParseInvoiceCards(string? json, out string? error)
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            var list = JsonSerializer.Deserialize<List<WigoInvoiceInput>>(json, CardJson);
+            if (list != null && list.All(c => c != null)) return list;
+        }
+        catch (JsonException) { /* rơi xuống báo lỗi */ }
+        error = "Dữ liệu hóa đơn không hợp lệ, vui lòng tải lại trang và thử lại.";
+        return null;
+    }
+
     public async Task<(bool Success, string? Error, int ExpenseId)> SubmitAsync(WigoSubmitInput input, string? userId)
     {
-        var transfer = (input.TransferFiles ?? new()).ToList();
-        var invoice = (input.InvoiceFiles ?? new()).ToList();
+        var transfer = (input.TransferFiles ?? new()).Where(f => f.Length > 0).ToList();
+        var invoice = (input.InvoiceFiles ?? new()).Where(f => f.Length > 0).ToList();
+        var cards = ParseInvoiceCards(input.InvoicesJson, out var cardsError);
+        if (cardsError != null) return (false, cardsError, 0);
         // Nháp trên server: ảnh đã lưu nháp được chuyển thành chứng từ y như vừa tải lên, rồi nháp bị xóa khi gửi thành công.
         using var draftUploads = input.DraftId != null && !string.IsNullOrEmpty(userId)
             ? await _drafts.OpenForSubmitAsync(input.DraftId.Value, userId, input.ProjectId) : null;
         if (draftUploads != null && !input.NoEvidence) // nhập tay không đính ảnh: bỏ ảnh còn trong nháp
         {
-            transfer.AddRange(draftUploads.Transfer);
-            invoice.AddRange(draftUploads.Invoice);
+            // Ảnh nháp mà form không còn dùng (thẻ hóa đơn / ảnh chuyển khoản đã xóa hoặc đổi) bị bỏ; file đã gửi kèm trong form được ưu tiên.
+            var wantedInvoice = cards?.Select(c => (c.Sha256 ?? "").Trim().ToLowerInvariant()).ToHashSet();
+            var wantedTransfer = string.IsNullOrWhiteSpace(input.TransferHashes) ? null
+                : input.TransferHashes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(h => h.ToLowerInvariant()).ToHashSet();
+            async Task AppendAsync(List<IFormFile> target, IEnumerable<IFormFile> fromDraft, HashSet<string>? wanted)
+            {
+                var have = new HashSet<string>();
+                foreach (var f in target) have.Add(await CachedOcrService.Sha256HexAsync(f));
+                foreach (var f in fromDraft)
+                {
+                    var h = await CachedOcrService.Sha256HexAsync(f);
+                    if (wanted != null && !wanted.Contains(h)) continue;
+                    if (have.Add(h)) target.Add(f);
+                }
+            }
+            await AppendAsync(transfer, draftUploads.Transfer, wantedTransfer);
+            await AppendAsync(invoice, draftUploads.Invoice, wantedInvoice);
         }
-        var result = await SubmitCoreAsync(input, userId, transfer, invoice);
+        var result = await SubmitCoreAsync(input, userId, transfer, invoice, cards);
         // Đóng các file nháp đang mở TRƯỚC khi xóa thư mục nháp (Windows không xóa được file còn mở).
         draftUploads?.Dispose();
         if (result.Success && draftUploads != null)
@@ -566,7 +612,7 @@ public class WigoUiService : IWigoUiService
     private const int MaxFilesPerKind = 20;
 
     private async Task<(bool Success, string? Error, int ExpenseId)> SubmitCoreAsync(WigoSubmitInput input, string? userId,
-        List<IFormFile> transfer, List<IFormFile> invoice)
+        List<IFormFile> transfer, List<IFormFile> invoice, List<WigoInvoiceInput>? cards)
     {
         var project = await _ctx.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == input.ProjectId);
         if (project == null) return (false, "Dự án không tồn tại.", 0);
@@ -580,14 +626,45 @@ public class WigoUiService : IWigoUiService
         }
         else if (transfer.Count + invoice.Count == 0) return (false, "Bạn cần tải ít nhất một chứng từ để tiếp tục.", 0);
 
-        // Kiểm tra cứng (1w9) trước khi lưu file, để lần gửi lỗi không để lại file mồ côi.
-        var amount = ParseMoney(input.Amount);
-        if (amount <= 0) return (false, "Số tiền phải lớn hơn 0.", 0);
-        if ((ParseDate(input.TransactionDate) ?? NowLocal().Date).Date > NowLocal().Date.AddDays(1))
-            return (false, "Ngày giao dịch không được ở tương lai.", 0);
-
         if (invoice.Count > MaxFilesPerKind || transfer.Count > MaxFilesPerKind)
             return (false, "Mỗi giao dịch tối đa 20 hóa đơn và 20 ảnh chuyển khoản.", 0);
+
+        // 1w23: mỗi file hóa đơn là một thẻ; thứ tự thẻ (InvoicesJson) là thứ tự hóa đơn. Khớp thẻ với file theo SHA-256 do SERVER tính.
+        var multi = !noEvidence && cards != null && (cards.Count > 0 || invoice.Count > 0);
+        var ordered = new List<(WigoInvoiceInput Card, IFormFile File, DateTime? Date, decimal Amount)>();
+        decimal amount;
+        if (multi)
+        {
+            if (cards!.Count != invoice.Count)
+                return (false, "Danh sách hóa đơn không khớp với file đã tải lên, vui lòng tải lại trang và thử lại.", 0);
+            var byHash = new Dictionary<string, IFormFile>();
+            foreach (var f in invoice)
+                if (!byHash.TryAdd(await CachedOcrService.Sha256HexAsync(f), f))
+                    return (false, "Có hai file hóa đơn giống hệt nhau, vui lòng bỏ bớt một file.", 0);
+            var today = NowLocal().Date;
+            var n = 0;
+            foreach (var card in cards)
+            {
+                n++;
+                if (!byHash.Remove((card.Sha256 ?? "").Trim().ToLowerInvariant(), out var file))
+                    return (false, $"Hóa đơn {n} không khớp với file đã tải lên, vui lòng tải lại trang và thử lại.", 0);
+                var cardAmount = Math.Round(card.Amount ?? 0);
+                if (cardAmount <= 0) return (false, $"Hóa đơn {n}: số tiền phải lớn hơn 0.", 0);
+                var date = ParseDate(card.InvoiceDate);
+                if ((date ?? today).Date > today.AddDays(1)) return (false, $"Hóa đơn {n}: ngày hóa đơn không được ở tương lai.", 0);
+                ordered.Add((card, file, date, cardAmount));
+            }
+            amount = ordered.Sum(o => o.Amount);
+            invoice = ordered.Select(o => o.File).ToList();
+        }
+        else
+        {
+            // Kiểm tra cứng (1w9) trước khi lưu file, để lần gửi lỗi không để lại file mồ côi.
+            amount = ParseMoney(input.Amount);
+            if (amount <= 0) return (false, "Số tiền phải lớn hơn 0.", 0);
+            if ((ParseDate(input.TransactionDate) ?? NowLocal().Date).Date > NowLocal().Date.AddDays(1))
+                return (false, "Ngày giao dịch không được ở tương lai.", 0);
+        }
 
         var savedFiles = await SaveFilesDetailedAsync(transfer.Concat(invoice));
         var urls = savedFiles.Select(x => x.Url).Distinct().ToList();
@@ -601,15 +678,47 @@ public class WigoUiService : IWigoUiService
 
         var txDate = ParseDate(input.TransactionDate) ?? NowLocal().Date;
         if (TimeSpan.TryParse(input.TransactionTime, out var time)) txDate = txDate.Date + time;
+        if (multi) // ngày giao dịch = ngày muộn nhất trong các hóa đơn có ghi ngày (không hóa đơn nào có ngày thì lấy hôm nay)
+            txDate = ordered.Where(o => o.Date != null).Select(o => o.Date!.Value).DefaultIfEmpty(NowLocal().Date).Max();
 
         var subtotal = ParseMoney(input.Subtotal);
         var discount = ParseMoney(input.DiscountAmount);
         var discountNote = string.IsNullOrWhiteSpace(input.DiscountNote) ? null : input.DiscountNote.Trim();
         if (discountNote != null && discountNote.Length > 200) discountNote = discountNote[..200];
 
-        var ocrData = OcrComparison.Build(ocrFiles, amount, ParseDate(input.TransactionDate), input.Vendor, input.InvoiceNumber,
-            noEvidence ? null : (input.OcrEditedFields ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), DateTime.UtcNow,
-            discount > 0 ? discount : null);
+        // Cầu nối (1w23): các quy tắc bất thường vẫn đọc OcrData của giao dịch. Một hóa đơn: dựng như trước (hóa đơn + ảnh chuyển khoản, so với số liệu thẻ đó).
+        // Nhiều hóa đơn: để null để không báo lệch giả (so số tiền / món cấp giao dịch với một file); đối chiếu theo từng hóa đơn nằm ở OcrData của mỗi ExpenseInvoice.
+        OcrData? ocrData;
+        if (multi)
+        {
+            if (ordered.Count == 1)
+            {
+                var c = ordered[0].Card;
+                ocrData = OcrComparison.Build(ocrFiles, ordered[0].Amount, ordered[0].Date, c.Vendor, c.InvoiceNumber,
+                    c.EditedFields, DateTime.UtcNow, c.DiscountAmount > 0 ? c.DiscountAmount : null);
+            }
+            else ocrData = null;
+        }
+        else
+            ocrData = OcrComparison.Build(ocrFiles, amount, ParseDate(input.TransactionDate), input.Vendor, input.InvoiceNumber,
+                noEvidence ? null : (input.OcrEditedFields ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), DateTime.UtcNow,
+                discount > 0 ? discount : null);
+
+        // Cột hóa đơn cũ trên Expense (cầu nối tới batch 3): hóa đơn đầu tiên cho nơi mua / số HĐ; món gộp chỉ khi MỌI hóa đơn đều có món
+        // (một số hóa đơn có món, số khác không thì tổng món lệch tổng tiền giả); tạm tính cộng chỉ khi mọi hóa đơn đều có.
+        string? bridgeVendor = input.Vendor?.Trim(), bridgeNumber = input.InvoiceNumber?.Trim(), bridgeItems = input.ItemsJson;
+        if (multi)
+        {
+            var firstCard = ordered[0].Card;
+            bridgeVendor = firstCard.Vendor?.Trim();
+            bridgeNumber = firstCard.InvoiceNumber?.Trim();
+            var itemLists = ordered.Select(o => CardItems(o.Card)).ToList();
+            bridgeItems = itemLists.All(l => l.Count > 0) ? JsonSerializer.Serialize(itemLists.SelectMany(l => l), CardJson) : null;
+            subtotal = ordered.All(o => o.Card.Subtotal > 0) ? ordered.Sum(o => Math.Round(o.Card.Subtotal!.Value)) : 0;
+            discount = ordered.Sum(o => o.Card.DiscountAmount > 0 ? Math.Round(o.Card.DiscountAmount!.Value) : 0);
+            discountNote = ordered.Select(o => o.Card.DiscountNote?.Trim()).FirstOrDefault(n => !string.IsNullOrEmpty(n));
+            if (discountNote != null && discountNote.Length > 200) discountNote = discountNote[..200];
+        }
 
         var expense = new Expense
         {
@@ -621,11 +730,11 @@ public class WigoUiService : IWigoUiService
             SubmitterName = input.SubmitterName?.Trim(),
             PayerName = input.PayerName?.Trim(),
             Activity = input.Activity,
-            Vendor = input.Vendor?.Trim(),
-            InvoiceNumber = input.InvoiceNumber?.Trim(),
+            Vendor = bridgeVendor,
+            InvoiceNumber = bridgeNumber,
             Category = input.Category?.Trim(),
             FundingSourceName = input.FundingSource?.Trim(),
-            ItemsJson = input.ItemsJson,
+            ItemsJson = bridgeItems,
             Subtotal = subtotal > 0 ? subtotal : null,
             DiscountAmount = discount > 0 ? discount : null,
             DiscountNote = discount > 0 || discountNote != null ? discountNote : null,
@@ -649,7 +758,39 @@ public class WigoUiService : IWigoUiService
         var savedInvoices = savedFiles.Skip(transfer.Count(f => f.Length > 0)).ToList();
         var hasInvoiceData = !string.IsNullOrWhiteSpace(input.Vendor) || !string.IsNullOrWhiteSpace(input.InvoiceNumber)
             || !string.IsNullOrWhiteSpace(input.ItemsJson) || subtotal > 0 || discount > 0;
-        if (!noEvidence && (savedInvoices.Count > 0 || (hasInvoiceData && !isIncome)))
+        if (multi)
+        {
+            for (var i = 0; i < ordered.Count; i++)
+            {
+                var (card, _, date, cardAmount) = ordered[i];
+                var saved = savedInvoices[i];
+                var cardItems = CardItems(card);
+                var cardDiscount = card.DiscountAmount > 0 ? Math.Round(card.DiscountAmount!.Value) : (decimal?)null;
+                var cardNote = string.IsNullOrWhiteSpace(card.DiscountNote) ? null : Truncate(card.DiscountNote.Trim(), 200);
+                // OcrData dựng phía server từ bộ đệm OCR theo SHA-256 của file hóa đơn này (không tin kết quả OCR do trình duyệt gửi).
+                var cardOcr = OcrComparison.Build(ocrFiles.Where(o => o.Kind == "invoice" && o.Sha256 == saved.Hash).ToList(), cardAmount, date,
+                    card.Vendor, card.InvoiceNumber, card.EditedFields, DateTime.UtcNow, cardDiscount);
+                expense.Invoices.Add(new ExpenseInvoice
+                {
+                    SortOrder = i,
+                    FileUrl = saved.Url,
+                    FileSha256 = saved.Hash,
+                    FileName = Truncate(Path.GetFileName(saved.File.FileName), 260),
+                    Vendor = Truncate(card.Vendor?.Trim(), 200),
+                    TaxCode = Truncate(card.TaxCode?.Trim(), 20),
+                    InvoiceSymbol = Truncate(card.InvoiceSymbol?.Trim(), 20),
+                    InvoiceNumber = Truncate(card.InvoiceNumber?.Trim(), 100),
+                    InvoiceDate = date,
+                    ItemsJson = cardItems.Count > 0 ? JsonSerializer.Serialize(cardItems, CardJson) : null,
+                    Subtotal = card.Subtotal > 0 ? Math.Round(card.Subtotal!.Value) : null,
+                    DiscountAmount = cardDiscount,
+                    DiscountNote = cardDiscount != null || cardNote != null ? cardNote : null,
+                    Amount = cardAmount,
+                    OcrData = cardOcr == null ? null : OcrComparison.Serialize(cardOcr),
+                });
+            }
+        }
+        else if (!noEvidence && (savedInvoices.Count > 0 || (hasInvoiceData && !isIncome)))
         {
             var first = savedInvoices.FirstOrDefault();
             var invoiceOcr = OcrComparison.Build(ocrFiles.Where(o => o.Kind == "invoice").ToList(), amount, ParseDate(input.TransactionDate), input.Vendor, input.InvoiceNumber,

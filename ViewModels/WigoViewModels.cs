@@ -106,6 +106,8 @@ public class WigoExpense
     public string Title { get; set; } = string.Empty;
     public string Submitter { get; set; } = string.Empty;
     public string Payer { get; set; } = string.Empty;
+    /// <summary>Hoạt động người nộp chọn khi gửi; null khi không có.</summary>
+    public string? Activity { get; set; }
     /// <summary>Always positive (the React app keeps sign in <see cref="IsIncome"/>).</summary>
     public decimal Amount { get; set; }
     public bool IsIncome { get; set; }
@@ -407,4 +409,36 @@ public class WigoSubmitInput
     public Guid? DraftId { get; set; }
     /// <summary>Các trường AI đã điền mà người nộp sửa lại (amount,date,vendor,invoiceNumber; cách nhau dấu phẩy). Chỉ để hiển thị.</summary>
     public string? OcrEditedFields { get; set; }
+    /// <summary>
+    /// 1w23: mảng JSON, mỗi phần tử một thẻ hóa đơn { sha256, vendor, taxCode, invoiceSymbol, invoiceNumber, invoiceDate (yyyy-MM-dd), amount, subtotal,
+    /// discountAmount, discountNote, items:[{name,quantity,unitPrice}], editedFields:[...] }. Thứ tự mảng là thứ tự hóa đơn; mỗi phần tử khớp đúng một file
+    /// hóa đơn theo SHA-256 do server tính. Rỗng khi nhập tay (không có chứng từ) hoặc khi không có hóa đơn (chỉ ảnh chuyển khoản).
+    /// </summary>
+    public string? InvoicesJson { get; set; }
+    /// <summary>SHA-256 các ảnh chuyển khoản của form (cách nhau dấu phẩy); ảnh chuyển khoản trong nháp không nằm trong danh sách này bị bỏ (ảnh đã xóa khỏi form). "none" = form không còn ảnh nào; null = form cũ (giữ hết ảnh nháp).</summary>
+    public string? TransferHashes { get; set; }
+}
+
+/// <summary>Một thẻ hóa đơn trong <see cref="WigoSubmitInput.InvoicesJson"/>.</summary>
+public class WigoInvoiceInput
+{
+    public string? Sha256 { get; set; }
+    public string? Vendor { get; set; }
+    public string? TaxCode { get; set; }
+    public string? InvoiceSymbol { get; set; }
+    public string? InvoiceNumber { get; set; }
+    public string? InvoiceDate { get; set; }
+    public decimal? Amount { get; set; }
+    public decimal? Subtotal { get; set; }
+    public decimal? DiscountAmount { get; set; }
+    public string? DiscountNote { get; set; }
+    public List<WigoInvoiceItemInput>? Items { get; set; }
+    public List<string>? EditedFields { get; set; }
+}
+
+public class WigoInvoiceItemInput
+{
+    public string? Name { get; set; }
+    public decimal? Quantity { get; set; }
+    public decimal? UnitPrice { get; set; }
 }

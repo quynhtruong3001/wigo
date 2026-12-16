@@ -131,7 +131,7 @@ public class ExpensesController : Controller
 
     [HttpGet]
     [AllowAnonymous]
-    public async Task<IActionResult> Create(int? projectId, Guid? draftId)
+    public async Task<IActionResult> Create(int? projectId, Guid? draftId, string? type, string? activity, string? purpose, string? payer, string? fundingSource)
     {
         if (RequireMember() is { } login) return login;
         projectId ??= await _ui.DefaultProjectIdAsync();
@@ -144,6 +144,19 @@ public class ExpensesController : Controller
                 this.Toast("Không tìm thấy bản nháp", "Bản nháp đã được gửi, xóa hoặc quá hạn lưu. Bạn có thể nhập giao dịch mới.", "warning");
             else
                 ViewData["DraftId"] = draft.Id;
+        }
+        // "Nộp giao dịch tiếp theo": điền sẵn từ giao dịch trước; giá trị lạ bị bỏ (loại phải là chi/thu, nguồn phải thuộc dự án), chữ tự do cắt 200 ký tự.
+        if (draftId == null)
+        {
+            string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : (v.Trim().Length > 200 ? v.Trim()[..200] : v.Trim());
+            ViewData["Prefill"] = new
+            {
+                type = type is "chi" or "thu" ? type : null,
+                activity = Clean(activity),
+                purpose = Clean(purpose),
+                payer = Clean(payer),
+                fundingSource = project.FundingSources.Any(f => f.Name == fundingSource) ? fundingSource : null,
+            };
         }
         ViewData["MemberName"] = await CurrentMemberNameAsync();
         // Model OCR mặc định có đọc được PDF không (PdfInput=none thì PDF phải nhập tay): form hiển thị gợi ý.
@@ -202,19 +215,20 @@ public class ExpensesController : Controller
             ? null
             : Unauthorized(new { success = false, message = "Vui lòng đăng nhập để lưu nháp." });
 
-    /// <summary>Tạo/cập nhật nháp. Form: draftId?, projectId, formJson, files[] kèm slots[] cùng thứ tự (transfer | invoice).</summary>
+    /// <summary>Tạo/cập nhật nháp. Form: draftId?, projectId, formJson, files[] kèm slots[] cùng thứ tự (transfer | invoice); pruneFiles=true + keep[] (tên file nháp còn dùng) thì file nháp cũ không nằm trong keep bị xóa.</summary>
     [HttpPost]
     [AllowAnonymous]
     [ValidateAntiForgeryToken]
     [RequestSizeLimit(60_000_000)]
-    public async Task<IActionResult> SaveDraft(Guid? draftId, int projectId, string? formJson, List<IFormFile>? files, List<string>? slots)
+    public async Task<IActionResult> SaveDraft(Guid? draftId, int projectId, string? formJson, List<IFormFile>? files, List<string>? slots, List<string>? keep, bool pruneFiles = false)
     {
         if (DraftAuthGuard() is { } denied) return denied;
         var project = await _ui.GetProjectAsync(projectId);
         if (project == null) return NotFound(new { success = false, message = "Dự án không tồn tại." });
         if (!project.SubmissionsOpen) return Conflict(new { success = false, message = "Dự án đã dừng nhận chứng từ." });
         var uploads = (files ?? new()).Select((f, i) => (File: f, Slot: slots?.ElementAtOrDefault(i) ?? "invoice")).ToList();
-        var (draft, added, error) = await _drafts.SaveAsync(draftId, projectId, UserId()!, string.IsNullOrWhiteSpace(formJson) ? "{}" : formJson, uploads, HttpContext.RequestAborted);
+        var (draft, added, error) = await _drafts.SaveAsync(draftId, projectId, UserId()!, string.IsNullOrWhiteSpace(formJson) ? "{}" : formJson, uploads,
+            pruneFiles ? (keep ?? new()) : null, HttpContext.RequestAborted);
         if (draft == null)
             return error == ExpenseDraftService.DraftGone ? NotFound(new { success = false, gone = true, message = error }) : BadRequest(new { success = false, message = error });
         return Ok(new

@@ -203,6 +203,8 @@ public class RouterAiService : IRouterAiService
                   "suggestedType": "chi" or "thu",
                   "invoiceNumber": "string or null",
                   "invoiceConfidence": 0-100,
+                  "taxCode": "string or null",
+                  "invoiceSymbol": "string or null",
                   "transactionTime": "HH:mm or null",
                   "items": [ { "name": "string", "quantity": integer, "unitPrice": number } ]
                 }
@@ -210,6 +212,8 @@ public class RouterAiService : IRouterAiService
                 (the line such as "Tổng thanh toán", "Khách phải trả", "Thành tiền sau giảm"). It is NOT the pre-discount goods total.
                 "subtotal" is the total BEFORE discount ("Tiền hàng", "Tạm tính", "Cộng tiền hàng"); use null if the receipt has no such line.
                 "discount" is the total discount / promotion amount as a positive number with a short description (e.g. "Giảm 10%", "Khuyến mãi"); use null when the receipt has no discount.
+                "taxCode" is the seller's tax code ("Mã số thuế" / MST of the seller, digits only, optionally with a branch suffix); null when absent.
+                "invoiceSymbol" is the invoice series / symbol ("Ký hiệu hóa đơn" / "Ký hiệu", e.g. 1C24TAA); null when absent.
                 Do not include markdown code fences.
                 """;
 
@@ -286,6 +290,8 @@ public class RouterAiService : IRouterAiService
 
             string? invoice = root.TryGetProperty("invoiceNumber", out var inv) && inv.ValueKind == JsonValueKind.String ? inv.GetString() : null;
             int iConf = ReadConfidence(root, "invoiceConfidence", 0);
+            string? taxCode = root.TryGetProperty("taxCode", out var tc) && tc.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(tc.GetString()) ? tc.GetString()!.Trim() : null;
+            string? invoiceSymbol = root.TryGetProperty("invoiceSymbol", out var isy) && isy.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(isy.GetString()) ? isy.GetString()!.Trim() : null;
             string? txTime = root.TryGetProperty("transactionTime", out var tt) && tt.ValueKind == JsonValueKind.String ? tt.GetString() : null;
             decimal? subtotal = ReadMoney(root, "subtotal");
             decimal? discountAmount = null;
@@ -348,6 +354,8 @@ public class RouterAiService : IRouterAiService
                 Subtotal: subtotal,
                 DiscountAmount: discountAmount,
                 DiscountNote: discountNote,
+                TaxCode: taxCode,
+                InvoiceSymbol: invoiceSymbol,
                 ModelKey: model.ModelKey, ModelId: model.ModelId, ElapsedMs: stopwatch.ElapsedMilliseconds,
                 InputTokens: inputTokens, OutputTokens: outputTokens, EstimatedCostUsd: estimatedCostUsd
             );

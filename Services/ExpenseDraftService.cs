@@ -28,9 +28,12 @@ public sealed class DraftUploads : IDisposable
 
 public interface IExpenseDraftService
 {
-    /// <summary>Tạo hoặc cập nhật nháp (theo id + chủ nháp) và thêm file mới; trả lỗi tiếng Việt khi vượt giới hạn.</summary>
+    /// <summary>
+    /// Tạo hoặc cập nhật nháp (theo id + chủ nháp) và thêm file mới; trả lỗi tiếng Việt khi vượt giới hạn.
+    /// <paramref name="keepNames"/> khác null: file nháp cũ có tên không nằm trong danh sách bị xóa khỏi nháp và khỏi đĩa (thẻ hóa đơn / ảnh chuyển khoản đã xóa hoặc đổi); null = giữ hết.
+    /// </summary>
     Task<(ExpenseDraft? Draft, List<DraftFile> Added, string? Error)> SaveAsync(Guid? id, int projectId, string userId, string formJson,
-        IReadOnlyList<(IFormFile File, string Slot)> newFiles, CancellationToken ct = default);
+        IReadOnlyList<(IFormFile File, string Slot)> newFiles, IReadOnlyCollection<string>? keepNames = null, CancellationToken ct = default);
     Task<ExpenseDraft?> GetAsync(Guid id, string userId);
     Task<List<DraftSummary>> ListMineAsync(string userId, int? projectId = null);
     Task<bool> DeleteAsync(Guid id, string userId);
@@ -77,7 +80,7 @@ public class ExpenseDraftService : IExpenseDraftService
     }
 
     public async Task<(ExpenseDraft? Draft, List<DraftFile> Added, string? Error)> SaveAsync(Guid? id, int projectId, string userId,
-        string formJson, IReadOnlyList<(IFormFile File, string Slot)> newFiles, CancellationToken ct = default)
+        string formJson, IReadOnlyList<(IFormFile File, string Slot)> newFiles, IReadOnlyCollection<string>? keepNames = null, CancellationToken ct = default)
     {
         var added = new List<DraftFile>();
         if (string.IsNullOrEmpty(userId)) return (null, added, "Cần đăng nhập để lưu nháp.");
@@ -105,6 +108,8 @@ public class ExpenseDraftService : IExpenseDraftService
         }
 
         var files = ParseFiles(draft);
+        var dropped = keepNames == null ? new List<DraftFile>() : files.Where(f => !keepNames.Contains(f.Name)).ToList();
+        if (dropped.Count > 0) files.RemoveAll(f => dropped.Contains(f));
         var total = files.Sum(f => f.Size);
         foreach (var (file, slot) in newFiles)
         {
@@ -143,6 +148,8 @@ public class ExpenseDraftService : IExpenseDraftService
         draft.UpdatedAt = DateTime.UtcNow;
         if (isNew) _db.ExpenseDrafts.Add(draft);
         await _db.SaveChangesAsync(ct);
+        // Xóa file đĩa của ảnh đã bỏ khỏi nháp chỉ SAU khi bản ghi đã lưu, để lỗi giữa chừng không làm nháp trỏ vào file đã mất.
+        foreach (var d in dropped) TryDelete(Path.Combine(folder, d.Name));
         return (draft, added, null);
     }
 

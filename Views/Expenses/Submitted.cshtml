@@ -21,7 +21,12 @@
                 <div class="flex gap-3"><i data-lucide="link-2" class="mt-0.5 size-[18px] shrink-0 text-primary"></i><div><p class="text-sm font-semibold text-brand-ink">Đường dẫn theo dõi</p><p class="mt-1 text-xs leading-5 text-muted-foreground">Dùng để xem trạng thái và bổ sung chứng từ.</p></div></div>
                 <div class="mt-3 flex"><input value="@trackingUrl" readonly class="input rounded-r-none font-mono text-xs md:text-sm" /><button type="button" class="btn btn-outline h-11 rounded-l-none border-l-0" data-url="@trackingUrl" onclick="try { navigator.clipboard.writeText(this.dataset.url); } catch (e) {} wigoToast('Đã sao chép đường dẫn theo dõi', 'Chỉ người có đường dẫn mới truy cập được.', 'success')"><i data-lucide="copy"></i> Sao chép</button></div>
             </div>
-            <div class="mt-6 grid gap-2 sm:grid-cols-2"><a asp-action="Create" asp-route-projectId="@Model.Project.Id" class="btn btn-outline btn-lg"><i data-lucide="plus"></i> Nộp giao dịch khác</a><a asp-action="MyExpenses" asp-route-projectId="@Model.Project.Id" class="btn btn-primary btn-lg">Giao dịch của tôi <i data-lucide="arrow-right"></i></a></div>
+            <div class="mt-6 grid gap-2 sm:grid-cols-2">
+                <a asp-action="Create" asp-route-projectId="@Model.Project.Id" asp-route-activity="@e.Activity" asp-route-purpose="@(e.Title == "Giao dịch" ? null : e.Title)" asp-route-payer="@(e.Payer == "—" ? null : e.Payer)" asp-route-fundingSource="@(e.FundingSource == "—" ? null : e.FundingSource)" asp-route-type="@(e.IsIncome ? "thu" : "chi")" class="btn btn-outline btn-lg sm:col-span-2" title="Giữ sẵn dự án, hoạt động, người thanh toán và nguồn tài trợ"><i data-lucide="copy-plus"></i> Nộp giao dịch tiếp theo</a>
+                <a asp-action="Create" asp-route-projectId="@Model.Project.Id" class="btn btn-outline btn-lg"><i data-lucide="plus"></i> Nộp giao dịch khác</a>
+                <a asp-action="MyExpenses" asp-route-projectId="@Model.Project.Id" class="btn btn-primary btn-lg">Giao dịch của tôi <i data-lucide="arrow-right"></i></a>
+            </div>
+            <p class="mt-2 text-center text-xs text-muted-foreground">"Nộp giao dịch tiếp theo" giữ sẵn dự án, hoạt động, người thanh toán và nguồn tài trợ.</p>
         </section>
     </div>
 </main>

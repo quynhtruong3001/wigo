@@ -30,7 +30,9 @@ public record OcrExtractionResult(
     int? InputTokens = null,
     int? OutputTokens = null,
     decimal? EstimatedCostUsd = null,
-    string? ErrorKind = null
+    string? ErrorKind = null,
+    string? TaxCode = null,
+    string? InvoiceSymbol = null
 );
 
 /// <summary>Phân loại lỗi OCR: api (gọi dịch vụ thất bại), parse (không đọc được phản hồi), config (thiếu cấu hình / không phải ảnh).</summary>
