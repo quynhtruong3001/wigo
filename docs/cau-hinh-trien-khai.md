@@ -15,13 +15,17 @@ Mọi khóa được đọc qua `IConfiguration` (file `appsettings*.json`, bi�
 | `Wigo:ForceHttps` | `Program.cs` | `true` ở Development, `false` ở môi trường khác | Bật `UseHttpsRedirection`; ngoài Development bật thêm `UseHsts`. Comment trong code: để mặc định tắt vì host chưa có SSL, bật khi đã có chứng chỉ. |
 | `Wigo:Organization` | `Program.cs` | `WIGO` | Tên tổ chức khai báo cho giấy phép EPPlus phi thương mại. Chỉ dùng khi `EPPlus:ExcelPackage:License` trống. |
 | `EPPlus:ExcelPackage:License` | `Program.cs` | Trống | Trống: code chọn giấy phép phi thương mại (`SetNonCommercialOrganization`) để EPPlus 8 chịu tạo file Excel. Có giá trị: code không đặt giấy phép nào, để thư viện tự xử lý giá trị này. Chọn đúng loại giấy phép cho tổ chức của bạn. |
-| `RouterAi:BaseUrl` | `RouterAiService` | `https://generativelanguage.googleapis.com/v1beta/openai` | Gốc URL của API kiểu OpenAI; code gọi `{BaseUrl}/chat/completions`. Một mặc định duy nhất (endpoint tương thích OpenAI của Gemini) cho cả OCR và hỏi đáp có ảnh. Giá trị trống được coi như chưa đặt. |
-| `RouterAi:ApiKey` | `RouterAiService` | Trống | Khóa API. Trống hoặc bằng `YOUR_ROUTER_AI_API_KEY` thì OCR chạy chế độ nhập thủ công, và hỏi đáp có ảnh trả về tóm tắt số liệu thay vì gọi AI. Cả hai nhánh đều bỏ dấu nháy và tiền tố `Bearer ` nếu có. |
-| `RouterAi:VisionModel` | `RouterAiService` | `gemini-3.8-flash` | Model cho OCR và hỏi đáp có ảnh. |
+| `RouterAi:BaseUrl` | `RouterAiService`, `OcrModelCatalog` | `https://generativelanguage.googleapis.com/v1beta/openai` | Gốc URL API kiểu OpenAI của cấu hình cũ; gọi `{BaseUrl}/chat/completions` cho chat và OCR khi dùng legacy. Giá trị trống được coi như chưa đặt. |
+| `RouterAi:ApiKey` | `RouterAiService`, `OcrModelCatalog` | Trống | Khóa API cấu hình cũ. Trống hoặc bằng `YOUR_ROUTER_AI_API_KEY` thì OCR legacy nhập thủ công, hỏi đáp có ảnh trả tóm tắt số liệu. Bỏ dấu nháy và tiền tố `Bearer ` nếu có. |
+| `RouterAi:VisionModel` | `RouterAiService`, `OcrModelCatalog` | `gemini-3.8-flash` | Model OCR legacy và hỏi đáp có ảnh; mặc định OCR trong DB không đổi model chat. |
 | `RouterAi:ChatModel` | `RouterAiService` | `gemini-3.8-flash` | Model cho hỏi đáp không ảnh trong `AskWigoAsync`. Hiện không có đường gọi nào dùng nhánh này (câu hỏi chữ do `LedgerQuery` trả lời), nên khóa chưa có tác dụng. |
 | `RouterAi:TimeoutSeconds` | `Program.cs` | `60` | Thời gian chờ tối đa cho mỗi lệnh gọi AI (HttpClient tên `RouterAi`). Quá hạn thì OCR chuyển sang nhập thủ công và ghi cảnh báo vào log. |
 | `RouterAi:JsonMode` | `RouterAiService` | `true` | Thêm `response_format: json_object` vào yêu cầu OCR. Đặt `false` nếu nhà cung cấp không hỗ trợ tham số này. |
 | `RouterAi:OcrPerMinute` | `Program.cs` | `10` | Số lần gọi `ExtractOcr` / `ExtractOcrBatch` tối đa mỗi phút cho mỗi tài khoản (cửa sổ cố định 1 phút); vượt quá trả HTTP 429. |
+| `RouterAi:Providers:<tên>:BaseUrl` | `OcrModelCatalog` | Bắt buộc cho provider | URL API tương thích OpenAI, bỏ khoảng trắng và dấu `/` cuối. Tên provider không phân biệt hoa thường. |
+| `RouterAi:Providers:<tên>:ApiKey` | `OcrModelCatalog` | Trống | Chuẩn hóa giống khóa cũ; trống hoặc `YOUR_ROUTER_AI_API_KEY` thì chuyển sang nhập thủ công. |
+| `RouterAi:Providers:<tên>:JsonMode` | `OcrModelCatalog` | `true` | Mặc định gửi `response_format: json_object` cho model thuộc provider. |
+| `RouterAi:OcrModels` | `OcrModelCatalog` | Danh sách rỗng | Mỗi phần tử gồm `Key` duy nhất (không phân biệt hoa thường), `Name` (mặc định Key), `Provider`, `ModelId`, `InputPricePerMillion` / `OutputPricePerMillion` (USD/1 triệu token, mặc định 0), `ReasoningEffort` (tùy chọn), `JsonMode` (null: theo provider; false: không gửi response_format). Thiếu Key/ModelId, provider không hợp lệ hoặc trùng Key sẽ bị bỏ qua và ghi cảnh báo. |
 | `Sms:Provider` | `Program.cs` | `Log` | `Esms`, `Twilio` hoặc `Log` (không phân biệt hoa thường; giá trị khác là `Log`). Chọn `ISmsSender`. |
 | `Sms:OtpTemplate` | `MemberOtpService` | `Ma xac thuc WIGO cua ban la {code}. Ma co hieu luc trong 5 phut. Khong chia se ma nay cho bat ky ai.` | Nội dung SMS, `{code}` được thay bằng mã. |
 | `Sms:ShowCodeOnScreen` | `MemberOtpService` | `false` | Với provider `Log`, hiện mã trên trang đăng nhập (luôn hiện ở Development). |
@@ -33,6 +37,8 @@ Mọi khóa được đọc qua `IConfiguration` (file `appsettings*.json`, bi�
 | `Sms:Twilio:MessagingServiceSid`, `Sms:Twilio:From` | `TwilioSmsSender` | Trống | Dùng `MessagingServiceSid` nếu có, ngược lại dùng số gửi `From`. |
 
 Toàn bộ nhóm `Sms:*` hiện không có hiệu lực vì đăng nhập bằng số điện thoại chưa có bước OTP (xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#đăng-nhập-bằng-số-điện-thoại-thành-viên)).
+
+OCR chọn model được chỉ định cho lần gọi nếu có; luồng nộp chứng từ dùng khóa `Ocr:DefaultModel` trong bảng `AppSettings`. Khóa DB hợp lệ → model trong danh mục; không có hoặc khóa cũ không còn hợp lệ → `RouterAi:VisionModel` và provider cấu hình cũ. Khóa chỉ định tường minh không hợp lệ trả kết quả nhập thủ công. Admin đổi mặc định tại `/OcrLab` không cần triển khai lại; provider thiếu khóa API vẫn được chọn nhưng OCR chuyển sang nhập thủ công. Chat giữ nguyên cấu hình cũ. Đổi khóa API trên production vẫn phải cập nhật secret `APPSETTINGS_PRODUCTION` và triển khai cấu hình.
 
 Các khóa có thể có mặt trong file cấu hình thật nhưng code ứng dụng không đọc:
 
@@ -64,9 +70,17 @@ Mẫu `appsettings.Development.json`:
   },
   "RouterAi": {
     "BaseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
-    "ApiKey": "YOUR_ROUTER_AI_API_KEY",
+    "ApiKey": "",
     "VisionModel": "gemini-3.8-flash",
-    "ChatModel": "gemini-3.8-flash"
+    "ChatModel": "gemini-3.8-flash",
+    "JsonMode": true,
+    "Providers": {
+      "google": { "BaseUrl": "https://generativelanguage.googleapis.com/v1beta/openai", "ApiKey": "", "JsonMode": true },
+      "openrouter": { "BaseUrl": "https://openrouter.ai/api/v1", "ApiKey": "", "JsonMode": true }
+    },
+    "OcrModels": [
+      { "Key": "gemini-3.8-flash", "Name": "Gemini 3.8 Flash", "Provider": "google", "ModelId": "gemini-3.8-flash", "InputPricePerMillion": 0.75, "OutputPricePerMillion": 3.75, "ReasoningEffort": "low", "JsonMode": null }
+    ]
   },
   "Wigo": {
     "Plan": "Free",

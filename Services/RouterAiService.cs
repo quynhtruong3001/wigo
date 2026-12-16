@@ -1,9 +1,11 @@
 ﻿using System.Net.Http.Headers;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Wigo.Data;
 using Wigo.Models.Enums;
+using static Wigo.Services.OcrModelCatalog;
 
 namespace Wigo.Services;
 
@@ -14,17 +16,17 @@ public class RouterAiService : IRouterAiService
     private readonly WigoDbContext _context;
     private readonly ILogger<RouterAiService> _logger;
 
-    private const string DefaultBaseUrl = "https://generativelanguage.googleapis.com/v1beta/openai";
-    private const string DefaultModel = "gemini-3.8-flash";
+    private readonly IOcrModelCatalog _catalog;
 
     private sealed record AiSettings(string ApiKey, string BaseUrl, string Model, bool HasKey);
 
-    public RouterAiService(IHttpClientFactory httpClientFactory, IConfiguration config, WigoDbContext context, ILogger<RouterAiService> logger)
+    public RouterAiService(IHttpClientFactory httpClientFactory, IConfiguration config, WigoDbContext context, ILogger<RouterAiService> logger, IOcrModelCatalog catalog)
     {
         _httpClientFactory = httpClientFactory;
         _config = config;
         _context = context;
         _logger = logger;
+        _catalog = catalog;
     }
 
     private AiSettings ReadSettings(bool vision)
@@ -36,25 +38,24 @@ public class RouterAiService : IRouterAiService
         return new AiSettings(apiKey, baseUrl, model, hasKey);
     }
 
-    private static string OrDefault(string? value, string fallback) =>
-        string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
-
-    /// <summary>POST {BaseUrl}/chat/completions with a JSON payload. The caller disposes the response.</summary>
-    private async Task<HttpResponseMessage> PostChatAsync(AiSettings settings, object payload, CancellationToken cancellationToken)
+    /// <summary>Gửi JSON đến API chat/completions; bên gọi giải phóng phản hồi.</summary>
+    private async Task<HttpResponseMessage> PostChatAsync(string baseUrl, string apiKey, object payload, CancellationToken cancellationToken)
     {
         var client = _httpClientFactory.CreateClient("RouterAi");
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{settings.BaseUrl}/chat/completions")
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/chat/completions")
         {
             Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json")
         };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
         return await client.SendAsync(request, cancellationToken);
     }
 
     private static string Truncate(string? text, int max = 500) =>
         string.IsNullOrEmpty(text) ? "" : text.Length <= max ? text : text[..max];
 
-    private static OcrExtractionResult Failed(IFormFile file, int fileIndex, string message) => new(
+    private static OcrExtractionResult Failed(IFormFile file, int fileIndex, string message,
+        string? modelKey = null, string? modelId = null, long elapsedMs = 0,
+        int? inputTokens = null, int? outputTokens = null, decimal? estimatedCostUsd = null) => new(
         FileIndex: fileIndex,
         FileName: file.FileName,
         Success: true,
@@ -69,19 +70,25 @@ public class RouterAiService : IRouterAiService
         DescriptionConfidence: 0,
         SuggestedType: "chi",
         NeedsReview: true,
-        Message: message);
+        Message: message, ModelKey: modelKey, ModelId: modelId, ElapsedMs: elapsedMs,
+        InputTokens: inputTokens, OutputTokens: outputTokens, EstimatedCostUsd: estimatedCostUsd);
 
-    public async Task<OcrExtractionResult> ExtractReceiptAsync(IFormFile file, int fileIndex = 0, CancellationToken cancellationToken = default)
+    public async Task<OcrExtractionResult> ExtractReceiptAsync(IFormFile file, int fileIndex = 0, string? modelKey = null, CancellationToken cancellationToken = default)
     {
-        var settings = ReadSettings(vision: true);
+        var model = await _catalog.ResolveAsync(modelKey, cancellationToken);
+        if (model == null)
+        {
+            _logger.LogWarning("Không tìm thấy model OCR {ModelKey}", modelKey);
+            return Failed(file, fileIndex, "Không tìm thấy model OCR đã chọn, chuyển sang nhập thủ công.", modelKey);
+        }
         var isImage = file.ContentType.StartsWith("image/");
 
-        if (!settings.HasKey || !isImage)
+        if (!model.Provider.HasKey || !isImage)
         {
-            if (!settings.HasKey)
-                _logger.LogInformation("OCR skipped for {FileName}: RouterAi:ApiKey is not configured", file.FileName);
+            if (!model.Provider.HasKey)
+                _logger.LogInformation("OCR skipped for {FileName}: provider {Provider} has no API key (model {ModelKey})", file.FileName, model.Provider.Name, model.ModelKey);
             else
-                _logger.LogInformation("OCR skipped for {FileName}: content type {ContentType} is not an image", file.FileName, file.ContentType);
+                _logger.LogInformation("OCR skipped for {FileName}: content type {ContentType} is not an image (model {ModelKey}, provider {Provider})", file.FileName, file.ContentType, model.ModelKey, model.Provider.Name);
 
             return new OcrExtractionResult(
                 FileIndex: fileIndex,
@@ -98,11 +105,18 @@ public class RouterAiService : IRouterAiService
                 DescriptionConfidence: 50,
                 SuggestedType: "chi",
                 NeedsReview: true,
-                Message: "Chế độ nhập thủ công: vui lòng kiểm tra và điền thông tin chứng từ."
+                Message: "Chế độ nhập thủ công: vui lòng kiểm tra và điền thông tin chứng từ.",
+                ModelKey: model.ModelKey, ModelId: model.ModelId
             );
         }
 
         var contentLength = 0;
+        var stopwatch = new Stopwatch();
+        int? inputTokens = null;
+        int? outputTokens = null;
+        decimal? estimatedCostUsd = null;
+        OcrExtractionResult Failure(string message) => Failed(file, fileIndex, message,
+            model.ModelKey, model.ModelId, stopwatch.ElapsedMilliseconds, inputTokens, outputTokens, estimatedCostUsd);
         try
         {
             using var ms = new MemoryStream();
@@ -131,10 +145,9 @@ public class RouterAiService : IRouterAiService
                 Do not include markdown code fences.
                 """;
 
-            var jsonMode = _config.GetValue("RouterAi:JsonMode", true);
             var payload = new Dictionary<string, object?>
             {
-                ["model"] = settings.Model,
+                ["model"] = model.ModelId,
                 ["temperature"] = 0.1,
                 ["messages"] = new object[]
                 {
@@ -150,20 +163,35 @@ public class RouterAiService : IRouterAiService
                     }
                 }
             };
-            if (jsonMode) payload["response_format"] = new { type = "json_object" };
+            if (model.JsonMode) payload["response_format"] = new { type = "json_object" };
+            if (!string.IsNullOrEmpty(model.ReasoningEffort)) payload["reasoning_effort"] = model.ReasoningEffort;
 
-            using var response = await PostChatAsync(settings, payload, cancellationToken);
+            stopwatch.Start();
+            using var response = await PostChatAsync(model.Provider.BaseUrl, model.Provider.ApiKey, payload, cancellationToken);
+            var rawJson = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            // Một số nhà cung cấp vẫn trả usage khi HTTP lỗi.
+            using var doc = TryParseResponse(rawJson);
+            if (doc != null && doc.RootElement.ValueKind == JsonValueKind.Object &&
+                doc.RootElement.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object)
+            {
+                inputTokens = ReadTokenCount(usage, "prompt_tokens");
+                outputTokens = ReadTokenCount(usage, "completion_tokens");
+                if (inputTokens.HasValue && outputTokens.HasValue &&
+                    (model.InputPricePerMillion > 0 || model.OutputPricePerMillion > 0))
+                    estimatedCostUsd = (inputTokens.Value * model.InputPricePerMillion +
+                        outputTokens.Value * model.OutputPricePerMillion) / 1_000_000m;
+            }
 
             if (!response.IsSuccessStatusCode)
             {
-                var body = await response.Content.ReadAsStringAsync(cancellationToken);
-                _logger.LogWarning("OCR request for {FileName} failed: HTTP {StatusCode}, model {Model}, base URL {BaseUrl}, body: {Body}",
-                    file.FileName, (int)response.StatusCode, settings.Model, settings.BaseUrl, Truncate(body));
-                return Failed(file, fileIndex, $"Không thể gọi dịch vụ AI ({(int)response.StatusCode}), chuyển sang nhập thủ công.");
+                stopwatch.Stop();
+                _logger.LogWarning("OCR request for {FileName} failed: HTTP {StatusCode}, model {ModelKey} ({ModelId}), provider {Provider}, base URL {BaseUrl}, body: {Body}",
+                    file.FileName, (int)response.StatusCode, model.ModelKey, model.ModelId, model.Provider.Name, model.Provider.BaseUrl, Truncate(rawJson));
+                return Failure($"Không thể gọi dịch vụ AI ({(int)response.StatusCode}), chuyển sang nhập thủ công.");
             }
 
-            var rawJson = await response.Content.ReadAsStringAsync(cancellationToken);
-            using var doc = JsonDocument.Parse(rawJson);
+            if (doc == null) throw new JsonException("Phản hồi API không phải JSON hợp lệ.");
             var content = doc.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "{}";
             content = content.Replace("```json", "").Replace("```", "").Trim();
             contentLength = content.Length;
@@ -205,6 +233,7 @@ public class RouterAiService : IRouterAiService
             string statusMsg = needsReview
                 ? "Có trường độ tin cậy < 85% (chữ viết tay/mờ) — Vui lòng kiểm tra lại trước khi gửi."
                 : "Độ tin cậy ≥ 85% — Sẵn sàng xác nhận.";
+            stopwatch.Stop();
 
             return new OcrExtractionResult(
                 FileIndex: fileIndex,
@@ -225,7 +254,9 @@ public class RouterAiService : IRouterAiService
                 InvoiceNumber: invoice,
                 InvoiceConfidence: iConf,
                 TransactionTime: txTime,
-                Items: items
+                Items: items,
+                ModelKey: model.ModelKey, ModelId: model.ModelId, ElapsedMs: stopwatch.ElapsedMilliseconds,
+                InputTokens: inputTokens, OutputTokens: outputTokens, EstimatedCostUsd: estimatedCostUsd
             );
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -234,23 +265,36 @@ public class RouterAiService : IRouterAiService
         }
         catch (TaskCanceledException)
         {
-            _logger.LogWarning("OCR timed out for {FileName} after {Seconds}s", file.FileName, _config.GetValue("RouterAi:TimeoutSeconds", 60));
-            return Failed(file, fileIndex, "Lỗi đọc chứng từ tự động, vui lòng kiểm tra và nhập thủ công.");
+            stopwatch.Stop();
+            _logger.LogWarning("OCR timed out for {FileName} after {Seconds}s (model {ModelKey}, provider {Provider})", file.FileName, _config.GetValue("RouterAi:TimeoutSeconds", 60), model.ModelKey, model.Provider.Name);
+            return Failure("Lỗi đọc chứng từ tự động, vui lòng kiểm tra và nhập thủ công.");
         }
         catch (JsonException ex)
         {
-            _logger.LogWarning("OCR response for {FileName} is not valid JSON: {Error} (content length {Length})",
-                file.FileName, ex.Message, contentLength);
-            return Failed(file, fileIndex, "Lỗi đọc chứng từ tự động, vui lòng kiểm tra và nhập thủ công.");
+            stopwatch.Stop();
+            _logger.LogWarning("OCR response for {FileName} is not valid JSON: {Error} (content length {Length}, model {ModelKey}, provider {Provider})",
+                file.FileName, ex.Message, contentLength, model.ModelKey, model.Provider.Name);
+            return Failure("Lỗi đọc chứng từ tự động, vui lòng kiểm tra và nhập thủ công.");
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "OCR failed for {FileName}", file.FileName);
-            return Failed(file, fileIndex, "Lỗi đọc chứng từ tự động, vui lòng kiểm tra và nhập thủ công.");
+            stopwatch.Stop();
+            _logger.LogError(ex, "OCR failed for {FileName} (model {ModelKey}, provider {Provider})", file.FileName, model.ModelKey, model.Provider.Name);
+            return Failure("Lỗi đọc chứng từ tự động, vui lòng kiểm tra và nhập thủ công.");
         }
     }
 
-    public async Task<List<OcrExtractionResult>> ExtractReceiptBatchAsync(IReadOnlyList<IFormFile> files, CancellationToken cancellationToken = default)
+    private static JsonDocument? TryParseResponse(string json)
+    {
+        try { return JsonDocument.Parse(json); }
+        catch (JsonException) { return null; }
+    }
+
+    private static int? ReadTokenCount(JsonElement usage, string name) =>
+        usage.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var count)
+            ? count : null;
+
+    public async Task<List<OcrExtractionResult>> ExtractReceiptBatchAsync(IReadOnlyList<IFormFile> files, string? modelKey = null, CancellationToken cancellationToken = default)
     {
         using var throttler = new SemaphoreSlim(5);
         var tasks = files.Take(20).Select(async (file, idx) =>
@@ -258,7 +302,7 @@ public class RouterAiService : IRouterAiService
             await throttler.WaitAsync(cancellationToken);
             try
             {
-                return await ExtractReceiptAsync(file, idx, cancellationToken);
+                return await ExtractReceiptAsync(file, idx, modelKey, cancellationToken);
             }
             finally
             {
@@ -329,7 +373,7 @@ public class RouterAiService : IRouterAiService
 
         var payload = new { model = settings.Model, messages, temperature = 0.2, max_tokens = 512 };
 
-        using var response = await PostChatAsync(settings, payload, cancellationToken);
+        using var response = await PostChatAsync(settings.BaseUrl, settings.ApiKey, payload, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -342,13 +386,5 @@ public class RouterAiService : IRouterAiService
         var responseJson = await response.Content.ReadAsStringAsync(cancellationToken);
         using var doc = JsonDocument.Parse(responseJson);
         return doc.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "Không có phản hồi.";
-    }
-    private static string NormalizeApiKey(string? rawKey)
-    {
-        if (string.IsNullOrWhiteSpace(rawKey)) return string.Empty;
-        var cleaned = rawKey.Trim().Trim('"', '\'');
-        if (cleaned.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-            cleaned = cleaned["Bearer ".Length..].Trim();
-        return cleaned;
     }
 }

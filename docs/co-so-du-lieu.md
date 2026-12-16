@@ -1,5 +1,18 @@
 # Cơ sở dữ liệu
 
+## Cài đặt lúc chạy: AppSettings
+
+Migration `20261216140352_AddAppSettings` tạo riêng bảng `AppSettings`:
+
+| Cột | Kiểu SQL Server | Ý nghĩa |
+|---|---|---|
+| `Key` | `nvarchar(100)` NOT NULL, khóa chính | Khóa cài đặt, hiện dùng `Ocr:DefaultModel`. |
+| `Value` | `nvarchar(500)` NULL | Key model OCR trong cấu hình `RouterAi:OcrModels`. |
+| `UpdatedAt` | `datetime2` NOT NULL | Thời điểm đổi theo UTC. |
+| `UpdatedByUserId` | `nvarchar(450)` NULL | Id người đổi; không có khóa ngoại. |
+
+Không seed mặc định: khi thiếu dòng hoặc giá trị không còn trong danh mục, OCR dùng cấu hình cũ `RouterAi:VisionModel`. Admin chọn cấu hình cũ sẽ xóa dòng; chọn model hợp lệ sẽ thêm/cập nhật dòng. Việc đổi cấu hình không cần triển khai lại ứng dụng.
+
 Database là SQL Server, truy cập bằng Entity Framework Core 9 qua `Data/WigoDbContext.cs` (kế thừa `IdentityDbContext<User>`, nên có thêm các bảng `AspNet*` của Identity). Schema được quản lý bằng migration trong `Migrations/`; ứng dụng tự áp dụng migration mỗi lần khởi động (xem [Seed lúc khởi động](#seed-lúc-khởi-động-và-script-sql-mẫu)).
 
 Quy ước chung:

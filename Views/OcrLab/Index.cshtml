@@ -1,0 +1,67 @@
+@model Wigo.Controllers.OcrLabIndexViewModel
+@{
+    ViewData["Title"] = "Phòng thử OCR";
+    Layout = "_DashboardLayout";
+    var current = Model.Models.FirstOrDefault(m => string.Equals(m.Key, Model.DefaultModelKey, StringComparison.OrdinalIgnoreCase));
+}
+
+<h1 class="text-[28px] font-semibold tracking-tight text-brand-ink">Phòng thử OCR</h1>
+<p class="mt-2 text-sm text-muted-foreground">Quản lý model mặc định cho việc đọc chứng từ tự động.</p>
+
+@if (TempData["Success"] is string success)
+{
+    <div role="status" class="mt-5 rounded-lg bg-success-soft p-4 text-sm text-success">@success</div>
+}
+@if (TempData["Error"] is string error)
+{
+    <div role="alert" class="mt-5 rounded-lg bg-warning-soft p-4 text-sm text-warning">@error</div>
+}
+
+<section class="soft-card mt-6 p-5 sm:p-6">
+    <h2 class="text-lg font-semibold text-brand-ink">Model mặc định cho luồng nộp chứng từ</h2>
+    @if (!string.IsNullOrEmpty(Model.DefaultModelKey) && !Model.IsDefaultModelValid)
+    {
+        <p role="alert" class="mt-3 text-sm text-warning">Khóa đã lưu “@Model.DefaultModelKey” không còn trong danh mục. Đang dùng cấu hình cũ: @Model.LegacyModelId.</p>
+    }
+    else
+    {
+        <p class="mt-3 text-sm">@(current?.Name ?? $"Cấu hình cũ: {Model.LegacyModelId}")</p>
+    }
+    <p class="mt-2 text-xs text-muted-foreground">Cấu hình cũ: @Model.LegacyModelId · Khóa API: @(Model.LegacyProviderHasKey ? "Có" : "Chưa có")</p>
+    <form asp-controller="OcrLab" asp-action="SetDefault" method="post" class="mt-4">
+        <input type="hidden" name="modelKey" value="" />
+        <button type="submit" class="btn btn-outline" disabled="@(string.IsNullOrEmpty(Model.DefaultModelKey))">Dùng cấu hình cũ</button>
+    </form>
+</section>
+
+<section class="soft-card mt-5 overflow-x-auto p-5 sm:p-6">
+    @if (Model.Models.Count == 0)
+    {
+        <p class="text-sm text-muted-foreground">Chưa có model trong danh mục. Hãy cấu hình RouterAi:Providers và RouterAi:OcrModels.</p>
+    }
+    else
+    {
+        <table class="w-full text-left text-sm">
+            <thead class="border-b text-muted-foreground">
+                <tr><th class="p-3">Tên</th><th class="p-3">Nhà cung cấp</th><th class="p-3">Model id</th><th class="p-3">Giá vào/ra $/1M</th><th class="p-3">Suy luận</th><th class="p-3">JSON mode</th><th class="p-3">Khóa API</th><th class="p-3">Thao tác</th></tr>
+            </thead>
+            <tbody>
+            @foreach (var item in Model.Models)
+            {
+                var isCurrent = string.Equals(item.Key, Model.DefaultModelKey, StringComparison.OrdinalIgnoreCase);
+                <tr class="border-b border-primary/8">
+                    <td class="p-3 font-medium">@item.Name</td><td class="p-3">@item.ProviderName</td><td class="p-3 break-all">@item.ModelId</td>
+                    <td class="p-3">@item.InputPricePerMillion.ToString("0.######") / @item.OutputPricePerMillion.ToString("0.######")</td>
+                    <td class="p-3">@(item.ReasoningEffort ?? "—")</td><td class="p-3">@(item.JsonMode ? "Bật" : "Tắt")</td><td class="p-3">@(item.ProviderHasKey ? "Có" : "Chưa có")</td>
+                    <td class="p-3">
+                        <form asp-controller="OcrLab" asp-action="SetDefault" method="post">
+                            <input type="hidden" name="modelKey" value="@item.Key" />
+                            <button type="submit" class="btn btn-outline" disabled="@isCurrent">Đặt làm mặc định</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</section>

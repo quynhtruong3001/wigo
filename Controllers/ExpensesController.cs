@@ -212,7 +212,7 @@ public class ExpensesController : Controller
         if (file == null || file.Length == 0)
             return BadRequest(new { success = false, message = "Vui lòng chọn ít nhất một chứng từ." });
 
-        var result = await _routerAiService.ExtractReceiptAsync(file, 0, HttpContext.RequestAborted);
+        var result = await _routerAiService.ExtractReceiptAsync(file, 0, cancellationToken: HttpContext.RequestAborted);
         return Ok(result);
     }
 
@@ -286,7 +286,7 @@ public class ExpensesController : Controller
         if (files == null || files.Count == 0)
             return BadRequest(new { success = false, message = "Vui lòng chọn ít nhất một chứng từ." });
 
-        var results = await _routerAiService.ExtractReceiptBatchAsync(files, HttpContext.RequestAborted);
+        var results = await _routerAiService.ExtractReceiptBatchAsync(files, cancellationToken: HttpContext.RequestAborted);
         return Ok(new { success = true, items = results });
     }
 }

@@ -55,6 +55,7 @@ Quyền được kiểm hai tầng: vai trò hệ thống bằng attribute, vai 
 | `IProjectAccessService` / `ProjectAccessService` | Vai trò theo dự án (`owner`, `approver`, `viewer`, `admin`), danh sách dự án một người được mở, thêm/đổi/xóa thành viên. | Mọi controller khu quản lý, hai ViewComponent. |
 | `IReportExportService` / `ReportExportService` | Xuất Excel (EPPlus) và PDF (QuestPDF). Có hai nhóm: báo cáo dự án có watermark theo gói (`GenerateProjectReportPdf`, `GenerateProjectReportExcel`) và bảng kê cũ (`GenerateExcelReportAsync`, `GeneratePdfReportAsync`). | `ProjectsController`, `ReportsController`, `PortalController.ExportPdf`. |
 | `IRouterAiService` / `RouterAiService` | Gọi API kiểu OpenAI `chat/completions`: OCR chứng từ và hỏi đáp có ảnh. Xem [Tích hợp AI](#tích-hợp-ai). | `ExpensesController`, `ChatController`. |
+| `IOcrModelCatalog` / `OcrModelCatalog` | Đọc provider và danh mục model một lần trong mỗi scope, kiểm tra model, đọc/đổi mặc định trong `AppSettings`, phân giải model OCR. | `RouterAiService`, `OcrLabController` (chỉ Admin). |
 | `IExpenseService` / `ExpenseService` | Thế hệ cũ. | Chỉ các action `Edit`, `Delete`, `Review` của `ExpensesController`. |
 | `IProjectService` / `ProjectService` | Thế hệ cũ. | Chỉ `ProjectsController.ToggleArchive` (gọi `ToggleArchiveAsync`). |
 | `IPublicPortalService` / `PublicPortalService` | Cổng công khai thế hệ cũ. | Không có nơi nào gọi. |
@@ -91,11 +92,11 @@ View là Razor thuần, không có bước build front end. Điểm đáng chú 
 
 ## Tích hợp AI
 
-Mọi lệnh gọi AI đi qua `RouterAiService`, theo giao thức `POST {RouterAi:BaseUrl}/chat/completions` với header `Authorization: Bearer`. Có đúng hai tác vụ.
+Mọi lệnh gọi AI đi qua `RouterAiService`, theo giao thức `POST {BaseUrl}/chat/completions` với header `Authorization: Bearer`. OCR dùng provider đã phân giải qua catalog; chat giữ nguyên `RouterAi:BaseUrl` và cấu hình cũ. Có đúng hai tác vụ.
 
 | Tác vụ | Điểm vào | Model | Ghi chú |
 |---|---|---|---|
-| OCR chứng từ | `POST /Expenses/ExtractOcr`, `POST /Expenses/ExtractOcrBatch` | `RouterAi:VisionModel` | Gửi ảnh dưới dạng data URL, yêu cầu model trả JSON (đơn vị bán, ngày, tổng tiền, số hóa đơn, giờ, danh sách mặt hàng, độ tin cậy từng trường). Batch tối đa 20 file, song song 5. |
+| OCR chứng từ | `POST /Expenses/ExtractOcr`, `POST /Expenses/ExtractOcrBatch` | Mặc định DB → `RouterAi:VisionModel` | Gửi ảnh dưới dạng data URL, yêu cầu model trả JSON (đơn vị bán, ngày, tổng tiền, số hóa đơn, giờ, danh sách mặt hàng, độ tin cậy từng trường). Batch tối đa 20 file, song song 5. |
 | Hỏi đáp có kèm ảnh | `POST /api/Chat` khi body có `imageBase64` | `RouterAi:VisionModel` | Gửi tổng thu/chi đã ghi nhận, số giao dịch chờ duyệt và 10 giao dịch gần nhất của dự án làm ngữ cảnh. |
 
 Điểm cần lưu ý:
@@ -103,7 +104,9 @@ Mọi lệnh gọi AI đi qua `RouterAiService`, theo giao thức `POST {RouterA
 - Câu hỏi chỉ có chữ (không ảnh) trong `/api/Chat` và `/Portal/{projectId}/Ask` không dùng AI. Chúng được trả lời bởi `LedgerQuery` hoàn toàn bằng luật và so khớp chuỗi, xem [luong-nghiep-vu.md](luong-nghiep-vu.md#chatbot-tra-cứu-sổ). Vì vậy khóa `RouterAi:ChatModel` chỉ được đọc trong nhánh không ảnh của `AskWigoAsync`, mà `ChatController` hiện không gọi nhánh đó.
 - OCR có chế độ dự phòng. Khi thiếu khóa API, khi file không phải `image/*`, khi API trả lỗi hoặc khi có exception, `ExtractReceiptAsync` trả `IsFallback = true` cùng thông báo nhập thủ công và người dùng điền tay. PDF luôn rơi vào nhánh nhập thủ công.
 - Kết quả OCR chỉ gợi ý điền sẵn form. Trường có độ tin cậy dưới 85 hoặc thiếu tổng tiền được đánh dấu `NeedsReview`.
-- Cả hai nhánh đọc cấu hình qua cùng một hàm (`ReadSettings`) và gọi qua HttpClient tên `RouterAi` với thời gian chờ `RouterAi:TimeoutSeconds` (mặc định 60 giây). Mặc định là endpoint tương thích OpenAI của Gemini. Chi tiết ở [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#khóa-cấu-hình).
+- Chat giữ nguyên `ReadSettings`; OCR gọi `IOcrModelCatalog.ResolveAsync(modelKey)`: khóa tường minh không tồn tại trả null; không chỉ định thì đọc `Ocr:DefaultModel`, khóa DB thiếu/cũ quay về cấu hình legacy (khóa cũ ghi cảnh báo). Cả hai dùng HttpClient tên `RouterAi`, thời gian chờ `RouterAi:TimeoutSeconds` (mặc định 60 giây). Chi tiết ở [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#khóa-cấu-hình).
+- API OCR đơn/batch nhận `modelKey` tùy chọn để tái sử dụng cho phòng thử sau này. `JsonMode` trên model ghi đè provider; `ReasoningEffort` chỉ gửi khi có. Kết quả bổ sung `ModelKey`, `ModelId`, `ElapsedMs` (từ trước HTTP đến khi phân tích xong), `InputTokens`, `OutputTokens`, `EstimatedCostUsd`. Chi phí ước tính = `(token vào × giá vào + token ra × giá ra) / 1.000.000`, chỉ có khi đủ hai số token và ít nhất một giá lớn hơn 0; không phải hóa đơn nhà cung cấp. Lỗi vẫn giữ metadata đã biết.
+- `/OcrLab` chỉ dành cho Admin, hiển thị danh mục và POST chống CSRF để đổi/xóa mặc định DB. View model chỉ có trạng thái khóa API, không chứa khóa hoặc BaseUrl. Batch tuần tự hóa truy vấn catalog trên scoped DbContext, các yêu cầu HTTP vẫn chạy song song.
 - Lỗi OCR (thiếu khóa, HTTP lỗi, hết thời gian chờ, JSON không hợp lệ, exception khác) được ghi log qua `ILogger`, không ghi khóa API hay nội dung ảnh. Người dùng vẫn nhận kết quả dự phòng.
 - `ExtractOcr` và `ExtractOcrBatch` yêu cầu đăng nhập (trả 401 JSON nếu chưa) và bị giới hạn tần suất theo tài khoản (`RouterAi:OcrPerMinute`, mặc định 10 lần mỗi phút, vượt thì trả 429).
 

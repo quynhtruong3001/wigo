@@ -9,3 +9,5 @@ appsettings.Production.json
 # Obsidian vault at docs/: share only app.json
 docs/.obsidian/*
 !docs/.obsidian/app.json
+
+.codegraph/

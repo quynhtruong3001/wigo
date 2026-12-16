@@ -78,6 +78,7 @@ builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<IPublicPortalService, PublicPortalService>();
 builder.Services.AddScoped<IReportExportService, ReportExportService>();
 builder.Services.AddScoped<IRouterAiService, RouterAiService>();
+builder.Services.AddScoped<IOcrModelCatalog, OcrModelCatalog>();
 builder.Services.AddScoped<IWigoUiService, WigoUiService>();
 builder.Services.AddScoped<IProjectAccessService, ProjectAccessService>();
 

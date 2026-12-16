@@ -28,6 +28,8 @@ Chưa có đăng nhập Google: `Program.cs` không đăng ký provider ngoài n
 
 Quyền vào khu quản lý (`/Projects`, `/Expenses` hàng chờ, `/Reports`, `/api/Chat`, thông báo) cần role `FinanceLead` hoặc `Admin`. Giao diện không có màn hình quản lý role `Admin`.
 
+Phòng thử OCR (`GET /OcrLab`, `POST /OcrLab/SetDefault`) chỉ cho role `Admin`, không cho `FinanceLead`. Link sidebar chỉ hiện với Admin; POST đổi model mặc định kiểm tra anti-forgery và ghi log người đổi cùng khóa model.
+
 ## Đăng nhập bằng số điện thoại (thành viên)
 
 Dành cho người nộp chứng từ, tại `/Account/MemberLogin`:

@@ -130,6 +130,15 @@ Controller đặt `[Authorize(Roles = "FinanceLead,Admin")]`. Nhóm này là b�
 | `ExportExcel` | GET | `/Reports/ExportExcel?projectId=&status=&type=` | FinanceLead, Admin | Bảng kê Excel; `status` là `ExpenseStatus` (1 đến 4), `type` là `thu` hoặc `chi`. |
 | `ExportPdf` | GET | `/Reports/ExportPdf?projectId=` | FinanceLead, Admin | Sao kê PDF của dự án, gồm mọi trạng thái. |
 
+## OcrLabController
+
+Controller đặt `[Authorize(Roles = "Admin")]`; FinanceLead không được truy cập.
+
+| Action | Method | Route | Quyền | Tác dụng |
+|---|---|---|---|---|
+| `Index` | GET | `/OcrLab` | Admin | Xem danh mục OCR, trạng thái khóa API và model mặc định. |
+| `SetDefault` | POST | `/OcrLab/SetDefault` | Admin | `modelKey` thuộc danh mục: lưu mặc định DB; rỗng: xóa mặc định, dùng cấu hình cũ. Có kiểm tra anti-forgery. |
+
 ## NotificationsController
 
 Controller đặt `[Authorize(Roles = "FinanceLead,Admin")]`.

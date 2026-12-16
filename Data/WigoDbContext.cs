@@ -23,10 +23,12 @@ public class WigoDbContext : IdentityDbContext<User>
     public DbSet<LeadNotification> LeadNotifications { get; set; } = null!;
     public DbSet<ProjectMember> ProjectMembers { get; set; } = null!;
     public DbSet<OrganizationProfile> OrganizationProfiles { get; set; } = null!;
+    public DbSet<AppSetting> AppSettings { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<AppSetting>().ToTable("AppSettings");
 
         modelBuilder.Entity<Expense>().Property(e => e.Amount).HasPrecision(18, 2);
         modelBuilder.Entity<Project>().Property(p => p.Budget).HasPrecision(18, 2);

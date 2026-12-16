@@ -20,14 +20,20 @@ public record OcrExtractionResult(
     string? InvoiceNumber = null,
     int InvoiceConfidence = 0,
     string? TransactionTime = null,
-    IReadOnlyList<OcrLineItem>? Items = null
+    IReadOnlyList<OcrLineItem>? Items = null,
+    string? ModelKey = null,
+    string? ModelId = null,
+    long ElapsedMs = 0,
+    int? InputTokens = null,
+    int? OutputTokens = null,
+    decimal? EstimatedCostUsd = null
 );
 
 public record OcrLineItem(string Name, int Quantity, decimal UnitPrice);
 
 public interface IRouterAiService
 {
-    Task<OcrExtractionResult> ExtractReceiptAsync(IFormFile file, int fileIndex = 0, CancellationToken cancellationToken = default);
-    Task<List<OcrExtractionResult>> ExtractReceiptBatchAsync(IReadOnlyList<IFormFile> files, CancellationToken cancellationToken = default);
+    Task<OcrExtractionResult> ExtractReceiptAsync(IFormFile file, int fileIndex = 0, string? modelKey = null, CancellationToken cancellationToken = default);
+    Task<List<OcrExtractionResult>> ExtractReceiptBatchAsync(IReadOnlyList<IFormFile> files, string? modelKey = null, CancellationToken cancellationToken = default);
     Task<string> AskWigoAsync(string userMessage, string? imageBase64 = null, int? projectId = null, CancellationToken cancellationToken = default);
 }
