@@ -93,6 +93,8 @@ public class WigoExpense
     /// <summary>none | duplicate | budget | category | missing</summary>
     public string Risk { get; set; } = "none";
     public string? TrackingToken { get; set; }
+    /// <summary>Kết quả AI đọc chứng từ + đối chiếu với số liệu người nộp ghi (null = giao dịch cũ hoặc nhập tay không ảnh).</summary>
+    public Wigo.Services.Rules.OcrData? Ocr { get; set; }
 
     // ---- traceability ----
     public bool NoEvidence { get; set; }
@@ -345,4 +347,6 @@ public class WigoSubmitInput
     public bool Commitment { get; set; }
     /// <summary>Nháp trên server đang được nộp; ảnh nháp chuyển thành chứng từ rồi nháp bị xóa.</summary>
     public Guid? DraftId { get; set; }
+    /// <summary>Các trường AI đã điền mà người nộp sửa lại (amount,date,vendor,invoiceNumber; cách nhau dấu phẩy). Chỉ để hiển thị.</summary>
+    public string? OcrEditedFields { get; set; }
 }

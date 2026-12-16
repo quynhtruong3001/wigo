@@ -115,7 +115,7 @@ Mỗi dòng là một giao dịch Thu hoặc Chi (hiển thị là "khoản thu"
 | `Description` | nvarchar(500) | có | Nội dung giao dịch (trường "Mục đích" khi nộp). |
 | `ReceiptUrl` | nvarchar(200) | có | Đường dẫn file chứng từ đầu tiên. |
 | `DocumentType` | nvarchar(100) | có | `Phiếu thu` cho khoản thu, `Hóa đơn / Chứng từ` cho khoản chi khi nộp từ giao diện. |
-| `OcrData` | nvarchar(max) | có | Không có code nào ghi hoặc đọc. |
+| `OcrData` | nvarchar(max) | có | JSON đối chiếu AI đọc / người nộp ghi, ghi lúc nộp và nộp bổ sung (xem dưới bảng). Null: giao dịch cũ hoặc nhập tay không ảnh. |
 | `Status` | int | | `ExpenseStatus`. |
 | `CreatedDate` | datetime2 | | Lúc nộp, UTC. |
 | `CreatedByUserId` | nvarchar(450) | có | Tài khoản nộp, FK tới `AspNetUsers`. |
@@ -139,6 +139,22 @@ Mỗi dòng là một giao dịch Thu hoặc Chi (hiển thị là "khoản thu"
 | `ReviewedByUserId` | nvarchar(450) | có | Id tài khoản người xử lý, không có FK. |
 | `ReviewedAt` | datetime2 | có | Lúc xử lý, UTC. |
 | `SubmitterIp` | nvarchar(45) | có | IP lúc nộp. |
+
+**Dạng JSON của `Expense.OcrData`** (camelCase, `Services/Rules/OcrComparison.cs`): server tự băm SHA-256 từng file chứng từ rồi tra `OcrCacheEntries` (bản MỚI NHẤT, bất kể model), không bao giờ lấy số liệu AI từ trình duyệt.
+
+```json
+{ "version": 1, "capturedAt": "2026-12-16T03:00:00Z",
+  "files": [ { "sha256": "...", "kind": "invoice|transfer", "fileName": "...", "modelKey": "...", "found": true,
+               "amount": 307000, "date": "2026-12-01", "vendor": "...", "invoiceNumber": "...", "confidence": 85 } ],
+  "ai": { "amount": 307000, "date": "2026-12-01", "vendor": "...", "invoiceNumber": "..." },
+  "comparison": [ { "field": "amount|date|vendor|invoiceNumber", "ai": "307000", "submitted": "307000", "match": true } ],
+  "userEditedFields": [ "amount" ] }
+```
+
+- `found=false`: không có kết quả trong bộ đệm (OCR lỗi, ảnh/PDF chưa quét); khi đó `ai` rỗng và `comparison` rỗng. Không có file nào thì cột là null.
+- `confidence` là độ tin cậy của số tiền. `ai.*` là giá trị không rỗng đầu tiên theo thứ tự file hóa đơn trước, file chuyển khoản sau.
+- `match`: `true`/`false`/`null` (null = thiếu dữ liệu một phía). Quy tắc ở [luong-nghiep-vu.md](luong-nghiep-vu.md#đối-chiếu-với-ai).
+- `userEditedFields`: trường AI đã điền mà người nộp sửa lại (do JS ở form gửi lên), chỉ để hiển thị, không tạo cảnh báo.
 
 ### BudgetCategories (`BudgetCategory`)
 

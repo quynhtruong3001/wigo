@@ -15,6 +15,7 @@
     var alerts = e.Flags.Where(f => f.IsAlert).ToList();
     var infos = e.Flags.Where(f => !f.IsAlert).ToList();
     var safe = alerts.Count == 0;
+    var ocr = e.Ocr;
     var canApprove = WigoRoles.CanApprove(Model.Role);
     string Tone(string action) => action switch { "approved" => "bg-success-soft text-success", "needs_more" or "flagged" => "bg-warning-soft text-warning", "rejected" => "bg-danger-soft text-destructive", _ => "bg-secondary text-primary" };
 }
@@ -65,6 +66,50 @@
                 }
             </div>
             <div class="mt-4"><partial name="_ExpenseSummary" model="e" /></div>
+        </section>
+
+        @* Đối chiếu AI đọc / người nộp ghi: dữ liệu AI do server tra từ SHA-256 file đã nộp, không lấy từ trình duyệt. *@
+        <section>
+            <div class="flex items-end justify-between gap-4"><div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Đối chiếu với AI</h2>
+                @if (ocr != null && ocr.HasAiResult)
+                {
+                    var models = ocr.Files.Where(f => f.Found && !string.IsNullOrEmpty(f.ModelKey)).Select(f => f.ModelKey).Distinct().ToList();
+                    var conf = ocr.Files.Where(f => f.Found && f.Confidence is > 0).Select(f => f.Confidence!.Value).DefaultIfEmpty(0).Max();
+                    <p class="mt-1 text-xs leading-5 text-muted-foreground">Model: @(models.Count > 0 ? string.Join(", ", models) : "không rõ")@(conf > 0 ? $" · độ tin cậy số tiền {conf}%" : "") · số tiền chỉ khớp khi bằng đúng.</p>
+                }
+            </div></div>
+            @if (ocr == null || !ocr.HasAiResult)
+            {
+                <p class="mt-4 rounded-lg border border-dashed bg-card p-4 text-xs leading-5 text-muted-foreground">Không có kết quả AI để so (OCR lỗi, nhập tay hoặc giao dịch cũ).</p>
+            }
+            else
+            {
+                <div class="mt-4 overflow-hidden rounded-lg border bg-card">
+                    <div class="ui-table-wrap">
+                        <table class="ui-table">
+                            <thead class="bg-[#faf9f7]"><tr><th class="px-5">Trường</th><th>AI đọc</th><th class="px-5">Người nộp ghi</th></tr></thead>
+                            <tbody>
+                                @foreach (var row in ocr.Comparison)
+                                {
+                                    var label = row.Field switch { "amount" => "Số tiền", "date" => "Ngày giao dịch", "vendor" => "Đơn vị bán", _ => "Số hóa đơn" };
+                                    string Show(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : row.Field switch
+                                    {
+                                        "amount" => decimal.TryParse(v, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var amt) ? WigoUi.Money(amt) : v,
+                                        "date" => Wigo.Services.Rules.OcrComparison.ParseDate(v)?.ToString("dd/MM/yyyy") ?? v,
+                                        _ => v,
+                                    };
+                                    var tone = row.Match == false ? "bg-danger-soft text-destructive" : "";
+                                    <tr class="@tone">
+                                        <td class="px-5 font-medium">@label @if (row.Match == false) { <span class="ml-1 text-[11px] font-semibold">· lệch</span> }</td>
+                                        <td class="@(row.Field == "amount" ? "money " : "")font-medium">@Show(row.Ai)</td>
+                                        <td class="@(row.Field == "amount" ? "money " : "")px-5">@Show(row.Submitted)@if (ocr.UserEditedFields.Contains(row.Field)) { <span class="ml-2 text-[11px] font-medium text-warning">Người nộp đã sửa sau khi AI điền</span> }</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
         </section>
 
         <section>

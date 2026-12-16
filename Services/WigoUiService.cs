@@ -54,9 +54,11 @@ public class WigoUiService : IWigoUiService
     private readonly IWebHostEnvironment _env;
     private readonly IHttpContextAccessor _http;
     private readonly IExpenseDraftService _drafts;
+    private readonly ICachedOcrService _ocrCache;
 
-    public WigoUiService(WigoDbContext ctx, IWebHostEnvironment env, IHttpContextAccessor http, IExpenseDraftService drafts)
+    public WigoUiService(WigoDbContext ctx, IWebHostEnvironment env, IHttpContextAccessor http, IExpenseDraftService drafts, ICachedOcrService ocrCache)
     {
+        _ocrCache = ocrCache;
         _ctx = ctx;
         _env = env;
         _http = http;
@@ -187,6 +189,7 @@ public class WigoUiService : IWigoUiService
             Items = ParseItems(e.ItemsJson),
             Note = e.ReviewNote,
             Risk = string.IsNullOrWhiteSpace(e.Risk) ? "none" : e.Risk!,
+            Ocr = OcrComparison.Parse(e.OcrData),
         };
     }
 
@@ -489,6 +492,26 @@ public class WigoUiService : IWigoUiService
         return (urls, null);
     }
 
+    /// <summary>
+    /// Băm SHA-256 từng file chứng từ (do SERVER tính, không tin trình duyệt) rồi tra bộ đệm OCR, không gọi AI.
+    /// Cùng nội dung tải hai lần chỉ tính một dòng. Lỗi tra đệm không được chặn việc nộp: coi như không có kết quả AI.
+    /// </summary>
+    private async Task<List<OcrFileEntry>> BuildOcrFilesAsync(IEnumerable<(IFormFile File, string Kind)> files)
+    {
+        var list = new List<(string Hash, string Kind, string Name)>();
+        foreach (var (file, kind) in files.Where(f => f.File.Length > 0))
+        {
+            var hash = await CachedOcrService.Sha256HexAsync(file);
+            if (list.All(x => x.Hash != hash)) list.Add((hash, kind, file.FileName));
+        }
+        IReadOnlyDictionary<string, OcrExtractionResult> hits = new Dictionary<string, OcrExtractionResult>();
+        try { hits = await _ocrCache.LookupByHashAsync(list.Select(x => x.Hash).ToList()); }
+        catch (Exception) { /* không có kết quả AI để so */ }
+        return list.Select(x => hits.TryGetValue(x.Hash, out var r)
+            ? new OcrFileEntry(x.Hash, x.Kind, x.Name, r.ModelKey, true, r.TotalAmount, r.TransactionDate, r.MerchantName, r.InvoiceNumber, r.AmountConfidence)
+            : new OcrFileEntry(x.Hash, x.Kind, x.Name, null, false)).ToList();
+    }
+
     private static decimal ParseMoney(string? value)
     {
         var digits = new string((value ?? "").Where(char.IsDigit).ToArray());
@@ -530,6 +553,7 @@ public class WigoUiService : IWigoUiService
 
         var (urls, error) = await SaveFilesAsync(transfer.Concat(invoice));
         if (error != null) return (false, error, 0);
+        var ocrFiles = await BuildOcrFilesAsync(invoice.Select(f => (f, "invoice")).Concat(transfer.Select(f => (f, "transfer"))));
 
         var isIncome = input.TransactionType.Equals("thu", StringComparison.OrdinalIgnoreCase);
         var amount = ParseMoney(input.Amount);
@@ -542,8 +566,12 @@ public class WigoUiService : IWigoUiService
         var txDate = ParseDate(input.TransactionDate) ?? NowLocal().Date;
         if (TimeSpan.TryParse(input.TransactionTime, out var time)) txDate = txDate.Date + time;
 
+        var ocrData = OcrComparison.Build(ocrFiles, amount, ParseDate(input.TransactionDate), input.Vendor, input.InvoiceNumber,
+            noEvidence ? null : (input.OcrEditedFields ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), DateTime.UtcNow);
+
         var expense = new Expense
         {
+            OcrData = ocrData == null ? null : OcrComparison.Serialize(ocrData),
             ProjectId = project.Id,
             Amount = isIncome ? amount : -amount,
             Currency = "VNĐ",
@@ -595,6 +623,12 @@ public class WigoUiService : IWigoUiService
         if (e == null || files == null || files.Count == 0) return false;
         var (urls, error) = await SaveFilesAsync(files);
         if (error != null || urls.Count == 0) return false;
+        // Cập nhật OcrData với file bổ sung (xếp loại "invoice"); so lại với số liệu hiện có của giao dịch.
+        var oldOcr = OcrComparison.Parse(e.OcrData);
+        var newEntries = await BuildOcrFilesAsync(files.Select(f => (f, "invoice")));
+        var allEntries = (oldOcr?.Files ?? new()).Concat(newEntries.Where(n => (oldOcr?.Files ?? new()).All(o => o.Sha256 != n.Sha256))).ToList();
+        var rebuilt = OcrComparison.Build(allEntries, Math.Abs(e.Amount), e.TransactionDate, e.Vendor, e.InvoiceNumber, oldOcr?.UserEditedFields, oldOcr?.CapturedAt ?? DateTime.UtcNow);
+        e.OcrData = rebuilt == null ? e.OcrData : OcrComparison.Serialize(rebuilt);
         e.EvidenceUrls = string.Join('|', new[] { e.EvidenceUrls }.Where(s => !string.IsNullOrEmpty(s)).Concat(urls));
         if (string.IsNullOrEmpty(e.ReceiptUrl)) e.ReceiptUrl = urls[0];
         e.Status = ExpenseStatus.Pending;

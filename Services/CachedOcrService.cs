@@ -15,6 +15,12 @@ public interface ICachedOcrService
 {
     Task<OcrExtractionResult> ExtractAsync(IFormFile file, CancellationToken cancellationToken = default);
     Task<List<OcrExtractionResult>> ExtractBatchAsync(IReadOnlyList<IFormFile> files, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Tra đệm theo SHA-256 (chữ thường), lấy bản ghi MỚI NHẤT bất kể model (model mặc định có thể đổi giữa lúc quét và lúc nộp).
+    /// Không bao giờ gọi AI. <c>ModelKey</c> của kết quả trả về là model đã đọc ảnh.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, OcrExtractionResult>> LookupByHashAsync(IReadOnlyCollection<string> sha256s, CancellationToken cancellationToken = default);
 }
 
 public class CachedOcrService : ICachedOcrService
@@ -86,6 +92,32 @@ public class CachedOcrService : ICachedOcrService
             }
         }
         return results.Select(r => r!).ToList();
+    }
+
+    /// <summary>SHA-256 chữ thường của nội dung file (cùng cách băm với khóa đệm và tên file lưu).</summary>
+    public static async Task<string> Sha256HexAsync(IFormFile file, CancellationToken cancellationToken = default)
+    {
+        await using var stream = file.OpenReadStream();
+        return Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken)).ToLowerInvariant();
+    }
+
+    public async Task<IReadOnlyDictionary<string, OcrExtractionResult>> LookupByHashAsync(IReadOnlyCollection<string> sha256s, CancellationToken cancellationToken = default)
+    {
+        var wanted = sha256s.Where(h => !string.IsNullOrEmpty(h)).Select(h => h.ToLowerInvariant()).Distinct().ToList();
+        var found = new Dictionary<string, OcrExtractionResult>();
+        if (wanted.Count == 0) return found;
+        var rows = await _db.OcrCacheEntries.AsNoTracking()
+            .Where(c => wanted.Contains(c.ImageSha256))
+            .OrderByDescending(c => c.CreatedAt)
+            .Select(c => new { c.ImageSha256, c.ModelKey, c.ResultJson })
+            .ToListAsync(cancellationToken);
+        foreach (var row in rows)
+        {
+            if (found.ContainsKey(row.ImageSha256)) continue; // đã lấy bản mới nhất
+            var r = Deserialize(row.ResultJson);
+            if (r != null) found[row.ImageSha256] = r with { ModelKey = row.ModelKey };
+        }
+        return found;
     }
 
     private static bool IsCacheable(OcrExtractionResult r) => r.Success && !r.IsFallback && string.IsNullOrEmpty(r.ErrorKind);

@@ -33,6 +33,7 @@
 <input type="hidden" name="TransactionType" id="txType" value="chi" />
 <input type="hidden" name="ItemsJson" id="itemsJson" />
 <input type="hidden" name="NoEvidence" id="noEvidence" value="false" />
+<input type="hidden" name="OcrEditedFields" id="ocrEditedFields" value="" />
 <input type="hidden" name="DraftId" id="draftId" value="@(ViewData["DraftId"] ?? "")" />
 
 <!-- ======================= Step 1 · MemberSubmit ======================= -->
@@ -293,6 +294,7 @@
                 var wrap = form.querySelector('[data-field="' + name + '"]');
                 var input = wrap.querySelector('input');
                 if (value !== undefined && value !== null && value !== '') input.value = value;
+                input.dataset.aiValue = confidence > 0 ? input.value : ''; // giá trị AI điền, để biết người nộp có sửa không
                 var caution = confidence < 85;
                 confs[name] = confidence;
                 var conf = wrap.querySelector('[data-conf]');
@@ -548,6 +550,13 @@
                 if (document.getElementById('stepReview').classList.contains('hidden')) { e.preventDefault(); return; }
                 autosaveOn = false; clearTimeout(saveTimer); // server chuyển ảnh nháp thành chứng từ rồi xóa nháp; không lưu thêm nữa
                 document.getElementById('itemsJson').value = collectItems();
+                // Chỉ để hiển thị cho người duyệt: trường AI đã điền rồi bị người nộp sửa lại.
+                var edited = [];
+                [['amount', 'amount'], ['date', 'date'], ['vendor', 'vendor'], ['invoice', 'invoiceNumber']].forEach(function (p) {
+                    var el = form.querySelector('[data-field="' + p[0] + '"] input');
+                    if (el && el.dataset.aiValue && el.value.trim() !== el.dataset.aiValue.trim()) edited.push(p[1]);
+                });
+                document.getElementById('ocrEditedFields').value = manualMode ? '' : edited.join(',');
                 if (manualMode) inputs.forEach(function (input) { input.value = ''; }); // no files: "Không có minh chứng"
             });
             form.Amount.addEventListener('input', refreshConfirm);

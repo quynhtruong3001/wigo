@@ -77,6 +77,13 @@ public static class AnomalyRules
                     $"Chứng từ trùng file với giao dịch {string.Join(", ", sameFile.Take(3).Select(o => o.Code))}{(sameFile.Count > 3 ? $" và {sameFile.Count - 3} giao dịch khác" : "")}.", "high"));
         }
 
+        // 2c. Số tiền người nộp ghi khác số tiền AI đọc từ chứng từ (ngày/đơn vị/số hóa đơn lệch chỉ tô đậm ở trang chi tiết)
+        var amountRow = target.Ocr?.Row("amount");
+        if (amountRow is { Match: false } && decimal.TryParse(amountRow.Ai, NumberStyles.Number, CultureInfo.InvariantCulture, out var aiAmount)
+            && decimal.TryParse(amountRow.Submitted, NumberStyles.Number, CultureInfo.InvariantCulture, out var submittedAmount))
+            flags.Add(new("ocr_mismatch", "Số tiền khác AI đọc",
+                $"Người nộp ghi {M(submittedAmount)}, AI đọc {M(aiAmount)} trên chứng từ.", "high"));
+
         if (!target.IsIncome)
         {
             var category = project.Categories.FirstOrDefault(c => string.Equals(c.Name, target.Category, StringComparison.OrdinalIgnoreCase));

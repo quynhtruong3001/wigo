@@ -142,6 +142,18 @@ Sơ đồ là luồng mà giao diện cho phép. Về mặt code, `DecideAsync` 
 
 Nhãn trên giao diện: `Active` "Đang chạy", `Preparing` "Chuẩn bị", `Closed` hoặc `IsArchived` "Đã lưu trữ". Chuyển từ "Chuẩn bị" sang "Đang chạy" không có thao tác riêng: trong code chỉ `ToggleArchive` (lưu trữ rồi mở lại) đặt `Status = Active`. Một dự án "Chuẩn bị" vẫn nhận giao dịch và công khai bình thường miễn là hai cờ trên đã bật.
 
+## Đối chiếu với AI
+Khi nộp (và khi nộp bổ sung), `WigoUiService` băm SHA-256 từng file chứng từ (cả file tải lên lẫn file lấy từ nháp), tra `OcrCacheEntries` qua `ICachedOcrService.LookupByHashAsync` (không gọi AI, lấy bản mới nhất bất kể model) và lưu kết quả cùng bảng so sánh vào `Expense.OcrData` (dạng JSON ở [co-so-du-lieu.md](co-so-du-lieu.md)). Số liệu AI không đi qua trình duyệt nên người nộp không sửa được. Trang chi tiết giao dịch (`Expenses/Details`, chỉ người có quyền xem dự án) hiện bảng "AI đọc / Người nộp ghi"; dòng lệch được tô màu cảnh báo, dòng thiếu dữ liệu hiện "—".
+
+| Trường | Quy tắc khớp |
+|---|---|
+| Số tiền | Bằng đúng (không dung sai) số tiền của bất kỳ file nào có số tiền. |
+| Ngày | Cùng ngày lịch (bỏ giờ). |
+| Đơn vị bán | Chuẩn hóa (chữ thường, bỏ dấu, gộp khoảng trắng) rồi bằng nhau hoặc chứa nhau. |
+| Số hóa đơn | Chuẩn hóa, bỏ ký tự không phải chữ/số và số 0 đứng đầu rồi bằng nhau. |
+
+Không có kết quả AI (OCR lỗi, nhập tay, giao dịch cũ): trang chi tiết hiện "Không có kết quả AI để so". Chỉ số tiền lệch tạo cảnh báo `ocr_mismatch`; "Người nộp đã sửa sau khi AI điền" chỉ để hiển thị.
+
 ## Cảnh báo bất thường
 
 `Services/Rules/AnomalyRules.cs` là bộ luật thuần, không dùng AI. Mỗi cảnh báo nêu rõ số liệu đã dùng để bạn đối chiếu với sổ.
@@ -159,6 +171,7 @@ Ngưỡng là hằng số trong `AnomalyRules` (chỉ ngưỡng duyệt cấu h�
 |---|---|---|---|---|
 | `no_evidence` | Không có chứng từ | Giao dịch nộp qua "Không có minh chứng". | Thu, chi | `high` |
 | `duplicate` | Nghi trùng giao dịch | Trùng số hóa đơn với một giao dịch khác, hoặc trùng đồng thời số tiền, loại thu/chi, ngày giao dịch và đơn vị. Chỉ báo giao dịch trùng đầu tiên tìm thấy. | Thu, chi | `high` |
+| `ocr_mismatch` | Số tiền khác AI đọc | Số tiền người nộp ghi không bằng số tiền AI đọc từ bất kỳ file chứng từ nào (xem [Đối chiếu với AI](#đối-chiếu-với-ai)). Ngày, đơn vị, số hóa đơn lệch không tạo cảnh báo. | Thu, chi | `high` |
 | `duplicate` | Chứng từ trùng file | Một file chứng từ có cùng SHA-256 (tiền tố tên file lưu `{sha256}_...`) với chứng từ của giao dịch khác còn tồn tại trong cùng dự án, kể cả giao dịch đã bị từ chối. Liệt kê tối đa 3 mã giao dịch trùng; không so sánh số tiền hay ngày. | Thu, chi | `high` |
 | `budget_over` | Vượt ngân sách hạng mục | Hạng mục khớp tên (không phân biệt hoa thường) và có ngân sách > 0; tổng chi đã ghi nhận của hạng mục cộng khoản này lớn hơn ngân sách hạng mục. | Chi | `high` |
 | `budget_near` | Sắp vượt ngân sách hạng mục | Như trên nhưng tổng không vượt, đạt từ 90% ngân sách hạng mục trở lên (`NearBudgetShare = 0.9`). | Chi | `medium` |
