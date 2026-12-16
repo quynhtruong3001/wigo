@@ -53,12 +53,14 @@ public class WigoUiService : IWigoUiService
     private readonly WigoDbContext _ctx;
     private readonly IWebHostEnvironment _env;
     private readonly IHttpContextAccessor _http;
+    private readonly IExpenseDraftService _drafts;
 
-    public WigoUiService(WigoDbContext ctx, IWebHostEnvironment env, IHttpContextAccessor http)
+    public WigoUiService(WigoDbContext ctx, IWebHostEnvironment env, IHttpContextAccessor http, IExpenseDraftService drafts)
     {
         _ctx = ctx;
         _env = env;
         _http = http;
+        _drafts = drafts;
     }
 
     // ------------------------------------------------------------------ audit trail ("Lịch sử thao tác")
@@ -472,13 +474,17 @@ public class WigoUiService : IWigoUiService
         {
             await using var read = file.OpenReadStream();
             var hash = Convert.ToHexString(await SHA256.HashDataAsync(read)).ToLowerInvariant();
-            if (Directory.GetFiles(folder, $"{hash}_*").Length > 0)
-                return (urls, $"Chứng từ '{file.FileName}' trùng hoàn toàn với file đã nộp trước đó.");
+            // Cùng nội dung → cùng tên lưu: file đã có thì dùng lại, không ghi đè. Trùng file chỉ gây cảnh báo ở AnomalyRules.
             var stored = $"{hash}_{Path.GetFileName(file.FileName)}";
-            read.Position = 0;
-            await using var write = new FileStream(Path.Combine(folder, stored), FileMode.Create);
-            await read.CopyToAsync(write);
-            urls.Add($"/uploads/receipts/{stored}");
+            var path = Path.Combine(folder, stored);
+            if (!File.Exists(path))
+            {
+                read.Position = 0;
+                await using var write = new FileStream(path, FileMode.Create);
+                await read.CopyToAsync(write);
+            }
+            var url = $"/uploads/receipts/{stored}";
+            if (!urls.Contains(url)) urls.Add(url);
         }
         return (urls, null);
     }
@@ -491,12 +497,29 @@ public class WigoUiService : IWigoUiService
 
     public async Task<(bool Success, string? Error, int ExpenseId)> SubmitAsync(WigoSubmitInput input, string? userId)
     {
+        var transfer = (input.TransferFiles ?? new()).ToList();
+        var invoice = (input.InvoiceFiles ?? new()).ToList();
+        // Nháp trên server: ảnh đã lưu nháp được chuyển thành chứng từ y như vừa tải lên, rồi nháp bị xóa khi gửi thành công.
+        using var draftUploads = input.DraftId != null && !string.IsNullOrEmpty(userId)
+            ? await _drafts.OpenForSubmitAsync(input.DraftId.Value, userId, input.ProjectId) : null;
+        if (draftUploads != null && !input.NoEvidence) // nhập tay không đính ảnh: bỏ ảnh còn trong nháp
+        {
+            transfer.AddRange(draftUploads.Transfer);
+            invoice.AddRange(draftUploads.Invoice);
+        }
+        var result = await SubmitCoreAsync(input, userId, transfer, invoice);
+        if (result.Success && draftUploads != null)
+            await _drafts.DeleteAsync(input.DraftId!.Value, userId!);
+        return result;
+    }
+
+    private async Task<(bool Success, string? Error, int ExpenseId)> SubmitCoreAsync(WigoSubmitInput input, string? userId,
+        List<IFormFile> transfer, List<IFormFile> invoice)
+    {
         var project = await _ctx.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == input.ProjectId);
         if (project == null) return (false, "Dự án không tồn tại.", 0);
         if (project.IsArchived || !project.SubmissionsOpen) return (false, "Dự án đã dừng nhận chứng từ.", 0);
 
-        var transfer = input.TransferFiles ?? new();
-        var invoice = input.InvoiceFiles ?? new();
         var noEvidence = input.NoEvidence && transfer.Count + invoice.Count == 0;
         if (noEvidence)
         {

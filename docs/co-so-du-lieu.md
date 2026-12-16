@@ -246,12 +246,31 @@ Bảng có trong schema (`Name`, `Format`, `GeneratedDate`, `GeneratedByUserId`,
 
 `User` kế thừa `IdentityUser` và thêm `FullName` (nvarchar(100), có thể null). Các cột `UserName`, `Email`, `NormalizedUserName`, `NormalizedEmail` được khai báo `[Required]` (nvarchar(256), không null). `PasswordHash`, `SecurityStamp`, `ConcurrencyStamp` cho phép null từ migration `AddFullNameAndDocumentType`; tài khoản tạo bằng số điện thoại không có mật khẩu. Các bảng `AspNetRoles`, `AspNetUserRoles`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, `AspNetRoleClaims` là bảng chuẩn của Identity.
 
+### ExpenseDrafts (`ExpenseDraft`)
+
+Giao dịch đang nhập dở của thành viên (xem [luong-nghiep-vu.md](luong-nghiep-vu.md#nháp-giao-dịch-trên-server)). Bảng riêng, không phải trạng thái của `Expenses`.
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| `Id` | uniqueidentifier | Khóa chính, do server cấp; cũng là tên thư mục ảnh `App_Data/drafts/{Id:N}` |
+| `ProjectId` | int | FK tới `Projects`, `Cascade` |
+| `UserId` | nvarchar(450) | NameIdentifier của chủ nháp; không có FK tới `AspNetUsers` |
+| `FormJson` | nvarchar(max) | Trạng thái form: trường, kết quả OCR, mục đã xác nhận, bước đang mở |
+| `FilesJson` | nvarchar(max) | Danh sách file nháp: tên lưu (GUID + đuôi), tên gốc, kích thước, loại nội dung, ô (`transfer`/`invoice`) |
+| `CreatedAt`, `UpdatedAt` | datetime2 | UTC |
+
+Giới hạn: 10 nháp mỗi người, 60 MB ảnh mỗi nháp, xóa sau 60 ngày kể từ `UpdatedAt` (hằng số ở `ExpenseDraftService`). Xóa dự án xóa dòng nháp; thư mục ảnh mồ côi được dọn ở lần `CleanupAsync` sau.
+
+### OcrCacheEntries (`OcrCacheEntry`)
+
+Bộ nhớ đệm kết quả OCR thành công cho form nộp giao dịch (xem [kien-truc.md](kien-truc.md#tích-hợp-ai)): `Id`, `ImageSha256` (64), `ModelKey` (100), `ResultJson` (nvarchar(max), `OcrExtractionResult` dạng JSON), `CreatedAt` (UTC). Không có FK. Phòng thử OCR không dùng bảng này.
+
 ## Hành vi khi xóa và index
 
 | Quan hệ | Khi xóa bản ghi cha |
 |---|---|
 | `Expense` thuộc `Project` | Cascade: xóa dự án xóa mọi giao dịch của nó |
-| `BudgetCategory`, `FundingSource`, `ProjectMember` thuộc `Project` | Cascade |
+| `BudgetCategory`, `FundingSource`, `ProjectMember`, `ExpenseDraft` thuộc `Project` | Cascade |
 | `Project.CreatedByUserId`, `Expense.CreatedByUserId`, `TrackingToken.UserId`, `Report.GeneratedByUserId` tới `AspNetUsers` | SetNull |
 | `TrackingToken.ExpenseId` tới `Expenses` | SetNull (nhưng `DeleteProjectAsync` xóa luôn token của dự án trước) |
 | `AuditLog`, `LeadNotification` | Không có FK: khi xóa dự án hoặc giao dịch, các dòng này còn lại và không còn trỏ tới bản ghi nào |
@@ -264,6 +283,8 @@ Index khai báo trong `WigoDbContext` (ngoài index FK mặc định của EF):
 |---|---|
 | `TrackingTokens` | `Token` (unique) |
 | `ProjectMembers` | `(ProjectId, Email)` (unique) |
+| `ExpenseDrafts` | `(UserId, UpdatedAt)` |
+| `OcrCacheEntries` | `(ImageSha256, ModelKey)` (unique) |
 | `AuditLogs` | `(ProjectId, CreatedAt)`, `ExpenseId` |
 | `LeadNotifications` | `(ProjectId, ReadAt)` |
 

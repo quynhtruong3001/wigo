@@ -281,6 +281,8 @@ public class WigoMemberBillsVm
     public WigoProject Project { get; set; } = new();
     public string MemberName { get; set; } = string.Empty;
     public List<WigoExpense> Expenses { get; set; } = new();
+    /// <summary>Giao dịch đang nhập dở (nháp trên server) của thành viên này.</summary>
+    public List<Wigo.Services.DraftSummary> Drafts { get; set; } = new();
 }
 
 public class WigoPublicOrganizationVm
@@ -341,4 +343,6 @@ public class WigoSubmitInput
     public bool NoEvidence { get; set; }
     public string? NoEvidenceReason { get; set; }
     public bool Commitment { get; set; }
+    /// <summary>Nháp trên server đang được nộp; ảnh nháp chuyển thành chứng từ rồi nháp bị xóa.</summary>
+    public Guid? DraftId { get; set; }
 }

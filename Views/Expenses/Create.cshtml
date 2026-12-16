@@ -33,6 +33,7 @@
 <input type="hidden" name="TransactionType" id="txType" value="chi" />
 <input type="hidden" name="ItemsJson" id="itemsJson" />
 <input type="hidden" name="NoEvidence" id="noEvidence" value="false" />
+<input type="hidden" name="DraftId" id="draftId" value="@(ViewData["DraftId"] ?? "")" />
 
 <!-- ======================= Step 1 · MemberSubmit ======================= -->
 <main class="app-canvas min-h-screen" id="stepSubmit">
@@ -42,6 +43,7 @@
             <span class="badge badge-outline rounded-md border-[#bbdfd1] bg-success-soft text-success"><i data-lucide="shield-check"></i> Đã đăng nhập bằng số điện thoại</span>
             <h1 class="mt-4 text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink lg:text-[32px]">Nộp giao dịch</h1>
             <p class="mt-3 text-[13px] leading-6 text-muted-foreground">Tải chứng từ và kiểm tra thông tin trước khi gửi.</p>
+            <p data-draft-status class="mt-2 text-[11px] leading-5 text-muted-foreground"></p>
             <div class="soft-card mt-5 p-4"><p class="eyebrow text-muted-foreground">Bạn đang nộp cho</p><div class="mt-3 flex items-center gap-3"><span class="grid h-10 w-10 place-items-center rounded-xl border border-primary/10 bg-secondary text-xs font-bold text-primary">@Model.Initials</span><div><p class="text-sm font-semibold text-brand-ink">@Model.Name</p><p class="mt-0.5 text-xs text-muted-foreground">@Model.Organization</p></div></div></div>
             <div class="warm-gradient mt-3 flex items-start gap-3 rounded-2xl border border-brand-orange/15 px-4 py-3 text-[11px] leading-5 text-[#6b3a08]"><i data-lucide="lock-keyhole" class="mt-0.5 size-[15px] shrink-0"></i><p>Ảnh gốc chỉ người phụ trách xem. Bản công khai luôn che dữ liệu nhạy cảm.</p></div>
         </aside>
@@ -75,7 +77,7 @@
                         </div>
                     }
                 </div>
-                <div class="mt-3 flex items-start gap-3 rounded-2xl border border-success/15 bg-success-soft/70 p-3.5"><i data-lucide="fingerprint" class="mt-0.5 size-[17px] shrink-0 text-success"></i><div><p class="text-xs font-semibold text-success">Tự động kiểm tra file trùng</p><p class="mt-1 text-[11px] leading-5 text-muted-foreground">File trùng với chứng từ đã nộp sẽ bị từ chối.</p></div></div>
+                <div class="mt-3 flex items-start gap-3 rounded-2xl border border-success/15 bg-success-soft/70 p-3.5"><i data-lucide="fingerprint" class="mt-0.5 size-[17px] shrink-0 text-success"></i><div><p class="text-xs font-semibold text-success">Tự động kiểm tra file trùng</p><p class="mt-1 text-[11px] leading-5 text-muted-foreground">File trùng với chứng từ đã nộp vẫn gửi được; người phụ trách sẽ thấy cảnh báo “Chứng từ trùng file”.</p></div></div>
                 <div id="duplicateWarning" role="alert" class="mt-3 hidden items-start gap-2 rounded-2xl border border-destructive/15 bg-danger-soft p-3 text-[11px] leading-5 text-destructive"><i data-lucide="x" class="mt-0.5 size-[15px] shrink-0"></i><span></span></div>
                 <div id="noFileWarning" class="mt-3 flex items-start gap-2 rounded-lg bg-warning-soft p-3 text-[11px] leading-5 text-warning"><i data-lucide="triangle-alert" class="mt-0.5 size-[15px] shrink-0"></i>Bạn cần tải ít nhất một chứng từ để tiếp tục.</div>
             </div>
@@ -92,7 +94,7 @@
         <section id="memberHelp" class="mb-3 hidden w-[min(360px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-primary/12 bg-card shadow-[0_22px_65px_rgb(55_27_92/20%)]">
             <div class="brand-gradient flex items-center justify-between p-4 text-white"><div class="flex items-center gap-2.5"><span class="grid h-8 w-8 place-items-center rounded-xl bg-white/12"><i data-lucide="bot" class="size-[17px]"></i></span><div><p class="text-sm font-semibold">Hỗ trợ nộp chứng từ</p><p class="text-[10px] text-white/65">Hướng dẫn nhanh</p></div></div><button type="button" onclick="wigoMember.help(false)" aria-label="Đóng trợ lý" class="grid h-8 w-8 place-items-center rounded-lg hover:bg-white/10"><i data-lucide="x" class="size-4"></i></button></div>
             <div class="p-4"><p id="memberHelpAnswer" class="rounded-xl bg-brand-lavender/65 p-3 text-xs leading-5 text-brand-ink">Chọn nội dung cần hỗ trợ.</p><div class="mt-3 grid gap-2">
-                @foreach (var (q, a) in new[] { ("Chụp ảnh thế nào?", "Chụp đủ bốn góc; bảo đảm số tiền, thời gian và tên cửa hàng đọc được."), ("Vì sao bị chặn trùng?", "File có nội dung giống chứng từ đã nộp sẽ bị từ chối."), ("Ai phê duyệt giao dịch?", "Người phụ trách tài chính kiểm tra và quyết định.") })
+                @foreach (var (q, a) in new[] { ("Chụp ảnh thế nào?", "Chụp đủ bốn góc; bảo đảm số tiền, thời gian và tên cửa hàng đọc được."), ("Nếu file trùng thì sao?", "File có nội dung giống chứng từ đã nộp vẫn gửi được, nhưng người phụ trách sẽ thấy cảnh báo để đối chiếu."), ("Ai phê duyệt giao dịch?", "Người phụ trách tài chính kiểm tra và quyết định.") })
                 {
                     <button type="button" data-answer="@a" onclick="document.getElementById('memberHelpAnswer').textContent = this.dataset.answer" class="rounded-xl border border-primary/10 px-3 py-2.5 text-left text-[11px] font-semibold text-brand-ink transition hover:border-primary/30 hover:bg-secondary/60">@q</button>
                 }
@@ -113,7 +115,7 @@
     </header>
     <div class="mx-auto max-w-6xl px-5 py-8 lg:px-8 lg:py-12">
         <div class="flex flex-col justify-between gap-4 border-b pb-6 sm:flex-row sm:items-end">
-            <div><span id="ocrBadge" class="badge badge-outline rounded-md border-[#bbdfd1] bg-success-soft text-success"><i data-lucide="sparkles"></i> Đã xử lý <span id="processedCount">0</span> chứng từ</span><span id="manualBadge" class="badge badge-outline hidden rounded-md border-[#edcf91] bg-warning-soft text-warning"><i data-lucide="mic"></i> Không có minh chứng</span><h1 id="reviewTitle" class="mt-4 text-3xl font-semibold tracking-[-0.05em] text-brand-ink">Kiểm tra thông tin</h1><p id="reviewLead" class="mt-2 text-sm leading-6 text-muted-foreground">Xác nhận các trường dưới 85% trước khi gửi.</p></div>
+            <div><span id="ocrBadge" class="badge badge-outline rounded-md border-[#bbdfd1] bg-success-soft text-success"><i data-lucide="sparkles"></i> Đã xử lý <span id="processedCount">0</span> chứng từ</span><span id="manualBadge" class="badge badge-outline hidden rounded-md border-[#edcf91] bg-warning-soft text-warning"><i data-lucide="mic"></i> Không có minh chứng</span><h1 id="reviewTitle" class="mt-4 text-3xl font-semibold tracking-[-0.05em] text-brand-ink">Kiểm tra thông tin</h1><p id="reviewLead" class="mt-2 text-sm leading-6 text-muted-foreground">Xác nhận các trường dưới 85% trước khi gửi.</p><p data-draft-status class="mt-1 text-[11px] leading-5 text-muted-foreground"></p></div>
             <div id="confirmCounter" class="rounded-lg border border-[#edcf91] bg-warning-soft px-4 py-2 text-xs font-semibold text-warning">Cần xác nhận 0 mục</div>
         </div>
 
@@ -191,7 +193,9 @@
     <script>
         window.wigoMember = (function () {
             var form = document.getElementById('memberForm');
-            var STORAGE = 'wigo-receipt-fingerprints-v1';
+            var PROJECT_ID = @Model.Id;
+            var draftId = '@(ViewData["DraftId"] ?? "")';
+            var restoring = draftId !== '';
             var activities = {
                 chi: ['Đêm hội Trung thu 30/09', 'Chuẩn bị quà tặng trẻ em', 'Vận chuyển và hậu cần', 'Truyền thông dự án'],
                 thu: ['Bán hàng gây quỹ', 'Đấu giá gây quỹ', 'Quyên góp cá nhân', 'Tài trợ doanh nghiệp']
@@ -201,6 +205,7 @@
             var picked = { 'transfer-upload': [], 'invoice-upload': [] }; // [{file, hash}]
             var results = [];
             var confirmed = {};
+            var confs = {};
 
             function type() { return document.getElementById('txType').value; }
             function label() { return type() === 'thu' ? 'khoản thu' : 'khoản chi'; }
@@ -219,27 +224,20 @@
                 refreshButton();
             }
 
-            // ---- duplicate guard (same SHA-256 fingerprint as the React app) ----
+            // ---- SHA-256 từng file: chỉ để bỏ file chọn trùng trong cùng lần nộp (trùng chứng từ đã nộp chỉ bị cảnh báo ở phía người duyệt) ----
             async function fingerprint(file) {
                 if (!window.crypto || !crypto.subtle) return file.name + ':' + file.size + ':' + file.lastModified;
                 var digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
                 return Array.from(new Uint8Array(digest), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
             }
-            function stored() { try { return JSON.parse(localStorage.getItem(STORAGE) || '[]'); } catch (e) { return []; } }
-            function remember() {
-                try {
-                    var all = stored();
-                    Object.keys(picked).forEach(function (k) { picked[k].forEach(function (x) { if (all.indexOf(x.hash) === -1) all.push(x.hash); }); });
-                    localStorage.setItem(STORAGE, JSON.stringify(all));
-                } catch (e) { /* the guard still compares files inside this submission */ }
-            }
             function syncInput(input) {
                 var dt = new DataTransfer();
-                picked[input.id].forEach(function (x) { dt.items.add(x.file); });
+                // File đã lưu vào nháp trên server không gửi lại theo form; server ghép ảnh nháp khi nộp.
+                picked[input.id].forEach(function (x) { if (!x.server) dt.items.add(x.file); });
                 input.files = dt.files;
             }
             async function onPick(input, files) {
-                var known = new Set(stored());
+                var known = new Set();
                 Object.keys(picked).forEach(function (k) { picked[k].forEach(function (x) { known.add(x.hash); }); });
                 var dupes = [];
                 for (var i = 0; i < files.length; i++) {
@@ -249,12 +247,13 @@
                 syncInput(input);
                 var warn = document.getElementById('duplicateWarning');
                 if (dupes.length) {
-                    warn.querySelector('span').textContent = dupes.join(', ') + ' trùng hoàn toàn với file đã chọn hoặc tải lên trước đó.';
+                    warn.querySelector('span').textContent = dupes.join(', ') + ' trùng hoàn toàn với file đã chọn trong lần nộp này nên chỉ giữ một bản.';
                     warn.classList.remove('hidden'); warn.classList.add('flex');
-                    wigoToast('Đã chặn chứng từ trùng', 'WIGO không thêm file trùng vào hồ sơ.', 'warning');
+                    wigoToast('Bỏ file chọn trùng', 'Chỉ giữ một bản của các file giống hệt nhau.', 'warning');
                 } else { warn.classList.add('hidden'); warn.classList.remove('flex'); }
                 renderBox(input);
                 refreshButton();
+                if (autosaveOn) scheduleSave(0);
             }
             function renderBox(input) {
                 var box = input.closest('[data-upload-box]'), list = picked[input.id], n = list.length;
@@ -295,6 +294,7 @@
                 var input = wrap.querySelector('input');
                 if (value !== undefined && value !== null && value !== '') input.value = value;
                 var caution = confidence < 85;
+                confs[name] = confidence;
                 var conf = wrap.querySelector('[data-conf]');
                 conf.className = 'text-[10px] font-semibold ' + (caution ? 'text-warning' : 'text-success');
                 conf.textContent = confidence + '% · ' + (caution ? 'Vui lòng kiểm tra lại' : 'Tin cậy cao');
@@ -357,8 +357,8 @@
             }
 
             function renderEvidence() {
-                var all = picked['transfer-upload'].map(function (x) { return { name: x.file.name, kind: 'transfer' }; })
-                    .concat(picked['invoice-upload'].map(function (x) { return { name: x.file.name, kind: 'invoice' }; }));
+                var all = picked['transfer-upload'].map(function (x) { return { name: x.file.name, kind: 'transfer', url: x.server && x.server.url, image: x.file.type.indexOf('image/') === 0 }; })
+                    .concat(picked['invoice-upload'].map(function (x) { return { name: x.file.name, kind: 'invoice', url: x.server && x.server.url, image: x.file.type.indexOf('image/') === 0 }; }));
                 document.getElementById('processedCount').textContent = all.length;
                 var list = document.getElementById('evidenceList');
                 list.innerHTML = '';
@@ -371,6 +371,12 @@
                         '<div class="min-w-0 flex-1"><p class="truncate text-xs font-semibold text-brand-ink"></p><p class="mt-1 text-[10px] text-muted-foreground">' + (item.kind === 'transfer' ? 'Ảnh chuyển khoản' : item.name.toLowerCase().endsWith('.pdf') ? 'Hóa đơn điện tử PDF' : 'Hóa đơn / đơn TMĐT') + '</p></div>' +
                         '<span class="badge badge-outline rounded-full text-[10px] ' + (check ? 'border-warning/25 bg-warning-soft text-warning' : 'border-success/20 bg-success-soft text-success') + '">' + (check ? 'Cần kiểm tra' : 'Đã đọc') + '</span>';
                     el.querySelector('p').textContent = item.name;
+                    if (item.url && item.image) { // ảnh đã lưu nháp: xem lại ảnh gốc ngay trong danh sách
+                        var thumb = document.createElement('img');
+                        thumb.src = item.url; thumb.alt = item.name; thumb.loading = 'lazy';
+                        thumb.className = 'h-10 w-10 shrink-0 rounded-xl border border-primary/10 object-cover';
+                        el.replaceChild(thumb, el.firstChild);
+                    }
                     list.appendChild(el);
                 });
             }
@@ -378,7 +384,6 @@
             async function read() {
                 var n = fileCount();
                 if (!n) return;
-                remember();
                 var overlay = document.getElementById('processingOverlay');
                 document.getElementById('processingLabel').textContent = 'Đang xử lý song song ' + n + ' chứng từ cho ' + label();
                 overlay.classList.remove('hidden'); overlay.classList.add('grid');
@@ -423,6 +428,7 @@
                 document.getElementById('stepReview').classList.remove('hidden');
                 wigoIcons();
                 window.scrollTo(0, 0);
+                autosaveOn = true; scheduleSave(300);
             }
 
             function back() {
@@ -460,6 +466,7 @@
                 refreshManual();
                 wigoIcons();
                 window.scrollTo(0, 0);
+                autosaveOn = true; scheduleSave(300);
             }
             function reason(value) {
                 var box = document.getElementById('noEvidenceReason');
@@ -539,13 +546,160 @@
 
             form.addEventListener('submit', function (e) {
                 if (document.getElementById('stepReview').classList.contains('hidden')) { e.preventDefault(); return; }
+                autosaveOn = false; clearTimeout(saveTimer); // server chuyển ảnh nháp thành chứng từ rồi xóa nháp; không lưu thêm nữa
                 document.getElementById('itemsJson').value = collectItems();
                 if (manualMode) inputs.forEach(function (input) { input.value = ''; }); // no files: "Không có minh chứng"
             });
             form.Amount.addEventListener('input', refreshConfirm);
             form.Category.addEventListener('input', function () { if (manualMode) refreshManual(); else refreshBudget(); });
 
+            // ---- nháp trên server ----
+            var FIELD_NAMES = ['SubmitterName', 'PayerName', 'Activity', 'Purpose', 'Vendor', 'TransactionDate', 'TransactionTime', 'Amount', 'InvoiceNumber', 'Category', 'FundingSource', 'RecipientName', 'NoEvidenceReason'];
+            var REVIEW_FIELDS = { vendor: 'Vendor', date: 'TransactionDate', time: 'TransactionTime', amount: 'Amount', invoice: 'InvoiceNumber', category: 'Category', funding: 'FundingSource' };
+            var autosaveOn = false, saveTimer = null, saving = false, savePending = false;
+
+            function slotOf(inputId) { return inputId === 'transfer-upload' ? 'transfer' : 'invoice'; }
+            function setStatus(text, isError) {
+                document.querySelectorAll('[data-draft-status]').forEach(function (el) {
+                    el.textContent = text;
+                    el.classList.toggle('text-destructive', !!isError);
+                    el.classList.toggle('text-muted-foreground', !isError);
+                });
+            }
+            function snapshot() {
+                var fields = {};
+                FIELD_NAMES.forEach(function (n) { fields[n] = form.elements[n] ? form.elements[n].value : ''; });
+                var items = [];
+                document.querySelectorAll('#itemRows tr').forEach(function (tr) {
+                    items.push({ name: tr.querySelector('[data-item=name]').value, quantity: tr.querySelector('[data-item=quantity]').value, total: tr.querySelector('[data-item=total]').value });
+                });
+                return {
+                    v: 1, type: type(), manual: manualMode,
+                    step: document.getElementById('stepReview').classList.contains('hidden') ? 'submit' : 'review',
+                    fields: fields, commitment: document.getElementById('commitment').checked,
+                    items: items, results: results, confs: confs, confirmed: confirmed, recipientTouched: recipientTouched
+                };
+            }
+            function scheduleSave(delay) {
+                if (!autosaveOn) return;
+                clearTimeout(saveTimer);
+                saveTimer = setTimeout(saveDraft, delay === undefined ? 1500 : delay);
+            }
+            async function saveDraft() {
+                if (!autosaveOn) return;
+                if (saving) { savePending = true; return; }
+                saving = true;
+                setStatus('Đang lưu nháp…');
+                var fresh = [];
+                try {
+                    var body = new FormData();
+                    body.append('projectId', PROJECT_ID);
+                    if (draftId) body.append('draftId', draftId);
+                    body.append('formJson', JSON.stringify(snapshot()));
+                    Object.keys(picked).forEach(function (k) {
+                        picked[k].forEach(function (x) {
+                            if (x.server || !x.file.size) return;
+                            fresh.push(x); body.append('files', x.file); body.append('slots', slotOf(k));
+                        });
+                    });
+                    body.append('__RequestVerificationToken', form.querySelector('input[name="__RequestVerificationToken"]').value);
+                    var res = await fetch('@Url.Action("SaveDraft", "Expenses")', { method: 'POST', body: body });
+                    var data = null;
+                    try { data = await res.json(); } catch (je) { data = null; }
+                    if (res.ok && data && data.success) {
+                        draftId = data.draftId;
+                        document.getElementById('draftId').value = draftId;
+                        var url = new URL(window.location.href);
+                        url.searchParams.set('projectId', PROJECT_ID); url.searchParams.set('draftId', draftId);
+                        history.replaceState(null, '', url.toString());
+                        (data.added || []).forEach(function (a, i) { if (fresh[i]) fresh[i].server = a; });
+                        Object.keys(picked).forEach(function (k) { syncInput(document.getElementById(k)); });
+                        setStatus('Đã lưu nháp lúc ' + data.updatedAt);
+                    } else if (res.status === 404 && data && data.gone) {
+                        // nháp đã bị xóa/đã gửi ở nơi khác: lần lưu kế tiếp tạo nháp mới và tải lại ảnh
+                        draftId = ''; document.getElementById('draftId').value = '';
+                        Object.keys(picked).forEach(function (k) { picked[k].forEach(function (x) { delete x.server; }); syncInput(document.getElementById(k)); });
+                        savePending = true;
+                    } else {
+                        setStatus((data && data.message) || 'Chưa lưu được nháp.', true);
+                    }
+                } catch (e) { setStatus('Chưa lưu được nháp (lỗi kết nối). Thử lại khi bạn sửa tiếp.', true); }
+                saving = false;
+                if (savePending) { savePending = false; scheduleSave(0); }
+            }
+            form.addEventListener('input', function () { scheduleSave(); });
+            form.addEventListener('change', function () { scheduleSave(); });
+
+            async function restore() {
+                setStatus('Đang mở bản nháp…');
+                try {
+                    var res = await fetch('@Url.Action("GetDraft", "Expenses")?id=' + encodeURIComponent(draftId));
+                    var data = res.ok ? await res.json() : null;
+                    if (!data || !data.success) { setStatus('Không mở được bản nháp.', true); draftId = ''; document.getElementById('draftId').value = ''; return; }
+                    var st = data.form || {};
+                    setType(st.type || 'chi');
+                    var fields = st.fields || {};
+                    FIELD_NAMES.forEach(function (n) {
+                        var el = form.elements[n];
+                        if (!el || fields[n] === undefined) return;
+                        if (n === 'Activity' && fields[n] && !Array.prototype.some.call(el.options, function (o) { return o.value === fields[n]; })) {
+                            var opt = document.createElement('option'); opt.textContent = fields[n]; el.appendChild(opt);
+                        }
+                        el.value = fields[n];
+                    });
+                    document.getElementById('commitment').checked = !!st.commitment;
+                    recipientTouched = !!st.recipientTouched;
+                    confs = st.confs || {};
+                    results = st.results || [];
+
+                    // ảnh: tải lại từ server thành File để vẫn đọc lại/đổi file được như lúc đầu
+                    for (var i = 0; i < (data.files || []).length; i++) {
+                        var f = data.files[i];
+                        var blob = await (await fetch(f.url)).blob();
+                        var file = new File([blob], f.originalName, { type: f.contentType });
+                        picked[f.slot === 'transfer' ? 'transfer-upload' : 'invoice-upload'].push({ file: file, hash: await fingerprint(file), server: f });
+                    }
+                    inputs.forEach(function (input) { syncInput(input); renderBox(input); });
+                    refreshButton();
+
+                    var saved = st.confirmed || {};
+                    document.getElementById('itemRows').innerHTML = '';
+                    (st.items || []).forEach(function (it) {
+                        itemRow({ name: it.name, quantity: 1, unitPrice: 0 });
+                        var tr = document.querySelector('#itemRows tr:last-child');
+                        tr.querySelector('[data-item=quantity]').value = it.quantity; tr.querySelector('[data-item=total]').value = it.total;
+                    });
+                    if (st.step === 'review') {
+                        if (st.manual) {
+                            setMode(true);
+                            if (!document.querySelectorAll('#itemRows tr').length) addItem();
+                            document.getElementById('stepSubmit').classList.add('hidden');
+                            document.getElementById('stepReview').classList.remove('hidden');
+                            refreshManual();
+                        } else {
+                            Object.keys(REVIEW_FIELDS).forEach(function (k) { setField(k, undefined, confs[k] || 0); });
+                            Object.keys(saved).forEach(function (k) {
+                                confirmed[k] = !!saved[k];
+                                var box = form.querySelector('[data-field="' + k + '"] [data-confirm] input');
+                                if (box) box.checked = !!saved[k];
+                            });
+                            if (!document.querySelectorAll('#itemRows tr').length) addItem();
+                            setMode(false);
+                            renderEvidence();
+                            refreshConfirm();
+                            document.getElementById('stepSubmit').classList.add('hidden');
+                            document.getElementById('stepReview').classList.remove('hidden');
+                        }
+                        window.scrollTo(0, 0);
+                    }
+                    wigoIcons();
+                    autosaveOn = true;
+                    setStatus('Đã mở bản nháp. Mọi chỉnh sửa tự động lưu lại.');
+                } catch (e) { setStatus('Không mở được bản nháp (lỗi kết nối).', true); }
+            }
+
             setType('chi');
+            if (restoring) restore();
             return { setType: setType, read: read, back: back, addItem: addItem, help: help, manual: manual, voice: voice, reason: reason, refreshManual: refreshManual };
         })();
     </script>

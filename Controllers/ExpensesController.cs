@@ -15,15 +15,17 @@ namespace Wigo.Controllers;
 public class ExpensesController : Controller
 {
     private readonly IExpenseService _expenseService;
-    private readonly IRouterAiService _routerAiService;
+    private readonly ICachedOcrService _ocr;
+    private readonly IExpenseDraftService _drafts;
     private readonly IWigoUiService _ui;
     private readonly UserManager<User> _userManager;
     private readonly IProjectAccessService _access;
 
-    public ExpensesController(IExpenseService expenseService, IRouterAiService routerAiService, IWigoUiService ui, UserManager<User> userManager, IProjectAccessService access)
+    public ExpensesController(IExpenseService expenseService, ICachedOcrService ocr, IExpenseDraftService drafts, IWigoUiService ui, UserManager<User> userManager, IProjectAccessService access)
     {
         _expenseService = expenseService;
-        _routerAiService = routerAiService;
+        _ocr = ocr;
+        _drafts = drafts;
         _ui = ui;
         _userManager = userManager;
         _access = access;
@@ -123,12 +125,20 @@ public class ExpensesController : Controller
 
     [HttpGet]
     [AllowAnonymous]
-    public async Task<IActionResult> Create(int? projectId)
+    public async Task<IActionResult> Create(int? projectId, Guid? draftId)
     {
         if (RequireMember() is { } login) return login;
         projectId ??= await _ui.DefaultProjectIdAsync();
         var project = projectId == null ? null : await _ui.GetProjectAsync(projectId.Value);
         if (project == null) return NotFound();
+        if (draftId != null)
+        {
+            var draft = await _drafts.GetAsync(draftId.Value, UserId() ?? "");
+            if (draft == null || draft.ProjectId != project.Id)
+                this.Toast("Không tìm thấy bản nháp", "Bản nháp đã được gửi, xóa hoặc quá hạn lưu. Bạn có thể nhập giao dịch mới.", "warning");
+            else
+                ViewData["DraftId"] = draft.Id;
+        }
         ViewData["MemberName"] = await CurrentMemberNameAsync();
         return View(project);
     }
@@ -140,11 +150,11 @@ public class ExpensesController : Controller
     public async Task<IActionResult> Create(WigoSubmitInput input)
     {
         if (RequireMember() is { } login) return login;
-        var (success, error, expenseId) = await _ui.SubmitAsync(input, User.FindFirstValue(ClaimTypes.NameIdentifier));
+        var (success, error, expenseId) = await _ui.SubmitAsync(input, UserId());
         if (!success)
         {
             this.Toast("Chưa gửi được giao dịch", error, "warning");
-            return RedirectToAction(nameof(Create), new { projectId = input.ProjectId });
+            return RedirectToAction(nameof(Create), new { projectId = input.ProjectId, draftId = input.DraftId });
         }
         this.Toast($"UII-{expenseId:D4} đã được gửi", "Đường dẫn theo dõi riêng đã sẵn sàng.");
         var created = await _ui.GetExpenseAsync(expenseId);
@@ -168,8 +178,91 @@ public class ExpensesController : Controller
     public async Task<IActionResult> MyExpenses(int? projectId)
     {
         if (RequireMember() is { } login) return login;
-        var vm = await _ui.GetMemberBillsAsync(User.FindFirstValue(ClaimTypes.NameIdentifier), await CurrentMemberNameAsync(), projectId, Request.TrackedTokens());
+        var userId = UserId();
+        var vm = await _ui.GetMemberBillsAsync(userId, await CurrentMemberNameAsync(), projectId, Request.TrackedTokens());
+        if (userId != null) vm.Drafts = await _drafts.ListMineAsync(userId);
         return View(vm);
+    }
+
+    private string? UserId() => User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+    // ---------------------------------------------------------------- nháp giao dịch trên server (ảnh ở App_Data/drafts, chỉ chủ nháp xem được)
+
+    /// <summary>Endpoint JSON của nháp chỉ dành cho thành viên đã đăng nhập (như trang Create); null khi được phép.</summary>
+    private IActionResult? DraftAuthGuard() =>
+        User.Identity?.IsAuthenticated == true && User.IsInRole("Member") && UserId() != null
+            ? null
+            : Unauthorized(new { success = false, message = "Vui lòng đăng nhập để lưu nháp." });
+
+    /// <summary>Tạo/cập nhật nháp. Form: draftId?, projectId, formJson, files[] kèm slots[] cùng thứ tự (transfer | invoice).</summary>
+    [HttpPost]
+    [AllowAnonymous]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(60_000_000)]
+    public async Task<IActionResult> SaveDraft(Guid? draftId, int projectId, string? formJson, List<IFormFile>? files, List<string>? slots)
+    {
+        if (DraftAuthGuard() is { } denied) return denied;
+        var project = await _ui.GetProjectAsync(projectId);
+        if (project == null) return NotFound(new { success = false, message = "Dự án không tồn tại." });
+        if (!project.SubmissionsOpen) return Conflict(new { success = false, message = "Dự án đã dừng nhận chứng từ." });
+        var uploads = (files ?? new()).Select((f, i) => (File: f, Slot: slots?.ElementAtOrDefault(i) ?? "invoice")).ToList();
+        var (draft, added, error) = await _drafts.SaveAsync(draftId, projectId, UserId()!, string.IsNullOrWhiteSpace(formJson) ? "{}" : formJson, uploads, HttpContext.RequestAborted);
+        if (draft == null)
+            return error == ExpenseDraftService.DraftGone ? NotFound(new { success = false, gone = true, message = error }) : BadRequest(new { success = false, message = error });
+        return Ok(new
+        {
+            success = true,
+            draftId = draft.Id,
+            updatedAt = WigoUi.ToLocal(draft.UpdatedAt).ToString("HH:mm"),
+            added = added.Select(f => DraftFileJson(draft.Id, f)),
+        });
+    }
+
+    private object DraftFileJson(Guid draftId, DraftFile f) => new
+    {
+        name = f.Name, originalName = f.OriginalName, size = f.Size, contentType = f.ContentType, slot = f.Slot,
+        url = Url.Action(nameof(DraftFile), "Expenses", new { draftId, name = f.Name }),
+    };
+
+    [HttpGet]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetDraft(Guid id)
+    {
+        if (DraftAuthGuard() is { } denied) return denied;
+        var draft = await _drafts.GetAsync(id, UserId()!);
+        if (draft == null) return NotFound(new { success = false, message = "Không tìm thấy bản nháp." });
+        Response.Headers.CacheControl = "private, no-store";
+        return Ok(new
+        {
+            success = true,
+            draftId = draft.Id,
+            projectId = draft.ProjectId,
+            form = System.Text.Json.JsonDocument.Parse(draft.FormJson).RootElement,
+            files = ExpenseDraftService.ParseFiles(draft).Select(f => DraftFileJson(draft.Id, f)),
+        });
+    }
+
+    [HttpPost]
+    [AllowAnonymous]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteDraft(Guid id)
+    {
+        if (RequireMember() is { } login) return login;
+        if (await _drafts.DeleteAsync(id, UserId() ?? ""))
+            this.Toast("Đã xóa bản nháp", "Ảnh lưu trong bản nháp cũng đã được xóa.", "neutral");
+        else
+            this.Toast("Không tìm thấy bản nháp", "Bản nháp có thể đã được xóa hoặc đã gửi.", "warning");
+        return RedirectToAction(nameof(MyExpenses));
+    }
+
+    /// <summary>Ảnh của nháp: chỉ chủ nháp xem được (khác với Evidence, file nằm ngoài wwwroot).</summary>
+    [HttpGet]
+    [AllowAnonymous]
+    public async Task<IActionResult> DraftFile(Guid draftId, string name)
+    {
+        if (DraftAuthGuard() != null) return NotFound();
+        var draft = await _drafts.GetAsync(draftId, UserId()!);
+        return draft == null ? NotFound() : this.PrivateFile(_drafts.ResolveFile(draft, name));
     }
 
     private Task<bool> CanResubmitAsync(int id) =>
@@ -212,7 +305,7 @@ public class ExpensesController : Controller
         if (file == null || file.Length == 0)
             return BadRequest(new { success = false, message = "Vui lòng chọn ít nhất một chứng từ." });
 
-        var result = await _routerAiService.ExtractReceiptAsync(file, 0, cancellationToken: HttpContext.RequestAborted);
+        var result = await _ocr.ExtractAsync(file, HttpContext.RequestAborted);
         return Ok(result);
     }
 
@@ -286,7 +379,7 @@ public class ExpensesController : Controller
         if (files == null || files.Count == 0)
             return BadRequest(new { success = false, message = "Vui lòng chọn ít nhất một chứng từ." });
 
-        var results = await _routerAiService.ExtractReceiptBatchAsync(files, cancellationToken: HttpContext.RequestAborted);
+        var results = await _ocr.ExtractBatchAsync(files, HttpContext.RequestAborted);
         return Ok(new { success = true, items = results });
     }
 }

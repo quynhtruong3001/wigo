@@ -83,11 +83,16 @@ Controller đặt `[Authorize]` ở cấp class; các action bên dưới ghi đ
 | `Create` | GET | `/Expenses/Create?projectId=` | Công khai, kiểm tra Member | Form nộp giao dịch của thành viên. |
 | `Create` | POST | `/Expenses/Create` | Công khai, kiểm tra Member | Nộp giao dịch kèm file (tối đa 60.000.000 byte mỗi request), rồi chuyển sang `Submitted`. |
 | `Submitted` | GET | `/Expenses/Submitted?token=` | Công khai | Màn hình "đã gửi" định danh bằng mã theo dõi. Mã sai thì 404. |
-| `MyExpenses` | GET | `/Expenses/MyExpenses?projectId=` | Công khai, kiểm tra Member | "Giao dịch của tôi": giao dịch của tài khoản hoặc của mã theo dõi lưu trong cookie. |
+| `MyExpenses` | GET | `/Expenses/MyExpenses?projectId=` | Công khai, kiểm tra Member | "Giao dịch của tôi": giao dịch của tài khoản hoặc của mã theo dõi lưu trong cookie, kèm mục "Đang nhập dở" (nháp của tài khoản, mọi dự án). |
 | `Resubmit` | GET | `/Expenses/Resubmit/{id}` | Công khai, kiểm tra Member | Form nộp bổ sung chứng từ; chỉ chủ giao dịch, người giữ mã theo dõi hoặc `FinanceLead`/`Admin` mở được, nếu không 404. |
 | `Resubmit` | POST | `/Expenses/Resubmit/{id}` | Công khai, kiểm tra Member | Gửi file bổ sung, giao dịch về "Chờ duyệt". Cùng điều kiện như GET. |
-| `ExtractOcr` | POST | `/Expenses/ExtractOcr` | Đã đăng nhập, giới hạn tần suất | OCR một file (`file`), trả JSON kết quả hoặc `IsFallback`. Chưa đăng nhập: 401; quá giới hạn: 429. |
-| `ExtractOcrBatch` | POST | `/Expenses/ExtractOcrBatch` | Đã đăng nhập, giới hạn tần suất | OCR nhiều file (`files`), tối đa 20 file mỗi lần, trả `{ success, items }`. Chưa đăng nhập: 401; quá giới hạn: 429. |
+| `ExtractOcr` | POST | `/Expenses/ExtractOcr` | Đã đăng nhập, giới hạn tần suất | OCR một file (`file`), trả JSON kết quả hoặc `IsFallback`; ảnh đã đọc thành công trước đó trả từ bộ nhớ đệm. Chưa đăng nhập: 401; quá giới hạn: 429. |
+| `ExtractOcrBatch` | POST | `/Expenses/ExtractOcrBatch` | Đã đăng nhập, giới hạn tần suất | OCR nhiều file (`files`), tối đa 20 file mỗi lần, trả `{ success, items }`; file có trong bộ nhớ đệm không gọi AI. Chưa đăng nhập: 401; quá giới hạn: 429. |
+| `Create` | GET | `/Expenses/Create?projectId=&draftId=` | Công khai, kiểm tra Member | `draftId` tùy chọn: mở lại nháp của chính người dùng (không phải của họ hoặc đã mất thì báo và mở form trống). |
+| `SaveDraft` | POST | `/Expenses/SaveDraft` | Member đã đăng nhập, antiforgery | Form `projectId`, `draftId?`, `formJson`, `files[]` + `slots[]` (`transfer`/`invoice`). Tạo hoặc cập nhật nháp, trả `{ success, draftId, updatedAt, added[] }`. Lỗi: 400 (quá 10 nháp, quá 60 MB, file không phải ảnh/PDF), 404 `gone` (nháp không còn), 409 (dự án dừng nhận chứng từ), 401. |
+| `GetDraft` | GET | `/Expenses/GetDraft?id=` | Member, chỉ chủ nháp | Trả `{ draftId, projectId, form, files[] }`; người khác hoặc không có: 404. |
+| `DraftFile` | GET | `/Expenses/DraftFile?draftId=&name=` | Member, chỉ chủ nháp | Ảnh nháp từ `App_Data/drafts` (`private, no-store`); `name` phải khớp một file trong nháp, không nhận đường dẫn. |
+| `DeleteDraft` | POST | `/Expenses/DeleteDraft/{id}` | Member, chỉ chủ nháp, antiforgery | Xóa nháp và thư mục ảnh, về `MyExpenses`. |
 | `Edit` | GET | `/Expenses/Edit/{id}` | FinanceLead, Admin | Form sửa giao dịch kiểu cũ. Không có liên kết nào dẫn tới. |
 | `Edit` | POST | `/Expenses/Edit/{id}` | FinanceLead, Admin | Lưu dự án, số tiền, tiền tệ, mô tả, trạng thái (qua `ExpenseService`). |
 | `Delete` | POST | `/Expenses/Delete/{id}` | FinanceLead, Admin | Xóa một giao dịch (qua `ExpenseService`). Không có GET tương ứng dù có `Views/Expenses/Delete.cshtml`. |

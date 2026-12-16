@@ -15,17 +15,31 @@ public static class UploadedFiles
         var root = Path.GetFullPath(Path.Combine(webRootPath, "uploads")) + Path.DirectorySeparatorChar;
         var full = Path.GetFullPath(Path.Combine(webRootPath, url.TrimStart('/').Replace('/', Path.DirectorySeparatorChar)));
         if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !System.IO.File.Exists(full)) return null;
-        var type = Path.GetExtension(full).ToLowerInvariant() switch
-        {
-            ".pdf" => "application/pdf",
-            ".png" => "image/png",
-            ".webp" => "image/webp",
-            ".gif" => "image/gif",
-            ".svg" => "image/svg+xml",
-            ".jpg" or ".jpeg" => "image/jpeg",
-            _ => "application/octet-stream",
-        };
-        return (full, type);
+        return (full, ContentTypeOf(full));
+    }
+
+    public static string ContentTypeOf(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    {
+        ".pdf" => "application/pdf",
+        ".png" => "image/png",
+        ".webp" => "image/webp",
+        ".gif" => "image/gif",
+        ".svg" => "image/svg+xml",
+        ".jpg" or ".jpeg" => "image/jpeg",
+        _ => "application/octet-stream",
+    };
+
+    /// <summary>
+    /// SHA-256 của file chứng từ, lấy từ tiền tố tên file lưu (<c>{64 ký tự hex}_{tên gốc}</c>); null nếu tên không theo mẫu đó.
+    /// </summary>
+    public static string? HashOfUrl(string? url)
+    {
+        if (string.IsNullOrEmpty(url)) return null;
+        var name = url[(url.LastIndexOf('/') + 1)..];
+        if (name.Length < 65 || name[64] != '_') return null;
+        for (var i = 0; i < 64; i++)
+            if (!char.IsAsciiHexDigit(name[i])) return null;
+        return name[..64].ToLowerInvariant();
     }
 
     public static IActionResult PrivateFile(this ControllerBase controller, (string Path, string ContentType)? file)

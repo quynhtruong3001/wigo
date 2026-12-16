@@ -14,13 +14,13 @@ Thuật ngữ dùng xuyên suốt:
 
 Người nộp vào link của dự án (`/Expenses/Create?projectId=...`, thường qua mã QR trong tab "Chia sẻ"). Chưa đăng nhập bằng số điện thoại thì được chuyển sang `/Account/MemberLogin`.
 
-Các bước phía trình duyệt: chọn loại (chi hoặc thu), tải ảnh chuyển khoản và/hoặc hóa đơn, để hệ thống đọc tự động bằng OCR (tùy chọn, xem [kien-truc.md](kien-truc.md#tích-hợp-ai)), kiểm tra và sửa các trường, rồi gửi. Nhập bằng giọng nói đang tạm ẩn (xem [kien-truc.md](kien-truc.md#wigo-voicejs)). Nếu không có chứng từ, người nộp chọn "Không có minh chứng", ghi lý do và tích cam kết.
+Các bước phía trình duyệt: chọn loại (chi hoặc thu), tải ảnh chuyển khoản và/hoặc hóa đơn, để hệ thống đọc tự động bằng OCR (tùy chọn, xem [kien-truc.md](kien-truc.md#tích-hợp-ai); ảnh đã đọc thành công được nhớ theo mã SHA-256 nên quét lại không tốn thêm lần gọi AI), kiểm tra và sửa các trường, rồi gửi. Từ khi quét xong (hoặc chọn "Không có minh chứng"), trang tự lưu [nháp trên server](#nháp-giao-dịch-trên-server). Nhập bằng giọng nói đang tạm ẩn (xem [kien-truc.md](kien-truc.md#wigo-voicejs)). Nếu không có chứng từ, người nộp chọn "Không có minh chứng", ghi lý do và tích cam kết.
 
 `WigoUiService.SubmitAsync` xử lý lần gửi và dừng ở lỗi đầu tiên gặp phải:
 
 1. Dự án phải tồn tại; dự án đã lưu trữ hoặc có `SubmissionsOpen = false` thì từ chối ("Dự án đã dừng nhận chứng từ").
 2. Phải có ít nhất một file (ảnh chuyển khoản hoặc hóa đơn), hoặc chọn "không có minh chứng" kèm lý do và cam kết.
-3. Lưu file vào `wwwroot/uploads/receipts/`. Nếu nội dung file trùng hoàn toàn một file đã nộp (so mã băm SHA-256), lần gửi bị từ chối.
+3. Gom file: file tải kèm form cộng ảnh của nháp (nếu form có `DraftId`, xem [nháp](#nháp-giao-dịch-trên-server)), rồi lưu vào `wwwroot/uploads/receipts/` với tên `{sha256}_{tên gốc}`. File trùng nội dung với file đã nộp **không bị từ chối**: file đã có thì dùng lại, giao dịch mới trỏ tới cùng file, và người duyệt thấy cờ "Chứng từ trùng file" (xem [Cảnh báo bất thường](#cảnh-báo-bất-thường)).
 4. Tổng tiền phải lớn hơn 0 (chỉ đọc chữ số trong chuỗi nhập). Loại `thu` lưu số dương, mọi loại khác lưu số âm.
 5. Ngày giao dịch đọc theo `dd/MM/yyyy`, `d/M/yyyy` hoặc `yyyy-MM-dd`, mặc định là hôm nay theo giờ Việt Nam; giờ ghép thêm nếu có.
 6. Tạo `Expense` với `Status = Pending`, ghi IP người nộp, thêm dòng nhật ký `submitted`.
@@ -36,21 +36,26 @@ sequenceDiagram
     participant WS as WigoUiService
     participant DB as SQL Server
     participant FS as wwwroot/uploads
+    participant DR as ExpenseDraftService
 
     TV->>UI: Chọn ảnh chứng từ
     UI->>EC: POST /Expenses/ExtractOcrBatch
-    EC->>AI: ExtractReceiptBatchAsync
+    EC->>AI: CachedOcrService (bỏ qua AI nếu ảnh đã có trong đệm)
     AI-->>UI: Gợi ý trường, hoặc IsFallback để nhập tay
+    UI->>EC: POST /Expenses/SaveDraft (tự lưu nháp)
+    EC->>DR: SaveAsync (ảnh vào App_Data/drafts)
     TV->>UI: Kiểm tra, sửa, gửi
     UI->>EC: POST /Expenses/Create
     EC->>EC: RequireMember
     EC->>WS: SubmitAsync
     WS->>DB: Kiểm tra dự án, SubmissionsOpen
-    WS->>FS: Lưu file, từ chối nếu trùng mã băm
+    WS->>DR: Mở ảnh nháp (nếu có DraftId)
+    WS->>FS: Lưu file, dùng lại file đã có cùng mã băm
     WS->>DB: Thêm Expense Pending, AuditLog submitted
     WS->>WS: CheckAndNotifyAsync, AnomalyRules
     WS->>DB: Cập nhật Risk, thêm LeadNotification và AuditLog flagged nếu có cảnh báo
     WS->>DB: Thêm TrackingToken
+    WS->>DR: Xóa nháp và thư mục ảnh
     WS-->>EC: ExpenseId
     EC-->>UI: Redirect /Expenses/Submitted?token=tk_...
 ```
@@ -59,6 +64,18 @@ Một số hành vi cần biết:
 
 - `Category` và `FundingSource` nhập tự do, hệ thống không bắt phải khớp hạng mục hay nguồn tài trợ của dự án. Giao dịch có hạng mục lạ vẫn nhận, và bị luật `category_unknown` cảnh báo.
 - Giao dịch nộp từ giao diện luôn bắt đầu ở "Chờ duyệt", kể cả khoản thu.
+- Trang nộp không còn tự chặn file trùng. Bộ nhớ trình duyệt (`localStorage`) không còn lưu mã băm; trong cùng một lần nộp, file giống hệt nhau chỉ được giữ một bản.
+
+### Nháp giao dịch trên server
+
+Trước khi bấm "Gửi", trạng thái form được lưu vào bảng `ExpenseDrafts` (xem [co-so-du-lieu.md](co-so-du-lieu.md#expensedrafts-expensedraft)), để tắt trình duyệt hoặc đổi máy không mất dữ liệu. Nháp **không phải** `Expense`, nên không lọt vào sổ, báo cáo, cảnh báo hay cổng công khai.
+
+- **Tự lưu**: ngay khi quét xong (hoặc vào chế độ nhập tay), rồi 1,5 giây sau mỗi lần sửa trường (debounce). Lần đầu tạo nháp, URL đổi thành `/Expenses/Create?projectId=..&draftId=..`. Mỗi lần lưu gửi trạng thái form (trường, kết quả OCR, mục đã xác nhận) và chỉ tải lên những ảnh chưa có trên server. Trang hiện "Đang lưu nháp…" / "Đã lưu nháp lúc HH:mm" / thông báo lỗi.
+- **Ảnh nháp** nằm ở `App_Data/drafts/{draftId}`, ngoài `wwwroot`, tên file là GUID; chỉ chủ nháp xem được qua `GET /Expenses/DraftFile`. Chỉ nhận ảnh hoặc PDF.
+- **Mở lại**: "Giao dịch của tôi" có mục "Đang nhập dở" (mọi dự án của người dùng) với "Tiếp tục" và "Xóa nháp". Mở nháp khôi phục trường, kết quả OCR, mục xác nhận và ảnh, không gọi lại AI.
+- **Giới hạn** (hằng số ở `ExpenseDraftService`): tối đa 10 nháp mỗi người (tạo nháp thứ 11 báo lỗi, yêu cầu xóa nháp cũ), tối đa 60 MB ảnh mỗi nháp, giữ 60 ngày kể từ lần cập nhật cuối.
+- **Nộp thành công**: `SubmitAsync` nhận `DraftId`, ghép ảnh nháp vào danh sách file như vừa tải lên (qua `SaveFilesAsync`), rồi xóa nháp và thư mục ảnh. Nộp ở chế độ "Không có minh chứng" bỏ qua ảnh còn trong nháp. Nộp lỗi thì quay lại form với nháp còn nguyên.
+- **Dọn nháp**: `ExpenseDraftService.CleanupAsync` xóa nháp quá hạn và thư mục mồ côi, chạy cơ hội khi lưu nháp hoặc mở "Giao dịch của tôi", tối đa mỗi giờ một lần mỗi tiến trình (mốc thời gian lưu trong biến tĩnh).
 
 ## Duyệt giao dịch
 
@@ -82,7 +99,7 @@ Khi giao dịch ở "Cần bổ sung", người nộp thấy ghi chú của ngư
 
 `WigoUiService.ResubmitAsync`:
 
-- Lưu file mới (cùng cơ chế chống trùng nội dung), nối vào `EvidenceUrls`; file cũ được giữ để người duyệt đối chiếu.
+- Lưu file mới (cùng `SaveFilesAsync`: file trùng nội dung dùng lại file đã có, chỉ bị cảnh báo), nối vào `EvidenceUrls`; file cũ được giữ để người duyệt đối chiếu.
 - Đặt lại `Status = Pending` và bỏ cờ `NoEvidence` nếu có.
 - Ghi nhật ký `resubmitted` và chạy lại luật cảnh báo với kiểu `resubmitted`.
 
@@ -142,6 +159,7 @@ Ngưỡng là hằng số trong `AnomalyRules` (chỉ ngưỡng duyệt cấu h�
 |---|---|---|---|---|
 | `no_evidence` | Không có chứng từ | Giao dịch nộp qua "Không có minh chứng". | Thu, chi | `high` |
 | `duplicate` | Nghi trùng giao dịch | Trùng số hóa đơn với một giao dịch khác, hoặc trùng đồng thời số tiền, loại thu/chi, ngày giao dịch và đơn vị. Chỉ báo giao dịch trùng đầu tiên tìm thấy. | Thu, chi | `high` |
+| `duplicate` | Chứng từ trùng file | Một file chứng từ có cùng SHA-256 (tiền tố tên file lưu `{sha256}_...`) với chứng từ của giao dịch khác còn tồn tại trong cùng dự án, kể cả giao dịch đã bị từ chối. Liệt kê tối đa 3 mã giao dịch trùng; không so sánh số tiền hay ngày. | Thu, chi | `high` |
 | `budget_over` | Vượt ngân sách hạng mục | Hạng mục khớp tên (không phân biệt hoa thường) và có ngân sách > 0; tổng chi đã ghi nhận của hạng mục cộng khoản này lớn hơn ngân sách hạng mục. | Chi | `high` |
 | `budget_near` | Sắp vượt ngân sách hạng mục | Như trên nhưng tổng không vượt, đạt từ 90% ngân sách hạng mục trở lên (`NearBudgetShare = 0.9`). | Chi | `medium` |
 | `category_unknown` | Hạng mục ngoài ngân sách | Dự án có hạng mục, giao dịch có `Category` nhưng không khớp hạng mục nào (hoặc hạng mục khớp có ngân sách 0). | Chi | `medium` |

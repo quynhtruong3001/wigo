@@ -12,3 +12,5 @@ docs/.obsidian/*
 
 .codegraph/
 App_Data/
+# Ảnh người dùng tải lên lúc chạy (chứng từ, logo) không đưa vào git
+wwwroot/uploads/

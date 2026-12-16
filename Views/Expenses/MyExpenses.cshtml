@@ -11,6 +11,30 @@
         <section class="soft-card p-5 sm:p-7">
             <div><p class="text-xs font-semibold tracking-[0.06em] text-primary uppercase">Theo dõi</p><h1 class="mt-2 text-3xl font-semibold tracking-[-0.05em] text-brand-ink">Giao dịch của tôi</h1><p class="mt-2 text-sm leading-6 text-muted-foreground">@Model.MemberName<br />Dự án <strong class="text-brand-ink">@Model.Project.Name</strong></p></div>
             <div class="mt-6 rounded-2xl bg-secondary/70 p-4 text-sm leading-6 text-secondary-foreground">@expenses.Count giao dịch · @expenses.Count(e => e.Status == ExpenseStatus.Recorded) đã ghi nhận · @expenses.Count(e => e.Status == ExpenseStatus.Pending) chờ duyệt · @expenses.Count(e => e.Status == ExpenseStatus.NeedsMore) cần bổ sung</div>
+            @if (Model.Drafts.Count > 0)
+            {
+                <div class="mt-5">
+                    <h2 class="text-sm font-semibold text-brand-ink">Đang nhập dở</h2>
+                    <p class="mt-1 text-[11px] leading-5 text-muted-foreground">Bản nháp lưu trên máy chủ, mở được trên mọi thiết bị. Tự xóa sau @Wigo.Services.ExpenseDraftService.DraftRetentionDays ngày không chỉnh sửa.</p>
+                    <div class="mt-3 space-y-3">
+                        @foreach (var d in Model.Drafts)
+                        {
+                            <article class="rounded-2xl border border-dashed border-primary/20 bg-brand-lavender/30 p-4">
+                                <div class="flex items-start justify-between gap-4">
+                                    <div class="min-w-0"><h3 class="truncate text-sm font-semibold text-brand-ink">@(d.Description ?? "Chưa có nội dung")</h3><p class="mt-1 text-[11px] text-muted-foreground">@d.ProjectName · @d.ImageCount ảnh · cập nhật @d.UpdatedAtLocal.ToString("dd/MM/yyyy HH:mm")</p></div>
+                                    @if (!string.IsNullOrWhiteSpace(d.Amount)) { <strong class="money shrink-0 text-sm text-brand-ink">@d.Amount</strong> }
+                                </div>
+                                <div class="mt-3 flex gap-2">
+                                    <a asp-action="Create" asp-route-projectId="@d.ProjectId" asp-route-draftId="@d.Id" class="btn btn-primary btn-sm flex-1"><i data-lucide="pencil-line"></i> Tiếp tục</a>
+                                    <form asp-action="DeleteDraft" asp-route-id="@d.Id" method="post" onsubmit="return confirm('Xóa bản nháp này? Ảnh đã lưu trong nháp cũng bị xóa.')">
+                                        <button type="submit" class="btn btn-outline btn-sm"><i data-lucide="trash-2"></i> Xóa nháp</button>
+                                    </form>
+                                </div>
+                            </article>
+                        }
+                    </div>
+                </div>
+            }
             <div class="mt-5 space-y-3">
                 @foreach (var e in expenses)
                 {

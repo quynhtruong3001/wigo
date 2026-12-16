@@ -67,6 +67,16 @@ public static class AnomalyRules
             }
         }
 
+        // 2b. Trùng file chứng từ (cùng SHA-256) với giao dịch còn tồn tại khác trong dự án — kể cả giao dịch đã bị từ chối.
+        var targetHashes = target.EvidenceUrls.Select(Wigo.Helpers.UploadedFiles.HashOfUrl).Where(h => h != null).ToHashSet();
+        if (targetHashes.Count > 0)
+        {
+            var sameFile = all.Where(e => e.Id != target.Id && e.EvidenceUrls.Any(u => Wigo.Helpers.UploadedFiles.HashOfUrl(u) is { } h && targetHashes.Contains(h))).ToList();
+            if (sameFile.Count > 0)
+                flags.Add(new("duplicate", "Chứng từ trùng file",
+                    $"Chứng từ trùng file với giao dịch {string.Join(", ", sameFile.Take(3).Select(o => o.Code))}{(sameFile.Count > 3 ? $" và {sameFile.Count - 3} giao dịch khác" : "")}.", "high"));
+        }
+
         if (!target.IsIncome)
         {
             var category = project.Categories.FirstOrDefault(c => string.Equals(c.Name, target.Category, StringComparison.OrdinalIgnoreCase));

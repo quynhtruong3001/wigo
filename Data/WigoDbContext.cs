@@ -28,10 +28,17 @@ public class WigoDbContext : IdentityDbContext<User>
     public DbSet<OcrTestRun> OcrTestRuns { get; set; } = null!;
     public DbSet<OcrTestResult> OcrTestResults { get; set; } = null!;
 
+    public DbSet<ExpenseDraft> ExpenseDrafts { get; set; } = null!;
+    public DbSet<OcrCacheEntry> OcrCacheEntries { get; set; } = null!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.Entity<AppSetting>().ToTable("AppSettings");
+        modelBuilder.Entity<OcrCacheEntry>().HasIndex(c => new { c.ImageSha256, c.ModelKey }).IsUnique();
+        modelBuilder.Entity<ExpenseDraft>().HasIndex(d => new { d.UserId, d.UpdatedAt });
+        modelBuilder.Entity<ExpenseDraft>().HasOne(d => d.Project).WithMany()
+            .HasForeignKey(d => d.ProjectId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<OcrTestResult>().HasIndex(r => new { r.RunId, r.SampleId, r.ModelKey }).IsUnique();
         modelBuilder.Entity<OcrTestResult>().HasOne(r => r.Run).WithMany(r => r.Results)
             .HasForeignKey(r => r.RunId).OnDelete(DeleteBehavior.Cascade);
