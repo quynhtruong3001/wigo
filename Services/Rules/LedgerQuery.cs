@@ -10,7 +10,8 @@ namespace Wigo.Services.Rules;
 public record LedgerEvidence(string Url, string Kind, string Label, bool IsPdf);
 
 public record LedgerItem(int Id, string Code, string Title, string Date, decimal Amount, bool IsIncome, string Vendor, string Category,
-    string StatusLabel, string DetailUrl, bool NoEvidence, IReadOnlyList<LedgerEvidence> Evidence, IReadOnlyList<string> Flags);
+    string StatusLabel, string DetailUrl, bool NoEvidence, IReadOnlyList<LedgerEvidence> Evidence, IReadOnlyList<string> Flags,
+    IReadOnlyList<string>? Invoices = null);
 
 public record LedgerGroup(string Label, decimal Total, int Count, bool IsIncome, IReadOnlyList<LedgerItem> Items);
 
@@ -65,7 +66,13 @@ public static class LedgerQuery
         LedgerItem Item(WigoExpense e) => new(
             e.Id, e.Code, e.Title, e.Date, e.Amount, e.IsIncome, e.Vendor, e.Category, WigoUi.StatusLabel(e.Status), links.Detail(e), e.NoEvidence,
             e.NoEvidence ? Array.Empty<LedgerEvidence>() : Evidence(e, links),
-            admin && flags != null && flags.TryGetValue(e.Id, out var f) ? f.Where(x => x.IsAlert).Select(x => x.Title + ": " + x.Reason).ToList() : Array.Empty<string>());
+            admin && flags != null && flags.TryGetValue(e.Id, out var f) ? f.Where(x => x.IsAlert).Select(x => x.Title + ": " + x.Reason).ToList() : Array.Empty<string>(),
+            InvoiceLines(e));
+
+        // Giao dịch có từ 2 hóa đơn thì liệt kê từng hóa đơn (người bán · số · ngày · tổng).
+        static IReadOnlyList<string> InvoiceLines(WigoExpense e) => e.EffectiveInvoices.Count < 2 ? Array.Empty<string>()
+            : e.EffectiveInvoices.Select((i, n) => $"Hóa đơn {n + 1}: {(string.IsNullOrWhiteSpace(i.Vendor) ? "không rõ người bán" : i.Vendor)}"
+                + (string.IsNullOrWhiteSpace(i.InvoiceNumber) ? "" : $" · số {i.InvoiceNumber}") + $" · {e.InvoiceDateOf(i):dd/MM/yyyy} · {M(i.Amount)}").ToList();
 
         LedgerGroup Group(string label, IEnumerable<WigoExpense> rows, bool? income = null)
         {
@@ -135,11 +142,22 @@ public static class LedgerQuery
         }
 
         // ---------- entity matches ----------
-        var vendor = scope.Select(e => e.Vendor).Where(v => !string.IsNullOrWhiteSpace(v) && v != "—").Distinct()
+        // Số hóa đơn (tìm theo từng hóa đơn): một từ trong câu hỏi trùng số hóa đơn đã chuẩn hóa (bỏ ký tự khác chữ/số), từ 3 ký tự trở lên.
+        var qTokens = q.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => Regex.Replace(w, "[^a-z0-9]", "")).Where(w => w.Length >= 3).ToHashSet();
+        var numberHits = scope.Where(e => e.EffectiveInvoices.Any(i => !string.IsNullOrWhiteSpace(i.InvoiceNumber)
+            && qTokens.Contains(Regex.Replace(Normalize(i.InvoiceNumber!), "[^a-z0-9]", "")))).ToList();
+        if (numberHits.Count > 0)
+        {
+            var g = Group("Khớp số hóa đơn", numberHits);
+            return new LedgerAnswer($"{Line(g)}.{scopeNote}", new[] { g }, suggestions);
+        }
+
+        // Người bán: tìm theo từng hóa đơn (một giao dịch nhiều hóa đơn có thể có nhiều người bán).
+        var vendor = scope.SelectMany(e => e.VendorNames).Distinct()
             .Select(v => (Name: v, Key: Normalize(v))).Where(v => v.Key.Length >= 3 && q.Contains(v.Key)).OrderByDescending(v => v.Key.Length).FirstOrDefault();
         if (vendor.Name != null)
         {
-            var rows = scope.Where(e => e.Vendor == vendor.Name).ToList();
+            var rows = scope.Where(e => e.VendorNames.Contains(vendor.Name)).ToList();
             var g = Group(vendor.Name, rows);
             return new LedgerAnswer($"{Line(g)}.{scopeNote}", new[] { g }, suggestions);
         }

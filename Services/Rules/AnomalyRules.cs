@@ -50,20 +50,40 @@ public static class AnomalyRules
             flags.Add(new("no_evidence", "Không có chứng từ",
                 $"Giao dịch được nhập tay/giọng nói, không kèm ảnh. Lý do người nộp ghi: “{(string.IsNullOrWhiteSpace(target.NoEvidenceReason) ? "không ghi lý do" : target.NoEvidenceReason)}”.", "high"));
 
-        // 2. Trùng lặp: cùng số tiền + ngày + đơn vị, hoặc cùng số hóa đơn
-        var invoice = Clean(target.InvoiceNumber);
-        foreach (var o in others)
+        // Hóa đơn của giao dịch (1w23 đợt 3): mọi luật cấp hóa đơn chạy trên từng hóa đơn; giao dịch chưa có hàng hóa đơn dùng hóa đơn tổng hợp từ cột cũ.
+        var invoices = target.EffectiveInvoices;
+        var multi = invoices.Count > 1;
+        string Pre(int i) => multi ? $"Hóa đơn {i + 1}: " : "";
+
+        // 2. Trùng lặp theo từng hóa đơn: mã số thuế + ký hiệu + số hóa đơn khi đủ; thiếu thì số hóa đơn + người bán; hoặc cùng số tiền + ngày + người bán.
+        var targetEntries = Entries(target);
+        var otherEntries = others.Select(o => (Expense: o, Entries: Entries(o))).ToList();
+        for (var i = 0; i < targetEntries.Count; i++)
         {
-            var sameInvoice = invoice != null && Clean(o.InvoiceNumber) == invoice;
-            var sameTriple = o.Amount == target.Amount && o.IsIncome == target.IsIncome && o.TransactionDate.Date == target.TransactionDate.Date
-                && string.Equals(Norm(o.Vendor), Norm(target.Vendor), StringComparison.Ordinal);
-            if (sameInvoice || sameTriple)
+            var t = targetEntries[i];
+            var hit = false;
+            foreach (var (o, entries) in otherEntries)
             {
-                var why = sameInvoice
-                    ? $"Trùng số hóa đơn {target.InvoiceNumber} với {o.Code} ({M(o.Amount)}, {o.Date})."
-                    : $"Trùng số tiền {M(o.Amount)}, ngày {o.Date} và đơn vị “{o.Vendor}” với {o.Code}.";
-                flags.Add(new("duplicate", "Nghi trùng giao dịch", why, "high"));
-                break;
+                foreach (var oe in entries)
+                {
+                    var strong = t.Tax != null && t.Symbol != null && t.Number != null && oe.Tax == t.Tax && oe.Symbol == t.Symbol && oe.Number == t.Number;
+                    var taxClash = t.Tax != null && oe.Tax != null && t.Tax != oe.Tax;
+                    var symbolClash = t.Symbol != null && oe.Symbol != null && t.Symbol != oe.Symbol;
+                    var sameNumber = !strong && t.Number != null && t.Number == oe.Number && !taxClash && !symbolClash
+                        && (t.Vendor.Length == 0 || oe.Vendor.Length == 0 || t.Vendor == oe.Vendor);
+                    var numbersDiffer = t.Number != null && oe.Number != null && t.Number != oe.Number;
+                    var sameTriple = !numbersDiffer && oe.Amount == t.Amount && o.IsIncome == target.IsIncome && oe.Date == t.Date && t.Vendor == oe.Vendor;
+                    if (!(strong || sameNumber || sameTriple)) continue;
+                    var why = strong
+                        ? $"Trùng mã số thuế {t.TaxRaw}, ký hiệu {t.SymbolRaw}, số hóa đơn {t.NumberRaw} với {o.Code} ({M(oe.Amount)}, {o.Date})."
+                        : sameNumber
+                            ? $"Trùng số hóa đơn {t.NumberRaw} với {o.Code} ({M(oe.Amount)}, {o.Date})."
+                            : $"Trùng số tiền {M(oe.Amount)}, ngày {oe.Date:dd/MM/yyyy} và đơn vị “{oe.VendorRaw}” với {o.Code}.";
+                    flags.Add(new("duplicate", "Nghi trùng giao dịch", Pre(i) + why, "high"));
+                    hit = true;
+                    break;
+                }
+                if (hit) break;
             }
         }
 
@@ -77,32 +97,50 @@ public static class AnomalyRules
                     $"Chứng từ trùng file với giao dịch {string.Join(", ", sameFile.Take(3).Select(o => o.Code))}{(sameFile.Count > 3 ? $" và {sameFile.Count - 3} giao dịch khác" : "")}.", "high"));
         }
 
-        // 2c. Số tiền người nộp ghi khác số tiền AI đọc từ chứng từ (ngày/đơn vị/số hóa đơn lệch chỉ tô đậm ở trang chi tiết)
-        var amountRow = target.Ocr?.Row("amount");
-        if (amountRow is { Match: false } && decimal.TryParse(amountRow.Ai, NumberStyles.Number, CultureInfo.InvariantCulture, out var aiAmount)
-            && decimal.TryParse(amountRow.Submitted, NumberStyles.Number, CultureInfo.InvariantCulture, out var submittedAmount))
-            flags.Add(new("ocr_mismatch", "Số tiền khác AI đọc",
-                $"Người nộp ghi {M(submittedAmount)}, AI đọc {M(aiAmount)} trên chứng từ.", "high"));
+        // 2c. Số tiền người nộp ghi khác số tiền AI đọc từ chứng từ, theo từng hóa đơn (ngày/đơn vị/số hóa đơn lệch chỉ tô đậm ở trang chi tiết)
+        for (var i = 0; i < invoices.Count; i++)
+        {
+            var amountRow = invoices[i].Ocr?.Row("amount");
+            if (amountRow is { Match: false } && decimal.TryParse(amountRow.Ai, NumberStyles.Number, CultureInfo.InvariantCulture, out var aiAmount)
+                && decimal.TryParse(amountRow.Submitted, NumberStyles.Number, CultureInfo.InvariantCulture, out var submittedAmount))
+                flags.Add(new("ocr_mismatch", "Số tiền khác AI đọc",
+                    $"{Pre(i)}Người nộp ghi {M(submittedAmount)}, AI đọc {M(aiAmount)} trên chứng từ.", "high"));
+        }
 
-        // 2c-bis. Các file chứng từ lệch số tiền nhau (chỉ cảnh báo, không chặn)
-        if (OcrComparison.EvidenceAmountConflict(target.Ocr) is { } conflict)
+        // 2c-bis. Tổng ảnh chuyển khoản ≠ số tiền giao dịch (chỉ cảnh báo, không chặn). Chỉ so khi có ảnh chuyển khoản và MỌI ảnh đã đọc được số tiền.
+        if (target.Transfers.Count > 0)
+        {
+            if (target.Transfers.All(t => t.Amount is > 0))
+            {
+                var transferSum = target.Transfers.Sum(t => t.Amount!.Value);
+                if (transferSum != target.Amount)
+                    flags.Add(new("evidence_amount_mismatch", "Chuyển khoản lệch số tiền giao dịch",
+                        $"Chuyển khoản {M(transferSum)}{(target.Transfers.Count > 1 ? $" ({string.Join(" + ", target.Transfers.Select(t => M(t.Amount!.Value)))})" : "")} ≠ {(target.Invoices.Count > 0 ? "tổng hóa đơn" : "số tiền giao dịch")} {M(target.Amount)}.", "medium"));
+            }
+        }
+        // Dự phòng giao dịch cũ không có hàng hóa đơn lẫn ảnh chuyển khoản: các file chứng từ trong OcrData cấp giao dịch lệch số tiền nhau (luật 1w9 cũ).
+        else if (target.Invoices.Count == 0 && OcrComparison.EvidenceAmountConflict(target.Ocr) is { } conflict)
             flags.Add(new("evidence_amount_mismatch", "Chứng từ lệch số tiền nhau", conflict, "medium"));
 
-        // 2d. Tổng các món trừ giảm giá không khớp số tiền đã ghi (so đúng, không dung sai)
-        var discount = target.DiscountAmount ?? 0;
-        // Nhánh món: đơn giá ở form là thành tiền làm tròn / số lượng, nên cho dung sai 1₫ mỗi đơn vị (tối đa 1.000₫);
-        // bỏ qua khi mọi món đều đơn giá 0 (chỉ nhập tên món, không có giá).
-        if (target.Items.Count > 0 && target.Items.Any(i => i.UnitPrice != 0))
+        // 2d. Tổng các món trừ giảm giá không khớp số tiền hóa đơn (so đúng, không dung sai), theo từng hóa đơn
+        for (var i = 0; i < invoices.Count; i++)
         {
-            var itemsSum = target.Items.Sum(i => i.Total);
-            var tolerance = Math.Min(1000m, target.Items.Sum(i => (decimal)Math.Abs(i.Quantity)));
-            if (Math.Abs(itemsSum - discount - target.Amount) > tolerance)
+            var inv = invoices[i];
+            var discount = inv.DiscountAmount ?? 0;
+            // Nhánh món: đơn giá ở form là thành tiền làm tròn / số lượng, nên cho dung sai 1₫ mỗi đơn vị (tối đa 1.000₫);
+            // bỏ qua khi mọi món đều đơn giá 0 (chỉ nhập tên món, không có giá).
+            if (inv.Items.Count > 0 && inv.Items.Any(x => x.UnitPrice != 0))
+            {
+                var itemsSum = inv.Items.Sum(x => x.Total);
+                var tolerance = Math.Min(1000m, inv.Items.Sum(x => (decimal)Math.Abs(x.Quantity)));
+                if (Math.Abs(itemsSum - discount - inv.Amount) > tolerance)
+                    flags.Add(new("items_mismatch", "Tổng món không khớp",
+                        $"{Pre(i)}Tổng các món {M(itemsSum)}{(discount > 0 ? $" trừ giảm giá {M(discount)}" : "")} = {M(itemsSum - discount)}, nhưng số tiền ghi là {M(inv.Amount)} (lệch {M(Math.Abs(itemsSum - discount - inv.Amount))}).", "medium"));
+            }
+            else if (inv.Items.Count == 0 && inv.Subtotal is > 0 && inv.Subtotal.Value - discount != inv.Amount)
                 flags.Add(new("items_mismatch", "Tổng món không khớp",
-                    $"Tổng các món {M(itemsSum)}{(discount > 0 ? $" trừ giảm giá {M(discount)}" : "")} = {M(itemsSum - discount)}, nhưng số tiền ghi là {M(target.Amount)} (lệch {M(Math.Abs(itemsSum - discount - target.Amount))}).", "medium"));
+                    $"{Pre(i)}Tạm tính {M(inv.Subtotal.Value)}{(discount > 0 ? $" trừ giảm giá {M(discount)}" : "")} = {M(inv.Subtotal.Value - discount)}, nhưng số tiền ghi là {M(inv.Amount)} (lệch {M(Math.Abs(inv.Subtotal.Value - discount - inv.Amount))}).", "medium"));
         }
-        else if (target.Items.Count == 0 && target.Subtotal is > 0 && target.Subtotal.Value - discount != target.Amount)
-            flags.Add(new("items_mismatch", "Tổng món không khớp",
-                $"Tạm tính {M(target.Subtotal.Value)}{(discount > 0 ? $" trừ giảm giá {M(discount)}" : "")} = {M(target.Subtotal.Value - discount)}, nhưng số tiền ghi là {M(target.Amount)} (lệch {M(Math.Abs(target.Subtotal.Value - discount - target.Amount))}).", "medium"));
 
         if (!target.IsIncome)
         {
@@ -156,21 +194,35 @@ public static class AnomalyRules
                 }
             }
 
-            // 6. Cùng nhà cung cấp lặp lại với số tiền tròn
-            if (IsRound(target.Amount) && Clean(target.Vendor) != null)
+            // 6. Cùng nhà cung cấp lặp lại với số tiền tròn (theo từng hóa đơn)
+            for (var i = 0; i < targetEntries.Count; i++)
             {
-                var sameVendorRound = costs.Where(e => string.Equals(Norm(e.Vendor), Norm(target.Vendor), StringComparison.Ordinal) && IsRound(e.Amount)).OrderBy(e => e.TransactionDate).ToList();
+                var t = targetEntries[i];
+                if (!IsRound(t.Amount) || t.Vendor.Length == 0) continue;
+                var sameVendorRound = otherEntries.Where(x => !x.Expense.IsIncome)
+                    .SelectMany(x => x.Entries.Where(en => en.Vendor == t.Vendor && IsRound(en.Amount)).Select(en => (x.Expense, Entry: en)))
+                    .OrderBy(x => x.Entry.Date).ToList();
                 if (sameVendorRound.Count + 1 >= RoundVendorCount)
                     flags.Add(new("round_vendor", "Lặp lại nhà cung cấp, số tiền tròn",
-                        $"“{target.Vendor}” xuất hiện {sameVendorRound.Count + 1} lần với số tiền tròn ({string.Join(", ", sameVendorRound.Take(4).Select(e => M(e.Amount)).Append(M(target.Amount)))}). Nên đối chiếu báo giá hoặc hợp đồng.", "medium"));
+                        $"{Pre(i)}“{t.VendorRaw}” xuất hiện {sameVendorRound.Count + 1} lần với số tiền tròn ({string.Join(", ", sameVendorRound.Take(4).Select(x => M(x.Entry.Amount)).Append(M(t.Amount)))}). Nên đối chiếu báo giá hoặc hợp đồng.", "medium"));
             }
         }
 
-        // 7. Chi ngoài thời gian chương trình
-        var day = target.TransactionDate.Date;
-        if (project.StartDate.HasValue && day < project.StartDate.Value.Date || project.EndDate.HasValue && day > project.EndDate.Value.Date)
-            flags.Add(new("out_of_period", target.IsIncome ? "Thu ngoài thời gian chương trình" : "Chi ngoài thời gian chương trình",
-                $"Ngày giao dịch {target.Date} nằm ngoài thời gian dự án {project.Period}.", "medium"));
+        // 7. Chi ngoài thời gian chương trình: kiểm ngày của TỪNG hóa đơn (giao dịch không có hóa đơn: ngày giao dịch)
+        bool Outside(DateTime day) => project.StartDate.HasValue && day < project.StartDate.Value.Date || project.EndDate.HasValue && day > project.EndDate.Value.Date;
+        var title7 = target.IsIncome ? "Thu ngoài thời gian chương trình" : "Chi ngoài thời gian chương trình";
+        if (invoices.Count == 0)
+        {
+            if (Outside(target.TransactionDate.Date))
+                flags.Add(new("out_of_period", title7, $"Ngày giao dịch {target.Date} nằm ngoài thời gian dự án {project.Period}.", "medium"));
+        }
+        else
+            for (var i = 0; i < invoices.Count; i++)
+            {
+                var day = target.InvoiceDateOf(invoices[i]);
+                if (Outside(day))
+                    flags.Add(new("out_of_period", title7, $"{Pre(i)}Ngày {(multi ? "hóa đơn" : "giao dịch")} {day:dd/MM/yyyy} nằm ngoài thời gian dự án {project.Period}.", "medium"));
+            }
 
         return flags;
     }
@@ -189,6 +241,18 @@ public static class AnomalyRules
         "no_evidence" => "missing",
         var other => other!.Length > 20 ? other[..20] : other,
     };
+
+    /// <summary>Khóa so trùng của một hóa đơn (hoặc của cả giao dịch khi không có hóa đơn nào).</summary>
+    private sealed record Entry(string? Tax, string? TaxRaw, string? Symbol, string? SymbolRaw, string? Number, string? NumberRaw, string Vendor, string VendorRaw, decimal Amount, DateTime Date);
+
+    private static List<Entry> Entries(WigoExpense e)
+    {
+        var invoices = e.EffectiveInvoices;
+        if (invoices.Count == 0)
+            return new() { new(null, null, null, null, null, null, string.Empty, string.Empty, e.Amount, e.TransactionDate.Date) };
+        return invoices.Select(i => new Entry(Clean(i.TaxCode), i.TaxCode?.Trim(), Clean(i.InvoiceSymbol), i.InvoiceSymbol?.Trim(), Clean(i.InvoiceNumber), i.InvoiceNumber?.Trim(),
+            Norm(i.Vendor), i.Vendor?.Trim() ?? string.Empty, i.Amount, e.InvoiceDateOf(i))).ToList();
+    }
 
     private static bool SameCategory(WigoExpense e, string? category) => string.Equals(e.Category, category, StringComparison.OrdinalIgnoreCase);
     private static bool IsRound(decimal v) => v >= RoundUnit && v % RoundUnit == 0;

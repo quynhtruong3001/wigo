@@ -168,6 +168,9 @@
             <div class="mt-4"><partial name="_ExpenseSummary" model="e" /></div>
         </section>
 
+        @* 1w23 đợt 3: có hóa đơn thì đối chiếu AI, món, tạm tính, giảm giá nằm trong từng thẻ hóa đơn ở trên; hai mục cấp giao dịch này chỉ dành cho giao dịch chưa có hóa đơn. *@
+        @if (e.Invoices.Count == 0)
+        {
         @* Đối chiếu AI đọc / người nộp ghi: dữ liệu AI do server tra từ SHA-256 file đã nộp, không lấy từ trình duyệt. *@
         <section>
             <div class="flex items-end justify-between gap-4"><div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Đối chiếu với AI</h2>
@@ -219,6 +222,7 @@
                 </dl>
             }
         </section>
+        }
     </div>
 
     <aside class="xl:sticky xl:top-36 xl:self-start">

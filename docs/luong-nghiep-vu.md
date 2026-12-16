@@ -148,7 +148,7 @@ Sơ đồ là luồng mà giao diện cho phép. Về mặt code, `DecideAsync` 
 Nhãn trên giao diện: `Active` "Đang chạy", `Preparing` "Chuẩn bị", `Closed` hoặc `IsArchived` "Đã lưu trữ". Chuyển từ "Chuẩn bị" sang "Đang chạy" không có thao tác riêng: trong code chỉ `ToggleArchive` (lưu trữ rồi mở lại) đặt `Status = Active`. Một dự án "Chuẩn bị" vẫn nhận giao dịch và công khai bình thường miễn là hai cờ trên đã bật.
 
 ## Đối chiếu với AI
-Khi nộp (và khi nộp bổ sung), `WigoUiService` băm SHA-256 từng file chứng từ (cả file tải lên lẫn file lấy từ nháp), tra `OcrCacheEntries` qua `ICachedOcrService.LookupByHashAsync` (không gọi AI, lấy bản mới nhất bất kể model) và lưu kết quả cùng bảng so sánh vào `Expense.OcrData` (dạng JSON ở [co-so-du-lieu.md](co-so-du-lieu.md)). Số liệu AI không đi qua trình duyệt nên người nộp không sửa được. Trang chi tiết giao dịch (`Expenses/Details`, chỉ người có quyền xem dự án) hiện bảng "AI đọc / Người nộp ghi"; dòng lệch được tô màu cảnh báo, dòng thiếu dữ liệu hiện "—".
+Khi nộp (và khi nộp bổ sung), `WigoUiService` băm SHA-256 từng file chứng từ (cả file tải lên lẫn file lấy từ nháp), tra `OcrCacheEntries` qua `ICachedOcrService.LookupByHashAsync` (không gọi AI, lấy bản mới nhất bất kể model) và lưu kết quả cùng bảng so sánh vào `ExpenseInvoices.OcrData` của TỪNG hóa đơn (chỉ dựng từ file của hóa đơn đó; `Expense.OcrData` cấp giao dịch chỉ còn cho giao dịch không có hóa đơn, dạng JSON ở [co-so-du-lieu.md](co-so-du-lieu.md)). Số tiền ảnh chuyển khoản nằm ở `ExpenseTransfers.Amount`. Số liệu AI không đi qua trình duyệt nên người nộp không sửa được. Trang chi tiết giao dịch (`Expenses/Details`, chỉ người có quyền xem dự án) hiện bảng "AI đọc / Người nộp ghi"; dòng lệch được tô màu cảnh báo, dòng thiếu dữ liệu hiện "—".
 
 | Trường | Quy tắc khớp |
 |---|---|
@@ -160,7 +160,7 @@ Khi nộp (và khi nộp bổ sung), `WigoUiService` băm SHA-256 từng file ch
 
 Không có kết quả AI (OCR lỗi, nhập tay, giao dịch cũ): trang chi tiết hiện "Không có kết quả AI để so". Chỉ số tiền lệch tạo cảnh báo `ocr_mismatch`; "Người nộp đã sửa sau khi AI điền" chỉ để hiển thị.
 
-**Giảm giá (1w21).** Prompt OCR yêu cầu `totalAmount` là số cuối cùng đã trả sau mọi giảm giá, `subtotal` là tiền hàng trước giảm và `discount` ({ amount, description }). Form nộp có ba ô "Tạm tính", "Giảm giá", "Ghi chú giảm giá" (OCR điền, người nộp sửa được; lưu vào `Expense.Subtotal/DiscountAmount/DiscountNote`) và cảnh báo phía trình duyệt khi tổng các món trừ giảm giá lệch tổng tiền (không chặn gửi). Trang chi tiết hiện Tạm tính / Giảm giá / Tổng thanh toán dưới bảng món.
+**Giảm giá (1w21).** Prompt OCR yêu cầu `totalAmount` là số cuối cùng đã trả sau mọi giảm giá, `subtotal` là tiền hàng trước giảm và `discount` ({ amount, description }). Form nộp có ba ô "Tạm tính", "Giảm giá", "Ghi chú giảm giá" (OCR điền, người nộp sửa được; lưu vào `Expense.Subtotal/DiscountAmount/DiscountNote`) và cảnh báo phía trình duyệt khi tổng các món trừ giảm giá lệch tổng tiền (không chặn gửi). Trang chi tiết hiện Tạm tính / Giảm giá trong thẻ từng hóa đơn (giao dịch không có hóa đơn: dưới bảng món cấp giao dịch).
 
 ## Cảnh báo bất thường
 
@@ -178,10 +178,10 @@ Ngưỡng là hằng số trong `AnomalyRules` (chỉ ngưỡng duyệt cấu h�
 | Mã | Tên hiển thị | Điều kiện | Áp dụng | Mức |
 |---|---|---|---|---|
 | `no_evidence` | Không có chứng từ | Giao dịch nộp qua "Không có minh chứng". | Thu, chi | `high` |
-| `duplicate` | Nghi trùng giao dịch | Trùng số hóa đơn với một giao dịch khác, hoặc trùng đồng thời số tiền, loại thu/chi, ngày giao dịch và đơn vị. Chỉ báo giao dịch trùng đầu tiên tìm thấy. | Thu, chi | `high` |
-| `ocr_mismatch` | Số tiền khác AI đọc | Số tiền người nộp ghi không bằng số tiền AI đọc từ bất kỳ file chứng từ nào (xem [Đối chiếu với AI](#đối-chiếu-với-ai)). Ngày, đơn vị, số hóa đơn lệch không tạo cảnh báo. | Thu, chi | `high` |
-| `evidence_amount_mismatch` | Chứng từ lệch số tiền nhau | Các file có số tiền AI đọc được (`Found`, số > 0) lệch nhau; cần ít nhất 2 số tiền. Có cả hóa đơn và chuyển khoản: mỗi số tiền chuyển khoản phải bằng tổng các hóa đơn hoặc bằng một hóa đơn (một lần chuyển có thể trả nhiều hóa đơn), không thì cảnh báo. Chỉ một loại file: các số tiền phải bằng nhau. Logic ở `OcrComparison.EvidenceAmountConflict`; trình duyệt cũng hiện cảnh báo không chặn cạnh ô tổng tiền. | Thu, chi | `medium` |
-| `items_mismatch` | Tổng món không khớp | Giao dịch có món và tổng (số lượng × đơn giá) trừ giảm giá khác số tiền ghi; hoặc không có món nhưng có `Subtotal` và `Subtotal` − giảm giá khác số tiền. Nhánh món có dung sai 1₫ mỗi đơn vị (tối đa 1.000₫) vì đơn giá lưu là thành tiền làm tròn; bỏ qua khi mọi món có đơn giá 0. Nhánh tạm tính so đúng, không dung sai. | Thu, chi | `medium` |
+| `duplicate` | Nghi trùng giao dịch | Tính theo TỪNG hóa đơn của giao dịch (1w23 đợt 3), so với hóa đơn của các giao dịch khác trong dự án: trùng đủ mã số thuế + ký hiệu + số hóa đơn; hoặc trùng số hóa đơn (khi mã số thuế/ký hiệu không mâu thuẫn và người bán cùng tên hoặc một bên thiếu); hoặc trùng đồng thời số tiền, loại thu/chi, ngày hóa đơn và người bán (bỏ qua nếu hai bên có số hóa đơn khác nhau). Lý do ghi "Hóa đơn N: …" khi giao dịch có từ 2 hóa đơn. Giao dịch không có hàng hóa đơn dùng hóa đơn tổng hợp từ cột cũ (số tiền, ngày giao dịch). Mỗi hóa đơn chỉ báo giao dịch trùng đầu tiên tìm thấy. | Thu, chi | `high` |
+| `ocr_mismatch` | Số tiền khác AI đọc | Với từng hóa đơn: số tiền ghi trên hóa đơn không bằng số tiền AI đọc từ chính file hóa đơn đó (`ExpenseInvoices.OcrData`; xem [Đối chiếu với AI](#đối-chiếu-với-ai)). Ngày, đơn vị, số hóa đơn lệch không tạo cảnh báo. Lý do ghi "Hóa đơn N: …" khi có từ 2 hóa đơn. | Thu, chi | `high` |
+| `evidence_amount_mismatch` | Chuyển khoản lệch số tiền giao dịch | Giao dịch có ít nhất 1 ảnh chuyển khoản, MỌI ảnh đã đọc được số tiền (> 0), và tổng các ảnh chuyển khoản khác số tiền giao dịch (= tổng hóa đơn). Ví dụ "Chuyển khoản 110.000.000₫ ≠ tổng hóa đơn 100.000.000₫". Có ảnh chưa đọc được số tiền thì không cảnh báo. Thay luật 1w9 cũ; chỉ giao dịch cũ không có hàng hóa đơn lẫn ảnh chuyển khoản còn dùng `OcrComparison.EvidenceAmountConflict` trên `OcrData` cấp giao dịch (tên hiển thị "Chứng từ lệch số tiền nhau"). Trình duyệt cũng hiện cảnh báo không chặn cạnh dòng tổng chuyển khoản. | Thu, chi | `medium` |
+| `items_mismatch` | Tổng món không khớp | Với từng hóa đơn: hóa đơn có món và tổng (số lượng × đơn giá) trừ giảm giá khác số tiền hóa đơn; hoặc không có món nhưng có `Subtotal` và `Subtotal` − giảm giá khác số tiền hóa đơn. Nhánh món có dung sai 1₫ mỗi đơn vị (tối đa 1.000₫) vì đơn giá lưu là thành tiền làm tròn; bỏ qua khi mọi món có đơn giá 0. Nhánh tạm tính so đúng, không dung sai. Lý do ghi "Hóa đơn N: …" khi có từ 2 hóa đơn. | Thu, chi | `medium` |
 | `duplicate` | Chứng từ trùng file | Một file chứng từ có cùng SHA-256 (tiền tố tên file lưu `{sha256}_...`) với chứng từ của giao dịch khác còn tồn tại trong cùng dự án, kể cả giao dịch đã bị từ chối. Liệt kê tối đa 3 mã giao dịch trùng; không so sánh số tiền hay ngày. | Thu, chi | `high` |
 | `budget_over` | Vượt ngân sách hạng mục | Hạng mục khớp tên (không phân biệt hoa thường) và có ngân sách > 0; tổng chi đã ghi nhận của hạng mục cộng khoản này lớn hơn ngân sách hạng mục. | Chi | `high` |
 | `budget_near` | Sắp vượt ngân sách hạng mục | Như trên nhưng tổng không vượt, đạt từ 90% ngân sách hạng mục trở lên (`NearBudgetShare = 0.9`). | Chi | `medium` |
@@ -189,8 +189,8 @@ Ngưỡng là hằng số trong `AnomalyRules` (chỉ ngưỡng duyệt cấu h�
 | `outlier` | Khoản lớn bất thường | Số tiền lớn gấp từ 3 lần (`OutlierFactor`) trở lên trung vị các khoản chi khác cùng hạng mục, và có ít nhất 3 khoản khác (`OutlierMinSamples`). | Chi | `medium` |
 | `over_threshold` | Vượt ngưỡng duyệt | Số tiền lớn hơn hoặc bằng `ApprovalThreshold` của dự án (nếu ngưỡng > 0): cần người có quyền duyệt xác nhận. | Chi | `info` |
 | `near_threshold` | Nhiều khoản sát ngưỡng duyệt | Khoản này nằm từ 85% (`NearThresholdShare`) đến dưới ngưỡng duyệt, và cùng người nộp có tổng cộng từ 3 khoản (`NearThresholdCount`, tính cả khoản này) trong cùng dải 85% đến dưới ngưỡng, với ngày giao dịch cách ngày của khoản này không quá 30 ngày (`NearThresholdWindowDays`) về hai phía. Dấu hiệu chia nhỏ khoản chi. | Chi | `high` |
-| `round_vendor` | Lặp lại nhà cung cấp, số tiền tròn | Số tiền là bội số của 100.000 (`RoundUnit`, tối thiểu 100.000), có đơn vị, và đơn vị đó xuất hiện tổng cộng từ 3 lần (`RoundVendorCount`, tính cả khoản này) với số tiền tròn. | Chi | `medium` |
-| `out_of_period` | Chi/Thu ngoài thời gian chương trình | Ngày giao dịch trước `StartDate` hoặc sau `EndDate` của dự án (mỗi mốc chỉ xét khi có giá trị). | Thu, chi | `medium` |
+| `round_vendor` | Lặp lại nhà cung cấp, số tiền tròn | Tính theo từng hóa đơn: số tiền hóa đơn là bội số của 100.000 (`RoundUnit`, tối thiểu 100.000), có người bán, và người bán đó xuất hiện tổng cộng từ 3 lần (`RoundVendorCount`, tính cả hóa đơn này) trên các hóa đơn có số tiền tròn của dự án. | Chi | `medium` |
+| `out_of_period` | Chi/Thu ngoài thời gian chương trình | Ngày của TỪNG hóa đơn trước `StartDate` hoặc sau `EndDate` của dự án (mỗi mốc chỉ xét khi có giá trị); hóa đơn chưa có ngày lấy ngày giao dịch; giao dịch không có hóa đơn xét ngày giao dịch. Mỗi hóa đơn ngoài kỳ một cảnh báo, ghi "Hóa đơn N: …" khi có từ 2 hóa đơn. | Thu, chi | `medium` |
 
 Cảnh báo mức `high` và `medium` được coi là "alert"; chatbot quản lý và chuông thông báo chỉ dùng alert. `Expense.Risk` lưu một mã rút gọn của alert đầu tiên (`duplicate`, `budget`, `category`, `missing`, hoặc chính mã luật).
 
@@ -211,10 +211,10 @@ Thứ tự ý định (dừng ở ý định đầu tiên khớp):
 1. Câu hỏi rỗng: trả lời mời hỏi và gợi ý sẵn.
 2. Chỉ khu quản lý: "bất thường/cảnh báo/rủi ro/nghi/trùng/đáng ngờ/gian lận", "chờ duyệt/lâu nhất/chưa duyệt", "bổ sung", "báo cáo".
 3. "Không có chứng từ/thiếu chứng từ/nhập tay".
-4. Tên đơn vị xuất hiện trong câu hỏi.
+4. Số hóa đơn (một từ trong câu hỏi trùng số hóa đơn của bất kỳ hóa đơn nào, từ 3 ký tự, bỏ ký tự khác chữ/số), rồi tên người bán xuất hiện trong câu hỏi. Cả hai tìm theo TỪNG hóa đơn (giao dịch nhiều hóa đơn có thể có nhiều người bán); giao dịch chưa có hàng hóa đơn dùng hóa đơn tổng hợp từ cột cũ. Giao dịch có từ 2 hóa đơn kèm danh sách "Hóa đơn N: người bán · số · ngày · tổng" trong câu trả lời.
 5. Tên nguồn tài trợ: số tiền tài trợ, đã dùng, còn lại.
 6. Tên hạng mục (khớp cả cụm hoặc từng từ).
-7. Từ trong nội dung giao dịch hoặc tên mặt hàng.
+7. Từ trong nội dung giao dịch hoặc tên mặt hàng (món của mọi hóa đơn).
 8. "Lớn nhất/cao nhất", "gần đây/mới nhất", "còn lại/số dư/tồn quỹ/ngân sách".
 9. Hỏi về thu/tài trợ, hoặc mặc định: chi theo hạng mục.
 
@@ -238,6 +238,8 @@ Watermark là chữ "WIGO · BẢN MIỄN PHÍ": nền chữ lớn trên mỗi t
 | Báo cáo nhà tài trợ (trang HTML, logo, con dấu, chữ ký) | `GET /Projects/SponsorReport/{id}?sourceId=` | Khoản chi đã ghi nhận trả từ nguồn tài trợ đó | `Free` luôn có; `Pro`/`Business` theo tham số `watermark`, nếu không có tham số thì theo `OrganizationProfile.ReportWatermark` |
 | Bảng kê Excel/PDF kiểu cũ | `GET /Reports/ExportExcel`, `GET /Reports/ExportPdf` | Mọi trạng thái, theo `projectId` | Không có watermark |
 | PDF của cổng công khai | `GET /Portal/ExportPdf/{projectId}` | Chỉ đã ghi nhận | Không có watermark |
+
+**Cấp hóa đơn (1w23 đợt 3).** Sổ giao dịch vẫn một dòng một giao dịch, sắp theo ngày cuối (`DateTo ?? TransactionDate`). Thêm cấp hóa đơn: Excel dự án có sheet "Hóa đơn" (mã giao dịch, ngày hóa đơn, người bán, mã số thuế, ký hiệu, số hóa đơn, tạm tính, giảm giá, tổng, hạng mục, trạng thái; một dòng mỗi hóa đơn, sắp theo ngày hóa đơn); PDF dự án có mục "Hóa đơn của các giao dịch đã ghi nhận" (mã GD, ngày HĐ, người bán, số hóa đơn, tổng); báo cáo nhà tài trợ liệt kê từng hóa đơn dưới giao dịch có từ 2 hóa đơn; bảng kê Excel kiểu cũ (`Reports/ExportExcel`) cũng có sheet "Hóa đơn". Hiện các báo cáo chưa có bộ lọc kỳ; khi thêm, lọc cấp giao dịch theo ngày cuối và cấp hóa đơn theo ngày từng hóa đơn. PDF kiểu cũ (`Reports/ExportPdf`, `Portal/ExportPdf`) chỉ ở cấp giao dịch.
 
 Hai báo cáo dự án (PDF, Excel) ghi nhật ký `report_exported` kèm gói và trạng thái watermark; các export kiểu cũ không ghi.
 

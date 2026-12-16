@@ -66,6 +66,8 @@ Ngoài ra `Program.cs` đăng ký `AddHttpClient()`, `AddMemoryCache()` (OTP dù
 
 Các thành phần static không đi qua DI: `AnomalyRules`, `LedgerQuery`, `WigoPlan`, `WigoUi`.
 
+**Hóa đơn cấp giao dịch (1w23 đợt 3).** `WigoUiService.MapExpense` dựng `WigoExpense.Invoices`/`Transfers` từ `ExpenseInvoices`/`ExpenseTransfers`; mọi nơi cần dữ liệu hóa đơn (`AnomalyRules`, `LedgerQuery`, `ReportExportService`, cổng công khai, trang duyệt) đọc `WigoExpense.EffectiveInvoices`, nơi DUY NHẤT dùng các cột hóa đơn cũ trên `Expenses` làm dự phòng (giao dịch không có hàng hóa đơn nào). Truy vấn cấp dự án (`GetProjectPageAsync`, `GetExpenseAsync`) phải `Include` hóa đơn và ảnh chuyển khoản (một lần nạp, tách truy vấn); `WigoExpense.Vendor`/`InvoiceNumber` là chuỗi tóm tắt các hóa đơn (nối bằng dấu phẩy), chỉ để hiển thị.
+
 ### Service cũ còn trong DI
 
 `ExpenseService` còn các phương thức tạo, liệt kê và xem chi tiết giao dịch, `ProjectService` còn các phương thức liệt kê, tạo, sửa dự án, nhưng không action nào gọi chúng. Màn hình nộp chứng từ hiện tại đi qua `WigoUiService.SubmitAsync`. `PublicPortalService` và `MemberOtpService` được đăng ký nhưng chưa có caller, nên các khóa `Sms:*` hiện không ảnh hưởng đến đăng nhập (xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md)).

@@ -93,6 +93,10 @@
         top.appendChild(el('strong', 'money shrink-0 text-[12px] ' + (item.isIncome ? 'text-success' : 'text-brand-ink'), (item.isIncome ? '+' : '−') + money(item.amount)));
         li.appendChild(top);
 
+        (item.invoices || []).forEach(function (line) {
+            li.appendChild(el('p', 'mt-1 text-[10px] leading-4 text-muted-foreground', line));
+        });
+
         (item.flags || []).forEach(function (f) {
             li.appendChild(el('p', 'mt-1.5 rounded-md bg-warning-soft px-2 py-1 text-[10px] leading-4 text-warning', '⚠ ' + f));
         });

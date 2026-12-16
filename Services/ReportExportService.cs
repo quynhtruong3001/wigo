@@ -32,7 +32,7 @@ public class ReportExportService : IReportExportService
         else if (type == "chi")
             query = query.Where(e => e.Amount < 0);
 
-        var items = await query.OrderByDescending(e => e.CreatedDate).ToListAsync();
+        var items = await query.Include(e => e.Invoices).Include(e => e.Transfers).AsSplitQuery().OrderByDescending(e => e.CreatedDate).ToListAsync();
 
         using var package = new ExcelPackage();
         var ws = package.Workbook.Worksheets.Add("SoThuChi_WIGO");
@@ -58,6 +58,8 @@ public class ReportExportService : IReportExportService
         }
 
         ws.Cells.AutoFitColumns();
+
+        WriteInvoiceSheet(package, items.Select(e => WigoUiService.MapExpense(e, string.Empty)), 1, null);
         return await package.GetAsByteArrayAsync();
     }
 
@@ -227,7 +229,31 @@ public class ReportExportService : IReportExportService
                         }
                     });
 
-                    col.Item().Text("4. Tác động do ban tổ chức nhập").Bold().FontColor(Purple);
+                    // 4. Hóa đơn (1w23 đợt 3): mỗi hóa đơn của các giao dịch đã ghi nhận một dòng, sắp theo ngày hóa đơn.
+                    var invoiceRows = recorded.SelectMany(e => e.EffectiveInvoices.Select(i => (E: e, I: i, Date: e.InvoiceDateOf(i)))).OrderBy(x => x.Date).ThenBy(x => x.E.Id).ToList();
+                    if (invoiceRows.Count > 0)
+                    {
+                        col.Item().Text("4. Hóa đơn của các giao dịch đã ghi nhận").Bold().FontColor(Purple);
+                        col.Item().Table(t =>
+                        {
+                            t.ColumnsDefinition(c => { c.ConstantColumn(56); c.ConstantColumn(62); c.RelativeColumn(3); c.RelativeColumn(2); c.ConstantColumn(80); });
+                            t.Header(h =>
+                            {
+                                foreach (var head in new[] { "Mã GD", "Ngày HĐ", "Người bán", "Số hóa đơn", "Tổng" })
+                                    h.Cell().Background(Colors.Grey.Lighten4).Padding(4).Text(head).Bold();
+                            });
+                            foreach (var (e, i, date) in invoiceRows)
+                            {
+                                t.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4).Text(e.Code);
+                                t.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4).Text(date.ToString("dd/MM/yyyy"));
+                                t.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4).Text(string.IsNullOrWhiteSpace(i.Vendor) ? "—" : i.Vendor);
+                                t.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4).Text(string.IsNullOrWhiteSpace(i.InvoiceNumber) ? "—" : i.InvoiceNumber);
+                                t.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4).AlignRight().Text(WigoUi.Money(i.Amount));
+                            }
+                        });
+                    }
+
+                    col.Item().Text($"{(invoiceRows.Count > 0 ? 5 : 4)}. Tác động do ban tổ chức nhập").Bold().FontColor(Purple);
                     col.Item().Background(Colors.Orange.Lighten5).Padding(8).Text(string.IsNullOrWhiteSpace(p.ImpactNote) ? "Chưa cập nhật" : p.ImpactNote);
                 });
 
@@ -296,6 +322,41 @@ public class ReportExportService : IReportExportService
             row++;
         }
         cats.Cells.AutoFitColumns();
+
+        WriteInvoiceSheet(package, vm.Expenses.Where(e => e.Status == ExpenseStatus.Recorded), top, ws => Brand(ws, 11));
         return package.GetAsByteArray();
+    }
+
+    /// <summary>
+    /// Sheet "Hóa đơn" (1w23 đợt 3): mỗi hóa đơn một dòng, sắp theo ngày hóa đơn; hạng mục và trạng thái lấy từ giao dịch.
+    /// Giao dịch chưa có hàng hóa đơn nhưng có nơi mua / số HĐ ở cột cũ hiện một dòng (xem <see cref="WigoExpense.EffectiveInvoices"/>).
+    /// </summary>
+    private static void WriteInvoiceSheet(ExcelPackage package, IEnumerable<WigoExpense> expenses, int top, Action<ExcelWorksheet>? brand)
+    {
+        var ws = package.Workbook.Worksheets.Add("Hóa đơn");
+        brand?.Invoke(ws);
+        var heads = new[] { "Mã giao dịch", "Ngày hóa đơn", "Người bán", "Mã số thuế", "Ký hiệu", "Số hóa đơn", "Tạm tính", "Giảm giá", "Tổng", "Hạng mục", "Trạng thái" };
+        for (var i = 0; i < heads.Length; i++) { ws.Cells[top, i + 1].Value = heads[i]; ws.Cells[top, i + 1].Style.Font.Bold = true; }
+        var row = top + 1;
+        var rows = expenses.SelectMany(e => e.EffectiveInvoices.Select(i => (E: e, I: i, Date: e.InvoiceDateOf(i))))
+            .OrderBy(x => x.Date).ThenBy(x => x.E.Id).ToList();
+        foreach (var (e, i, date) in rows)
+        {
+            ws.Cells[row, 1].Value = e.Code;
+            ws.Cells[row, 2].Value = date;
+            ws.Cells[row, 2].Style.Numberformat.Format = "dd/MM/yyyy";
+            ws.Cells[row, 3].Value = i.Vendor;
+            ws.Cells[row, 4].Value = i.TaxCode;
+            ws.Cells[row, 5].Value = i.InvoiceSymbol;
+            ws.Cells[row, 6].Value = i.InvoiceNumber;
+            ws.Cells[row, 7].Value = i.Subtotal;
+            ws.Cells[row, 8].Value = i.DiscountAmount is > 0 ? i.DiscountAmount : null;
+            ws.Cells[row, 9].Value = i.Amount;
+            ws.Cells[row, 7, row, 9].Style.Numberformat.Format = "#,##0";
+            ws.Cells[row, 10].Value = e.Category;
+            ws.Cells[row, 11].Value = WigoUi.StatusLabel(e.Status);
+            row++;
+        }
+        ws.Cells.AutoFitColumns();
     }
 }

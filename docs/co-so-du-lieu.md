@@ -120,14 +120,14 @@ Mỗi dòng là một giao dịch Thu hoặc Chi (hiển thị là "khoản thu"
 | `Subtotal` | decimal(18,2) | có | Tạm tính / tiền hàng trước giảm giá (dương). Null: hóa đơn không có hoặc giao dịch cũ. |
 | `DiscountAmount` | decimal(18,2) | có | Số tiền giảm giá / khuyến mãi (dương). `Amount` luôn là số cuối cùng đã trả sau giảm. |
 | `DiscountNote` | nvarchar(200) | có | Mô tả giảm giá, ví dụ "Giảm 10%". |
-| `OcrData` | nvarchar(max) | có | JSON đối chiếu AI đọc / người nộp ghi, ghi lúc nộp và nộp bổ sung (xem dưới bảng). Null: giao dịch cũ hoặc nhập tay không ảnh. |
+| `OcrData` | nvarchar(max) | có | JSON đối chiếu AI đọc / người nộp ghi (xem dưới bảng). Từ 1w23 đợt 3 chỉ ghi cho giao dịch KHÔNG có hàng hóa đơn (ví dụ chỉ ảnh chuyển khoản); giao dịch có hóa đơn để null và đối chiếu nằm ở `ExpenseInvoices.OcrData`. |
 | `Status` | int | | `ExpenseStatus`. |
 | `CreatedDate` | datetime2 | | Lúc nộp, UTC. |
 | `CreatedByUserId` | nvarchar(450) | có | Tài khoản nộp, FK tới `AspNetUsers`. |
 | `SubmitterName` | nvarchar(100) | có | Tên người nộp. |
 | `PayerName` | nvarchar(100) | có | Người thanh toán. |
 | `Vendor` | nvarchar(200) | có | Đơn vị bán hàng hoặc nguồn thu. |
-| `InvoiceNumber` | nvarchar(100) | có | Số hóa đơn; luật `duplicate` so sánh cột này. |
+| `InvoiceNumber` | nvarchar(100) | có | Số hóa đơn; chỉ còn là dự phòng khi giao dịch không có hàng hóa đơn (luật `duplicate` đọc `ExpenseInvoices`). |
 | `Category` | nvarchar(100) | có | Tên hạng mục (khớp `BudgetCategory.Name`) hoặc nhãn nguồn thu. |
 | `FundingSourceName` | nvarchar(150) | có | Tên nguồn tài trợ (khớp `FundingSource.Name`). |
 | `Activity` | nvarchar(200) | có | Hoạt động; được lưu nhưng các màn hình hiện tại không hiển thị. |
@@ -147,7 +147,7 @@ Mỗi dòng là một giao dịch Thu hoặc Chi (hiển thị là "khoản thu"
 | `DateFrom` | datetime2 | có | 1w23: ngày hóa đơn sớm nhất của giao dịch (giờ Việt Nam). Ngày chuyển khoản không tính. |
 | `DateTo` | datetime2 | có | 1w23: ngày hóa đơn muộn nhất ("ngày cuối"), dùng để sắp xếp và lọc; màn hình hiển thị `TransactionDate = DateTo ?? TransactionDate ?? ngày nộp`. |
 
-**Cầu nối 1w23 (batch 1).** Một giao dịch nay có 1..n hóa đơn (`ExpenseInvoices`) và 0..n ảnh chuyển khoản (`ExpenseTransfers`). Các cột hóa đơn cũ trên `Expenses` (`Vendor`, `InvoiceNumber`, `ItemsJson`, `Subtotal`, `DiscountAmount`, `DiscountNote`, `OcrData`, `TransactionDate`, `EvidenceUrls`...) vẫn được GHI SONG SONG như trước để luật bất thường, báo cáo, cổng công khai và chatbot chạy nguyên; batch 3 sẽ chuyển các nơi đó sang bảng mới rồi bỏ cột cũ. Hiện form nộp chưa đổi (batch 2) nên mỗi lần nộp tạo tối đa MỘT hóa đơn (thông tin từ form, tệp là hóa đơn đầu tiên) và một dòng `ExpenseTransfers` cho mỗi ảnh chuyển khoản khác nhau. Tối đa 20 hóa đơn và 20 ảnh chuyển khoản mỗi giao dịch.
+**Cột hóa đơn cũ trên `Expenses` (1w23 đợt 3).** Một giao dịch có 1..n hóa đơn (`ExpenseInvoices`) và 0..n ảnh chuyển khoản (`ExpenseTransfers`); tối đa 20 hóa đơn và 20 ảnh chuyển khoản mỗi giao dịch. Các cột `Vendor`, `InvoiceNumber`, `ItemsJson`, `Subtotal`, `DiscountAmount`, `DiscountNote`, `OcrData` trên `Expenses` **không còn được đọc và không còn được ghi khi giao dịch có hàng hóa đơn** (form nộp để null); luật cảnh báo, báo cáo, cổng công khai và chatbot đọc `ExpenseInvoices` qua `WigoExpense.EffectiveInvoices`. Chúng chỉ còn dùng làm DỰ PHÒNG cho giao dịch KHÔNG có hàng hóa đơn nào (khoản thu, nhập tay có ghi nơi mua, dữ liệu cũ chưa chuyển): `EffectiveInvoices` dựng một hóa đơn tổng hợp từ các cột đó, và `OcrData` cấp giao dịch vẫn được ghi cho giao dịch chỉ có ảnh chuyển khoản. Các cột này dự kiến sẽ bị xóa ở một đợt sau (cần migration `DropColumn`). `TransactionDate` vẫn được ghi; mọi người đọc dùng `DateTo ?? TransactionDate`.
 
 **Dạng JSON của `Expense.OcrData`** (camelCase, `Services/Rules/OcrComparison.cs`): server tự băm SHA-256 từng file chứng từ rồi tra `OcrCacheEntries` (bản MỚI NHẤT, bất kể model), không bao giờ lấy số liệu AI từ trình duyệt.
 

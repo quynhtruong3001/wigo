@@ -162,6 +162,22 @@ public class WigoUiService : IWigoUiService
         var urls = (e.EvidenceUrls ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries).ToList();
         if (urls.Count == 0 && !string.IsNullOrWhiteSpace(e.ReceiptUrl)) urls.Add(e.ReceiptUrl);
         var submitted = ToLocal(e.CreatedDate);
+        // 1w23 đợt 3: có hàng hóa đơn thì mọi số liệu hóa đơn lấy từ đó; các cột hóa đơn cũ trên Expense chỉ dùng cho giao dịch chưa có hóa đơn nào.
+        var invoices = (e.Invoices ?? new List<ExpenseInvoice>()).OrderBy(i => i.SortOrder).Select(i => new WigoInvoice
+        {
+            Id = i.Id, FileUrl = i.FileUrl, FileName = i.FileName, Vendor = i.Vendor, TaxCode = i.TaxCode,
+            InvoiceSymbol = i.InvoiceSymbol, InvoiceNumber = i.InvoiceNumber, InvoiceDate = i.InvoiceDate,
+            Items = ParseItems(i.ItemsJson), Subtotal = i.Subtotal, DiscountAmount = i.DiscountAmount,
+            DiscountNote = i.DiscountNote, Amount = i.Amount, Ocr = OcrComparison.Parse(i.OcrData),
+        }).ToList();
+        var hasInvoices = invoices.Count > 0;
+        static string? Join(IEnumerable<string?> values)
+        {
+            var list = values.Select(v => v?.Trim()).Where(v => !string.IsNullOrWhiteSpace(v)).Distinct().ToList();
+            return list.Count == 0 ? null : string.Join(", ", list);
+        }
+        var vendor = hasInvoices ? Join(invoices.Select(i => i.Vendor)) : e.Vendor;
+        var invoiceNumber = hasInvoices ? Join(invoices.Select(i => i.InvoiceNumber)) : e.InvoiceNumber;
         return new WigoExpense
         {
             Id = e.Id,
@@ -176,13 +192,7 @@ public class WigoUiService : IWigoUiService
             TransactionDate = e.DateTo ?? e.TransactionDate ?? submitted,
             DateFrom = e.DateFrom,
             DateTo = e.DateTo,
-            Invoices = (e.Invoices ?? new List<ExpenseInvoice>()).OrderBy(i => i.SortOrder).Select(i => new WigoInvoice
-            {
-                Id = i.Id, FileUrl = i.FileUrl, FileName = i.FileName, Vendor = i.Vendor, TaxCode = i.TaxCode,
-                InvoiceSymbol = i.InvoiceSymbol, InvoiceNumber = i.InvoiceNumber, InvoiceDate = i.InvoiceDate,
-                Items = ParseItems(i.ItemsJson), Subtotal = i.Subtotal, DiscountAmount = i.DiscountAmount,
-                DiscountNote = i.DiscountNote, Amount = i.Amount, Ocr = OcrComparison.Parse(i.OcrData),
-            }).ToList(),
+            Invoices = invoices,
             Transfers = (e.Transfers ?? new List<ExpenseTransfer>()).OrderBy(t => t.SortOrder).Select(t => new WigoTransfer
             {
                 Id = t.Id, FileUrl = t.FileUrl, FileName = t.FileName, Amount = t.Amount, TransferDate = t.TransferDate,
@@ -190,23 +200,23 @@ public class WigoUiService : IWigoUiService
             SubmittedAt = submitted,
             Category = e.Category ?? (e.Amount > 0 ? "Khoản thu" : "Chưa phân hạng mục"),
             FundingSource = e.FundingSourceName ?? "—",
-            Vendor = e.Vendor ?? "—",
-            InvoiceNumber = e.InvoiceNumber ?? "—",
+            Vendor = vendor ?? "—",
+            InvoiceNumber = invoiceNumber ?? "—",
             Status = e.Status,
             Evidence = e.NoEvidence && urls.Count == 0 ? new List<string>() : EvidenceKinds(e),
             EvidenceUrls = urls,
             NoEvidence = e.NoEvidence && urls.Count == 0,
             NoEvidenceReason = e.NoEvidenceReason,
-            Recipient = !string.IsNullOrWhiteSpace(e.RecipientName) ? e.RecipientName! : e.Amount > 0 ? "Quỹ dự án" : (e.Vendor ?? "—"),
+            Recipient = !string.IsNullOrWhiteSpace(e.RecipientName) ? e.RecipientName! : e.Amount > 0 ? "Quỹ dự án" : (vendor ?? "—"),
             ReviewedBy = e.ReviewedByName,
             ReviewedAt = e.ReviewedAt.HasValue ? ToLocal(e.ReviewedAt.Value) : null,
-            Items = ParseItems(e.ItemsJson),
-            Subtotal = e.Subtotal,
-            DiscountAmount = e.DiscountAmount,
-            DiscountNote = e.DiscountNote,
+            Items = hasInvoices ? invoices.SelectMany(i => i.Items).ToList() : ParseItems(e.ItemsJson),
+            Subtotal = hasInvoices ? null : e.Subtotal,
+            DiscountAmount = hasInvoices ? null : e.DiscountAmount,
+            DiscountNote = hasInvoices ? null : e.DiscountNote,
             Note = e.ReviewNote,
             Risk = string.IsNullOrWhiteSpace(e.Risk) ? "none" : e.Risk!,
-            Ocr = OcrComparison.Parse(e.OcrData),
+            Ocr = hasInvoices ? null : OcrComparison.Parse(e.OcrData),
         };
     }
 
@@ -267,6 +277,15 @@ public class WigoUiService : IWigoUiService
         .AsSplitQuery()
         .AsNoTracking();
 
+    /// <summary>Như <see cref="ProjectsQuery"/> nhưng nạp luôn hóa đơn và ảnh chuyển khoản của từng giao dịch (luật cảnh báo, báo cáo, chatbot cần).</summary>
+    private IQueryable<Project> ProjectsQueryWithInvoices() => _ctx.Projects
+        .Include(p => p.Categories)
+        .Include(p => p.FundingSources)
+        .Include(p => p.Expenses).ThenInclude(e => e.Invoices)
+        .Include(p => p.Expenses).ThenInclude(e => e.Transfers)
+        .AsSplitQuery()
+        .AsNoTracking();
+
     // ------------------------------------------------------------------ queries
 
     public async Task<WigoOrganizationVm> GetOrganizationAsync(HashSet<int>? visible = null)
@@ -304,7 +323,7 @@ public class WigoUiService : IWigoUiService
 
     public async Task<WigoProjectPageVm?> GetProjectPageAsync(int projectId)
     {
-        var p = await ProjectsQuery().FirstOrDefaultAsync(x => x.Id == projectId);
+        var p = await ProjectsQueryWithInvoices().FirstOrDefaultAsync(x => x.Id == projectId);
         if (p == null) return null;
         var users = await _ctx.Users.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.FullName);
         var expenses = p.Expenses.OrderByDescending(e => e.CreatedDate).Select(e =>
@@ -334,7 +353,7 @@ public class WigoUiService : IWigoUiService
         var row = MapExpense(e, project.Name);
         if (e.SubmitterName == null && !string.IsNullOrWhiteSpace(e.CreatedByUser?.FullName)) row.Submitter = e.CreatedByUser!.FullName!;
         row.TrackingToken = await _ctx.TrackingTokens.Where(t => t.ExpenseId == e.Id).OrderByDescending(t => t.Id).Select(t => t.Token).FirstOrDefaultAsync();
-        var all = (await _ctx.Expenses.AsNoTracking().Where(x => x.ProjectId == e.ProjectId).ToListAsync()).Select(x => MapExpense(x, project.Name)).ToList();
+        var all = (await _ctx.Expenses.AsNoTracking().Include(x => x.Invoices).Include(x => x.Transfers).AsSplitQuery().Where(x => x.ProjectId == e.ProjectId).ToListAsync()).Select(x => MapExpense(x, project.Name)).ToList();
         row.Flags = AnomalyRules.Evaluate(project, row, all);
         row.Trail = await TrailAsync(e, row);
         return new WigoExpensePageVm { Project = project, Expense = row };
@@ -457,7 +476,7 @@ public class WigoUiService : IWigoUiService
 
     public async Task<WigoExpense?> DecideAsync(int expenseId, string decision, string? note)
     {
-        var e = await _ctx.Expenses.Include(x => x.Project).FirstOrDefaultAsync(x => x.Id == expenseId);
+        var e = await _ctx.Expenses.Include(x => x.Project).Include(x => x.Invoices).Include(x => x.Transfers).AsSplitQuery().FirstOrDefaultAsync(x => x.Id == expenseId);
         if (e == null) return null;
         var label = e.Amount > 0 ? "khoản thu" : "khoản chi";
         switch (decision)
@@ -686,38 +705,19 @@ public class WigoUiService : IWigoUiService
         var discountNote = string.IsNullOrWhiteSpace(input.DiscountNote) ? null : input.DiscountNote.Trim();
         if (discountNote != null && discountNote.Length > 200) discountNote = discountNote[..200];
 
-        // Cầu nối (1w23): các quy tắc bất thường vẫn đọc OcrData của giao dịch. Một hóa đơn: dựng như trước (hóa đơn + ảnh chuyển khoản, so với số liệu thẻ đó).
-        // Nhiều hóa đơn: để null để không báo lệch giả (so số tiền / món cấp giao dịch với một file); đối chiếu theo từng hóa đơn nằm ở OcrData của mỗi ExpenseInvoice.
-        OcrData? ocrData;
-        if (multi)
-        {
-            if (ordered.Count == 1)
-            {
-                var c = ordered[0].Card;
-                ocrData = OcrComparison.Build(ocrFiles, ordered[0].Amount, ordered[0].Date, c.Vendor, c.InvoiceNumber,
-                    c.EditedFields, DateTime.UtcNow, c.DiscountAmount > 0 ? c.DiscountAmount : null);
-            }
-            else ocrData = null;
-        }
-        else
-            ocrData = OcrComparison.Build(ocrFiles, amount, ParseDate(input.TransactionDate), input.Vendor, input.InvoiceNumber,
+        // 1w23 đợt 3: có hàng hóa đơn thì số liệu hóa đơn + OcrData nằm ở ExpenseInvoices (đối chiếu theo từng hóa đơn), cột cũ trên Expense để trống.
+        // Chỉ giao dịch KHÔNG có hàng hóa đơn (thu/nhập tay/chỉ ảnh chuyển khoản) còn ghi OcrData cấp giao dịch và các cột cũ để màn hình và luật dự phòng đọc.
+        OcrData? ocrData = multi
+            ? null
+            : OcrComparison.Build(ocrFiles, amount, ParseDate(input.TransactionDate), input.Vendor, input.InvoiceNumber,
                 noEvidence ? null : (input.OcrEditedFields ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), DateTime.UtcNow,
                 discount > 0 ? discount : null);
 
-        // Cột hóa đơn cũ trên Expense (cầu nối tới batch 3): hóa đơn đầu tiên cho nơi mua / số HĐ; món gộp chỉ khi MỌI hóa đơn đều có món
-        // (một số hóa đơn có món, số khác không thì tổng món lệch tổng tiền giả); tạm tính cộng chỉ khi mọi hóa đơn đều có.
         string? bridgeVendor = input.Vendor?.Trim(), bridgeNumber = input.InvoiceNumber?.Trim(), bridgeItems = input.ItemsJson;
         if (multi)
         {
-            var firstCard = ordered[0].Card;
-            bridgeVendor = firstCard.Vendor?.Trim();
-            bridgeNumber = firstCard.InvoiceNumber?.Trim();
-            var itemLists = ordered.Select(o => CardItems(o.Card)).ToList();
-            bridgeItems = itemLists.All(l => l.Count > 0) ? JsonSerializer.Serialize(itemLists.SelectMany(l => l), CardJson) : null;
-            subtotal = ordered.All(o => o.Card.Subtotal > 0) ? ordered.Sum(o => Math.Round(o.Card.Subtotal!.Value)) : 0;
-            discount = ordered.Sum(o => o.Card.DiscountAmount > 0 ? Math.Round(o.Card.DiscountAmount!.Value) : 0);
-            discountNote = ordered.Select(o => o.Card.DiscountNote?.Trim()).FirstOrDefault(n => !string.IsNullOrEmpty(n));
-            if (discountNote != null && discountNote.Length > 200) discountNote = discountNote[..200];
+            bridgeVendor = null; bridgeNumber = null; bridgeItems = null;
+            subtotal = 0; discount = 0; discountNote = null;
         }
 
         var expense = new Expense
@@ -752,7 +752,7 @@ public class WigoUiService : IWigoUiService
             RecipientName = string.IsNullOrWhiteSpace(input.RecipientName) ? null : input.RecipientName.Trim(),
         };
 
-        // 1w23 (cầu nối): ghi thêm bảng hóa đơn / ảnh chuyển khoản; các cột hóa đơn cũ trên Expense vẫn được ghi như trước.
+        // 1w23: ghi bảng hóa đơn / ảnh chuyển khoản.
         // savedFiles = [ảnh chuyển khoản..., hóa đơn...] theo thứ tự tải lên.
         var savedTransfers = savedFiles.Take(transfer.Count(f => f.Length > 0)).DistinctBy(x => x.Hash).ToList();
         var savedInvoices = savedFiles.Skip(transfer.Count(f => f.Length > 0)).ToList();
@@ -812,6 +812,9 @@ public class WigoUiService : IWigoUiService
                 Amount = amount,
                 OcrData = invoiceOcr == null ? null : OcrComparison.Serialize(invoiceOcr),
             });
+            // Đã có hàng hóa đơn: không ghi trùng vào cột hóa đơn cũ của Expense (người đọc dùng hàng hóa đơn).
+            expense.Vendor = null; expense.InvoiceNumber = null; expense.ItemsJson = null;
+            expense.Subtotal = null; expense.DiscountAmount = null; expense.DiscountNote = null; expense.OcrData = null;
         }
         var order = 0;
         foreach (var t in savedTransfers)

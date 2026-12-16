@@ -111,7 +111,14 @@
                         {
                             <tr class="border-b border-primary/10 align-top">
                                 <td class="py-2"><strong>@e.Code</strong><br /><span class="text-muted-foreground">@e.Date</span></td>
-                                <td class="py-2">@e.Title<br /><span class="text-muted-foreground">@e.Category · duyệt bởi @(e.ReviewedBy ?? "người phụ trách")</span></td>
+                                <td class="py-2">@e.Title<br /><span class="text-muted-foreground">@e.Category · duyệt bởi @(e.ReviewedBy ?? "người phụ trách")</span>
+                                    @if (e.EffectiveInvoices.Count > 1)
+                                    {
+                                        @foreach (var inv in e.EffectiveInvoices.Select((x, n) => (x, n)))
+                                        {
+                                            <br /><span class="text-muted-foreground">Hóa đơn @(inv.n + 1): @(string.IsNullOrWhiteSpace(inv.x.Vendor) ? "—" : inv.x.Vendor)@(string.IsNullOrWhiteSpace(inv.x.InvoiceNumber) ? "" : " · số " + inv.x.InvoiceNumber) · @e.InvoiceDateOf(inv.x).ToString("dd/MM/yyyy") · @WigoUi.Money(inv.x.Amount)</span>
+                                        }
+                                    }</td>
                                 <td class="py-2">@e.Recipient</td>
                                 <td class="money py-2 text-right font-semibold">@WigoUi.Money(e.Amount)</td>
                                 <td class="py-2 text-right">@if (e.NoEvidence){<span class="text-warning">Không có chứng từ</span>}else{<a href="@origin/Portal/Expense/@e.Id" class="font-semibold text-primary underline">@(Math.Max(e.Evidence.Count, e.EvidenceUrls.Count)) file</a>}</td>

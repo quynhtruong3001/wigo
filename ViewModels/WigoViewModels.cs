@@ -164,6 +164,37 @@ public class WigoExpense
     }
     public bool HasDateRange => DateFrom is { } f && DateTo is { } t && f.Date != t.Date;
 
+    private IReadOnlyList<WigoInvoice>? _effectiveInvoices;
+
+    /// <summary>
+    /// Danh sách hóa đơn mà luật cảnh báo, báo cáo, cổng công khai và chatbot đọc (1w23 đợt 3): hóa đơn trong bảng ExpenseInvoices;
+    /// giao dịch chưa có hàng hóa đơn nào (giao dịch cũ chưa chuyển, nhập tay có ghi nơi mua/số HĐ…) thì dựng MỘT hóa đơn tổng hợp từ các cột
+    /// cũ (Vendor, InvoiceNumber, Items, Subtotal, DiscountAmount, Ocr) nếu có dữ liệu; không có thì rỗng. Đây là nơi duy nhất dùng cột cũ làm dự phòng.
+    /// </summary>
+    public IReadOnlyList<WigoInvoice> EffectiveInvoices => _effectiveInvoices ??= BuildEffectiveInvoices();
+
+    private IReadOnlyList<WigoInvoice> BuildEffectiveInvoices()
+    {
+        if (Invoices.Count > 0) return Invoices;
+        static bool Blank(string? s) => string.IsNullOrWhiteSpace(s) || s.Trim() is "—" or "-";
+        if (Blank(Vendor) && Blank(InvoiceNumber) && Items.Count == 0 && Subtotal is not > 0 && DiscountAmount is not > 0 && Ocr == null)
+            return Array.Empty<WigoInvoice>();
+        return new[]
+        {
+            new WigoInvoice
+            {
+                Vendor = Blank(Vendor) ? null : Vendor, InvoiceNumber = Blank(InvoiceNumber) ? null : InvoiceNumber, InvoiceDate = TransactionDate,
+                Items = Items, Subtotal = Subtotal, DiscountAmount = DiscountAmount, DiscountNote = DiscountNote, Amount = Amount, Ocr = Ocr,
+            }
+        };
+    }
+
+    /// <summary>Ngày của một hóa đơn; hóa đơn chưa có ngày thì lấy ngày giao dịch.</summary>
+    public DateTime InvoiceDateOf(WigoInvoice invoice) => (invoice.InvoiceDate ?? TransactionDate).Date;
+
+    /// <summary>Tên người bán của các hóa đơn (không trùng, bỏ trống).</summary>
+    public IEnumerable<string> VendorNames => EffectiveInvoices.Select(i => i.Vendor?.Trim()).Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!).Distinct();
+
     public string Date => TransactionDate.ToString("dd/MM/yyyy");
     public string ShortDate => TransactionDate.ToString("dd/MM");
     public string Time => TransactionDate.ToString("HH:mm");
