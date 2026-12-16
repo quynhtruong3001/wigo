@@ -17,7 +17,6 @@
 - **Người dùng:** thêm vài ảnh chứng từ thật vào bộ thử (`/OcrLab/Samples`, chạy `dotnet run --launch-profile https`), chạy so sánh, chọn model mặc định. Thử lại Gemini khi hết quá tải.
 - **Ưu tiên (người dùng chốt 16/12):** OCR chứng từ + phòng thử OCR trước, việc khác (1w1, 1w18, 1w14, 1w5) để sau.
 - **Đợt code kế tiếp: 1w8**, rồi 1w21 (OCR đọc giảm giá + danh sách món trong phòng thử), rồi 1w9, 1w10, 1w11, 1w13; 1w20 (2 lỗi nhỏ từ review) lúc nào tiện. Hỏi executor trước khi làm.
-- Đợt 1w15/1w19 chưa commit khi kết thúc phiên nếu người dùng chưa duyệt: xem `git status` trên `dev`.
 - Production chưa có khóa: khi đưa lên, điền `RouterAi:*` vào `appsettings.Production.json` và cập nhật secret `APPSETTINGS_PRODUCTION`.
 
 **Việc chặn trước một mốc**
