@@ -37,9 +37,9 @@
 
 <section class="soft-card mt-5 p-5 sm:p-6">
     <h2 class="text-lg font-semibold text-brand-ink">Thử nhanh một ảnh</h2>
-    <p class="mt-2 text-sm text-muted-foreground">Không lưu ảnh hoặc kết quả. Trần mỗi lần thử: $@Model.CostCapUsd.ToString("0.######").</p>
+    <p class="mt-2 text-sm text-muted-foreground">Không lưu file hoặc kết quả. Model có PdfInput=none sẽ trả kết quả nhập thủ công cho PDF. Trần mỗi lần thử: $@Model.CostCapUsd.ToString("0.######").</p>
     <form id="quickForm" asp-action="QuickTest" method="post" enctype="multipart/form-data" class="mt-4 space-y-4">
-        <label class="block">Ảnh chứng từ <input type="file" name="image" accept="image/jpeg,image/png,image/webp" required class="block mt-2" /></label>
+        <label class="block">Ảnh hoặc PDF chứng từ <input type="file" name="image" accept="image/jpeg,image/png,image/webp,application/pdf" required class="block mt-2" /></label>
         <fieldset class="space-y-2">
             <legend class="font-medium">Chọn model</legend>
             @foreach (var item in Model.Models)

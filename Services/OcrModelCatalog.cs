@@ -43,7 +43,7 @@ public class OcrModelCatalog : IOcrModelCatalog
 
     public async Task<bool> SetDefaultModelKeyAsync(string? modelKey, string? userId, CancellationToken ct = default)
     {
-        var model = string.IsNullOrEmpty(modelKey) ? null : FindModel(modelKey);
+        var model = string.IsNullOrEmpty(modelKey) ? null : FindModel(Settings, modelKey);
         if (!string.IsNullOrEmpty(modelKey) && model == null) return false;
 
         await _dbGate.WaitAsync(ct);
@@ -73,26 +73,29 @@ public class OcrModelCatalog : IOcrModelCatalog
 
     public async Task<ResolvedOcrModel?> ResolveAsync(string? modelKey, CancellationToken ct = default)
     {
+        // Một snapshot cho cả lần phân giải: cấu hình nạp lại giữa chừng không làm lệch danh mục và nhà cung cấp.
+        var settings = Settings;
         if (!string.IsNullOrEmpty(modelKey))
-            return FindModel(modelKey) is { } explicitModel ? Resolve(explicitModel) : null;
+            return Resolve(settings, modelKey);
 
         var defaultKey = await GetDefaultModelKeyAsync(ct);
         if (!string.IsNullOrEmpty(defaultKey))
         {
-            if (FindModel(defaultKey) is { } model) return Resolve(model);
-            _logger.LogWarning("Model OCR mặc định {ModelKey} không còn trong danh mục; dùng cấu hình cũ", defaultKey);
+            if (Resolve(settings, defaultKey) is { } model) return model;
+            _logger.LogWarning("Model OCR mặc định {ModelKey} không còn trong danh mục hoặc thiếu nhà cung cấp; dùng cấu hình cũ", defaultKey);
         }
-        var settings = Settings;
         return new ResolvedOcrModel(null, settings.LegacyModelId, settings.LegacyModelId, settings.Legacy,
             settings.Legacy.JsonMode, null, 0, 0);
     }
 
-    private OcrModelOption? FindModel(string key) => GetModels().FirstOrDefault(m =>
+    private static OcrModelOption? FindModel(OcrCatalogSettings.Snapshot settings, string key) => settings.Models.FirstOrDefault(m =>
         string.Equals(m.Key, key, StringComparison.OrdinalIgnoreCase));
 
-    private ResolvedOcrModel Resolve(OcrModelOption model)
+    /// <summary>Null khi model không có trong danh mục hoặc nhà cung cấp của nó không còn (coi như model không khả dụng).</summary>
+    private static ResolvedOcrModel? Resolve(OcrCatalogSettings.Snapshot settings, string key)
     {
-        var provider = Settings.Providers[model.ProviderName];
+        if (FindModel(settings, key) is not { } model || !settings.Providers.TryGetValue(model.ProviderName, out var provider))
+            return null;
         return new ResolvedOcrModel(model.Key, model.Name, model.ModelId, provider,
             model.JsonMode ?? provider.JsonMode, model.ReasoningEffort, model.InputPricePerMillion, model.OutputPricePerMillion, model.PdfInput);
     }

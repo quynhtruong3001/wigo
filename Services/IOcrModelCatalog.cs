@@ -23,8 +23,40 @@ public static class PdfInputMode
         : None;
 }
 
-public sealed record AiProviderSettings(string Name, string BaseUrl, string ApiKey, bool JsonMode, string? PdfInput = null)
+/// <summary>Chính sách dữ liệu gửi kèm yêu cầu OpenRouter (<c>provider.data_collection</c>): deny = chỉ nhà cung cấp không lưu/huấn luyện trên dữ liệu.</summary>
+public static class DataCollectionMode
 {
+    public const string Deny = "deny";
+    public const string Allow = "allow";
+
+    /// <summary>Chuẩn hóa giá trị cấu hình; không hợp lệ hoặc trống thì null (dùng mặc định).</summary>
+    public static string? Parse(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "deny" => Deny,
+        "allow" => Allow,
+        _ => null,
+    };
+}
+
+public sealed record AiProviderSettings(string Name, string BaseUrl, string ApiKey, bool JsonMode, string? PdfInput = null,
+    string? DataCollection = null, bool Zdr = false)
+{
+    /// <summary>Máy chủ là OpenRouter (cùng cách nhận diện với <see cref="PdfInputMode.DefaultFor"/>).</summary>
+    public bool IsOpenRouter => BaseUrl.Contains("openrouter.ai", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Giá trị <c>data_collection</c> thực sự gửi đi: chỉ OpenRouter, mặc định deny; Google và nhà cung cấp khác không gửi (null).</summary>
+    public string? EffectiveDataCollection => IsOpenRouter ? DataCollection ?? DataCollectionMode.Deny : null;
+
+    /// <summary>Đối tượng <c>provider</c> thêm vào body chat/completions; null nếu không có gì để gửi.</summary>
+    public Dictionary<string, object>? ProviderPreferences()
+    {
+        if (!IsOpenRouter) return null;
+        var prefs = new Dictionary<string, object>();
+        if (EffectiveDataCollection is { } dc) prefs["data_collection"] = dc;
+        if (Zdr) prefs["zdr"] = true;
+        return prefs.Count == 0 ? null : prefs;
+    }
+
     /// <summary>Cách gửi PDF của nhà cung cấp (cấu hình <c>PdfInput</c>, thiếu thì theo BaseUrl).</summary>
     public string PdfMode => PdfInput ?? PdfInputMode.DefaultFor(BaseUrl);
 

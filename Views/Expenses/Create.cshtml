@@ -89,7 +89,8 @@
             </div>
 
             <div class="mt-6 flex items-start gap-2.5 rounded-2xl border border-primary/10 bg-brand-lavender/55 p-3.5 text-[11px] leading-5 text-muted-foreground"><i data-lucide="sparkles" class="mt-0.5 size-[15px] shrink-0 text-primary"></i><p>Bạn có thể sửa dữ liệu trích xuất ở bước tiếp theo.</p></div>
-            <button type="button" id="readBtn" class="btn btn-primary btn-lg mt-4 w-full" disabled onclick="wigoMember.read()"><i data-lucide="sparkles"></i> <span>Đọc chứng từ</span> <i data-lucide="arrow-right"></i></button>
+            <p class="mt-3 text-[11px] leading-5 text-muted-foreground">Ảnh chứng từ được gửi tới dịch vụ AI ở nước ngoài để đọc tự động; nếu không muốn, bạn có thể nhập tay. <a href="@Url.Action("Privacy", "Home")" target="_blank" rel="noopener" class="underline">Chi tiết</a></p>
+            <button type="button" id="readBtn" class="btn btn-primary btn-lg mt-3 w-full" disabled onclick="wigoMember.read()"><i data-lucide="sparkles"></i> <span>Đọc chứng từ</span> <i data-lucide="arrow-right"></i></button>
             <button type="button" id="noEvidenceBtn" class="btn btn-outline btn-lg mt-2 w-full" onclick="wigoMember.manual()"><i data-lucide="square-pen"></i> Không có minh chứng · Nhập tay</button>
             <p class="mt-2 text-center text-[11px] leading-5 text-muted-foreground">Mua ở chợ, mất hóa đơn, chi tiền mặt không biên nhận… vẫn ghi được — người phụ trách sẽ thấy cảnh báo “Không có chứng từ”.</p>
         </section>

@@ -62,11 +62,17 @@ public sealed class OcrLabService : IOcrLabService
     }
 
     private static string? Extension(string? type) => type switch
-    { "image/jpeg" => ".jpg", "image/png" => ".png", "image/webp" => ".webp", _ => null };
-    private static string? ValidateImage(IFormFile? image) => image == null || image.Length == 0
-        ? "Chọn một ảnh chứng từ." : Extension(image.ContentType) == null
-        ? "Chỉ nhận ảnh JPEG, PNG hoặc WebP." : image.Length > 10 * 1024 * 1024
-        ? "Ảnh tối đa 10 MB." : null;
+    { "image/jpeg" => ".jpg", "image/png" => ".png", "image/webp" => ".webp", "application/pdf" => ".pdf", _ => null };
+    private static bool IsPdf(string? type) => string.Equals(type, "application/pdf", StringComparison.OrdinalIgnoreCase);
+    // Ảnh hoặc PDF, tối đa 10 MB (giống đường nộp giao dịch); PDF phải có chữ ký %PDF-.
+    private static async Task<string?> ValidateImageAsync(IFormFile? image, CancellationToken ct)
+    {
+        if (image == null || image.Length == 0) return "Chọn một ảnh hoặc PDF chứng từ.";
+        if (Extension(image.ContentType) == null) return "Chỉ nhận ảnh JPEG, PNG, WebP hoặc PDF.";
+        if (image.Length > 10 * 1024 * 1024) return "File tối đa 10 MB.";
+        if (IsPdf(image.ContentType) && !await RouterAiService.HasPdfSignatureAsync(image, ct)) return "File không phải PDF hợp lệ.";
+        return null;
+    }
     private static string? Cut(string? value, int length) => value == null ? null : value[..Math.Min(value.Length, length)];
 
     public Task<List<OcrTestSample>> GetSamplesAsync(CancellationToken ct) =>
@@ -75,7 +81,7 @@ public sealed class OcrLabService : IOcrLabService
     public async Task<(OcrTestSample? Sample, string? Error)> AddSampleAsync(IFormFile? image,
         OcrTestSampleInput input, string? userId, CancellationToken ct)
     {
-        var error = ValidateImage(image);
+        var error = await ValidateImageAsync(image, ct);
         if (error != null) return (null, error);
         var validation = new List<ValidationResult>();
         if (!Validator.TryValidateObject(input, new ValidationContext(input), validation, true))
@@ -157,7 +163,7 @@ public sealed class OcrLabService : IOcrLabService
     public async Task<(List<OcrExtractionResult> Results, string? Error)> QuickTestAsync(IFormFile? image,
         IEnumerable<string>? modelKeys, CancellationToken ct)
     {
-        var error = ValidateImage(image);
+        var error = await ValidateImageAsync(image, ct);
         if (error != null) return ([], error);
         var models = UsableModels(modelKeys, out error);
         if (error != null) return ([], error);
@@ -221,16 +227,21 @@ public sealed class OcrLabService : IOcrLabService
     {
         var gate = Gates.GetOrAdd(runId, _ => new());
         var pair = (sampleId, modelKey.ToUpperInvariant());
-        OcrTestRun run;
+        OcrTestRun run = null!;
         OcrTestSample sample;
         OcrModelOption model;
         byte[] bytes;
+        // Mọi lối thoát sớm (đã dừng, mẫu bị xóa, chạm trần...) đều thả khóa nếu lần chạy không còn chạy
+        // và không còn bước nào đang giữ chỗ; bước đang chạy của request khác giữ Pending nên khóa không bị thả.
+        string? seenStatus = null;
+        var reserved = false;
         await gate.Mutex.WaitAsync(ct);
         try
         {
             var found = await _db.OcrTestRuns.FindAsync([runId], ct);
             if (found == null) return new(StepKind.NotFound, "Không tìm thấy lần chạy.");
             run = found;
+            seenStatus = run.Status;
             if (run.Status != "running") return new(StepKind.Conflict, "Lần chạy đã dừng.", true, run.Status);
             var key = run.ModelKeys.Split(',').FirstOrDefault(k => string.Equals(k, modelKey, StringComparison.OrdinalIgnoreCase));
             if (key == null || !run.SampleIds.Split(',').Contains(sampleId.ToString()))
@@ -259,8 +270,18 @@ public sealed class OcrLabService : IOcrLabService
             if (path == null) return new(StepKind.BadRequest, "Không tìm thấy ảnh mẫu.", false, run.Status);
             bytes = await File.ReadAllBytesAsync(path, ct);
             gate.Pending.Add(pair, EstimateCallCost(model));
+            reserved = true;
         }
-        finally { gate.Mutex.Release(); }
+        finally
+        {
+            if (!reserved)
+            {
+                // Lần chạy không tồn tại thì coi như đã dừng; chạm trần cập nhật run.Status nên seenStatus phải đọc lại.
+                var status = seenStatus == null ? "missing" : run.Status;
+                ReleaseGateIfIdle(runId, gate, status);
+            }
+            gate.Mutex.Release();
+        }
 
         try
         {

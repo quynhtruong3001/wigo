@@ -16,9 +16,9 @@
 }
 <section class="soft-card mt-5 p-5 sm:p-6">
     <h2 class="text-lg font-semibold text-brand-ink">Thêm mẫu và đáp án đúng</h2>
-    <p class="mt-2 text-sm text-muted-foreground">Ảnh tối đa 10 MB, chỉ Admin được xem. Nhập ít nhất một đáp án để chấm điểm.</p>
+    <p class="mt-2 text-sm text-muted-foreground">Ảnh hoặc PDF tối đa 10 MB, chỉ Admin được xem. Nhập ít nhất một đáp án để chấm điểm.</p>
     <form asp-action="AddSample" method="post" enctype="multipart/form-data" class="mt-4 grid gap-4 sm:grid-cols-2">
-        <label>Ảnh <input class="block mt-1" type="file" name="image" required accept="image/jpeg,image/png,image/webp" /></label>
+        <label>Ảnh hoặc PDF <input class="block mt-1" type="file" name="image" required accept="image/jpeg,image/png,image/webp,application/pdf" /></label>
         <label>Nhãn <input class="block w-full rounded-lg border p-2" name="Label" maxlength="100" required /></label>
         <label>Loại <select class="block w-full rounded-lg border p-2" name="Kind" required>
             @foreach (var kind in OcrTestSample.Kinds) { <option value="@kind">@OcrTestSample.KindLabel(kind)</option> }
@@ -40,7 +40,7 @@
         @foreach (var sample in Model.Samples)
         {
             <tr class="border-b">
-                <td class="p-2"><a asp-action="SampleImage" asp-route-id="@sample.Id"><img src="@Url.Action("SampleImage", new { id = sample.Id })" alt="Ảnh chứng từ mẫu" loading="lazy" class="h-20 w-20 object-contain" /></a></td>
+                <td class="p-2"><a asp-action="SampleImage" asp-route-id="@sample.Id">@if (sample.ContentType == "application/pdf") { <span class="inline-flex h-20 w-20 items-center justify-center rounded-lg border text-sm font-semibold text-muted-foreground" title="Mẫu PDF">PDF</span> } else { <img src="@Url.Action("SampleImage", new { id = sample.Id })" alt="Ảnh chứng từ mẫu" loading="lazy" class="h-20 w-20 object-contain" /> }</a></td>
                 <td class="p-2">@sample.Label · @OcrTestSample.KindLabel(sample.Kind)<p class="text-muted-foreground">@sample.Note</p></td>
                 <td class="p-2"><p>Số tiền: @(sample.ExpectedAmount?.ToString("N0") ?? "—")</p><p>Giảm giá: @(sample.ExpectedDiscount?.ToString("N0") ?? "—")</p><p>Ngày: @(sample.ExpectedDate?.ToString("yyyy-MM-dd") ?? "—")</p><p>Nơi mua: @(sample.ExpectedMerchant ?? "—")</p><p>Số HĐ: @(sample.ExpectedInvoiceNumber ?? "—")</p></td>
                 <td class="p-2"><form asp-action="DeleteSample" asp-route-id="@sample.Id" method="post"><button type="submit" class="btn btn-outline">Xóa mẫu</button></form></td>

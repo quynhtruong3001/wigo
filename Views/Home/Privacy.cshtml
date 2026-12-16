@@ -14,5 +14,16 @@
             <p>Cổng công khai chỉ hiển thị giao dịch đã được ghi nhận; số tài khoản, mã giao dịch và dữ liệu cá nhân được che trước khi công bố.</p>
             <p>Ghi chú nội bộ và lịch sử duyệt không hiển thị cho nhà tài trợ.</p>
         </div>
+        <div id="ai-ocr" class="soft-card mt-6 space-y-3 p-6 text-sm leading-6 text-muted-foreground">
+            <h2 class="text-lg font-semibold text-brand-ink">Đọc chứng từ bằng AI</h2>
+            <p><strong>Dữ liệu gửi đi:</strong> khi bạn bấm "Đọc chứng từ", ảnh hoặc PDF chứng từ bạn chọn (có thể chứa tên, số tài khoản, số tiền, nội dung chuyển khoản) được gửi tới dịch vụ AI để trích xuất thông tin.</p>
+            <p><strong>Gửi cho ai:</strong> Google (Gemini API) hoặc, nếu hệ thống cấu hình như vậy, OpenRouter và nhà cung cấp model mà OpenRouter chuyển tiếp tới.</p>
+            <p><strong>Mục đích:</strong> chỉ để điền sẵn số tiền, ngày, nơi mua, số hóa đơn vào form; bạn luôn kiểm tra và sửa lại trước khi nộp.</p>
+            <p><strong>Xử lý ở nước ngoài:</strong> các dịch vụ trên xử lý dữ liệu ngoài lãnh thổ Việt Nam.</p>
+            <p><strong>Không dùng để huấn luyện:</strong> bản chạy với dữ liệu thật phải dùng gói trả phí của Gemini API (Google không dùng dữ liệu để cải thiện sản phẩm). Bản demo hiện tại có thể dùng gói miễn phí, khi đó Google có thể dùng ảnh để cải thiện sản phẩm, vì vậy chỉ tải lên chứng từ thử, không tải chứng từ thật. Với OpenRouter, hệ thống yêu cầu nhà cung cấp không thu thập dữ liệu (<code>data_collection=deny</code>). Dịch vụ có thể lưu tạm theo chính sách của họ để chống lạm dụng.</p>
+            <p><strong>Quyền từ chối:</strong> bạn có thể chọn "Không có minh chứng · Nhập tay" hoặc nhập thủ công; khi đó không có dữ liệu nào được gửi cho AI.</p>
+            <p><strong>Thông tin của người khác:</strong> chỉ tải lên chứng từ khi bạn có quyền chia sẻ thông tin trong đó (ví dụ tên, số tài khoản của bên chuyển khoản).</p>
+            <p><strong>Truy cập, chỉnh sửa, xóa:</strong> bạn có thể yêu cầu người quản lý dự án xem, sửa hoặc xóa chứng từ và giao dịch của mình.</p>
+        </div>
     </div>
 </main>

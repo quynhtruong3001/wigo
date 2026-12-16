@@ -233,6 +233,7 @@ public class RouterAiService : IRouterAiService
             };
             if (model.JsonMode) payload["response_format"] = new { type = "json_object" };
             if (!string.IsNullOrEmpty(model.ReasoningEffort)) payload["reasoning_effort"] = model.ReasoningEffort;
+            if (model.Provider.ProviderPreferences() is { } providerPrefs) payload["provider"] = providerPrefs;
 
             stopwatch.Start();
             using var response = await PostChatAsync(model.Provider.BaseUrl, model.Provider.ApiKey, payload, cancellationToken);
@@ -256,6 +257,8 @@ public class RouterAiService : IRouterAiService
                 stopwatch.Stop();
                 _logger.LogWarning("OCR request for {FileName} failed: HTTP {StatusCode}, model {ModelKey} ({ModelId}), provider {Provider}, base URL {BaseUrl}, body: {Body}",
                     file.FileName, (int)response.StatusCode, model.ModelKey, model.ModelId, model.Provider.Name, model.Provider.BaseUrl, Truncate(rawJson));
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound && model.Provider.EffectiveDataCollection == DataCollectionMode.Deny)
+                    return Failure("Không có nhà cung cấp phù hợp với chính sách dữ liệu (data_collection=deny): model này chỉ có nhà cung cấp có thể lưu hoặc huấn luyện trên dữ liệu. Chọn model khác hoặc đặt DataCollection=allow cho nhà cung cấp (không khuyến nghị với dữ liệu thật). Chuyển sang nhập thủ công.", OcrErrorKind.Api);
                 return Failure($"Không thể gọi dịch vụ AI ({(int)response.StatusCode}), chuyển sang nhập thủ công.", OcrErrorKind.Api);
             }
 
@@ -495,7 +498,11 @@ public class RouterAiService : IRouterAiService
                 new { role = "user", content = userMessage }
               ];
 
-        var payload = new { model = settings.Model, messages, temperature = 0.2, max_tokens = 512 };
+        var payload = new Dictionary<string, object?>
+        {
+            ["model"] = settings.Model, ["messages"] = messages, ["temperature"] = 0.2, ["max_tokens"] = 512
+        };
+        if (_catalog.GetLegacyProvider().ProviderPreferences() is { } chatPrefs) payload["provider"] = chatPrefs;
 
         using var response = await PostChatAsync(settings.BaseUrl, settings.ApiKey, payload, cancellationToken);
 

@@ -4,8 +4,6 @@ Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục li
 
 **Ưu tiên (người dùng chốt 16/12/2026):** làm trước nhóm "OCR chứng từ" và "Phòng thử OCR", các nhóm khác để sau. Thứ tự đợt: 1w13 (phần code) + 1w20 + PDF trong phòng thử. (1w22, 1w8, 1w21, 1w9, 1w10, 1w11 xong 16–17/12/2026.)
 
-1w20. **Việc nhỏ còn lại của phòng thử OCR (không chặn):** (a) `RunStepAsync` trả về sớm (lần chạy đã dừng, mẫu bị xóa, chạm trần) không gọi `ReleaseGateIfIdle`, nên khóa của lần chạy đó vẫn nằm trong `Gates`. (b) `OcrModelCatalog` đọc `Settings` hai lần (`FindModel` rồi `Resolve`); nếu cấu hình nạp lại đúng giữa hai lần thì `Providers[...]` có thể ném `KeyNotFoundException`. Nên lấy một snapshot cho mỗi lần phân giải.
-
 ### Sắp làm (người dùng chốt 16/12/2026; xếp SAU nhóm OCR)
 1w1. **Tài khoản quản lý do quản trị tạo:** khóa đăng ký công khai tài khoản quản lý (`AccountController.Register`, `ProjectAccessService.RoleAsync`; chi tiết ở ghi chú riêng). Thay bằng trang để Admin / Trưởng tài chính tạo tài khoản quản lý cho thành viên trong team (họ tên, email, vai trò, mật khẩu tạm; người được tạo đổi mật khẩu khi đăng nhập lần đầu). Đăng nhập thành viên bằng số điện thoại giữ nguyên.
 1w2. **Khóa API Gemini:** người dùng tự tạo khóa theo hướng dẫn trong phiên 16/12/2026 (xem `SESSION-LOG.md`), thử OCR trên local trước, rồi mới đưa vào cấu hình production.
@@ -14,7 +12,7 @@ Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục li
 Model cần so: `gemini-3.8-flash`, `gemini-3.5-flash-lite` (gọi thẳng Google); `qwen/qwen3.8-flash`, `anthropic/claude-haiku-5.5`, `openai/gpt-6-luna`, `deepseek/deepseek-v4.1-flash` (qua OpenRouter, id tra 16/12/2026). Trang `/OcrLab` xong ở 1w17. Giá và lý do chọn: [notes/so-sanh-model-ocr.md](notes/so-sanh-model-ocr.md).
 
 ### OCR chứng từ (thứ tự = thứ tự làm)
-1w13. **Quyền riêng tư khi gửi ảnh cho AI:** ảnh chuyển khoản có tên, số tài khoản của người khác. Kiểm tra điều khoản dữ liệu của gói Gemini API đang dùng (gói miễn phí có thể được dùng để cải thiện sản phẩm), ghi vào chính sách hoặc dùng gói trả phí trước khi chạy dữ liệu thật.
+1w13. **Quyền riêng tư khi gửi ảnh cho AI (phần còn lại, ngoài code):** code, trang chính sách và dòng chú thích đã xong. Còn: dùng khóa Gemini của project có billing trước khi chạy dữ liệu thật; kiểm chứng model OpenRouter nào còn endpoint với `data_collection=deny`; hồ sơ chuyển dữ liệu ra nước ngoài, hỏi luật sư (xem `docs/notes/quyen-rieng-tu-ai-ocr.md`).
 
 ### Khác
 1w14. **Dọn nhỏ khi chạy local:** `cau-hinh-trien-khai.md` chỉ hướng dẫn LocalDB, thêm cách chạy SQL Server bằng Docker và khóa `Seed:LeadPassword` vào mẫu `appsettings.Development.json`; sửa 3 cảnh báo nullable CS8602 (`ExpensesController.cs:39`, `Views/Public/Portal.cshtml:89`, `:165`).
