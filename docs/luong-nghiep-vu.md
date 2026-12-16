@@ -39,7 +39,7 @@ sequenceDiagram
     participant FS as wwwroot/uploads
     participant DR as ExpenseDraftService
 
-    TV->>UI: Chọn ảnh chứng từ
+    TV->>UI: Chọn ảnh hoặc PDF chứng từ (ảnh lớn được nén ở trình duyệt, tối đa 20 file)
     UI->>EC: POST /Expenses/ExtractOcrBatch
     EC->>AI: CachedOcrService (bỏ qua AI nếu ảnh đã có trong đệm)
     AI-->>UI: Gợi ý trường, hoặc IsFallback để nhập tay

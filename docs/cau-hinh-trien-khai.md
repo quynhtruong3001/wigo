@@ -25,6 +25,7 @@ Mọi khóa được đọc qua `IConfiguration` (file `appsettings*.json`, bi�
 | `RouterAi:Providers:<tên>:BaseUrl` | `OcrModelCatalog` | Bắt buộc cho provider | URL API tương thích OpenAI, bỏ khoảng trắng và dấu `/` cuối. Tên provider không phân biệt hoa thường. |
 | `RouterAi:Providers:<tên>:ApiKey` | `OcrModelCatalog` | Trống | Chuẩn hóa giống khóa cũ; trống hoặc `YOUR_ROUTER_AI_API_KEY` thì chuyển sang nhập thủ công. |
 | `RouterAi:Providers:<tên>:JsonMode` | `OcrModelCatalog` | `true` | Mặc định gửi `response_format: json_object` cho model thuộc provider. |
+| `RouterAi:PdfInput`, `RouterAi:Providers:<tên>:PdfInput`, `RouterAi:OcrModels[].PdfInput` | `OcrCatalogSettings` | Theo BaseUrl: `openrouter.ai` → `file`, `googleapis.com` → `image_url`, nhà cung cấp khác → `none` | Cách gửi PDF cho model: `file` (phần `file` kiểu OpenRouter), `image_url` (data URL PDF trong phần `image_url`), `none` (PDF luôn nhập tay). Cấp model ghi đè cấp nhà cung cấp; `RouterAi:PdfInput` áp dụng cho cấu hình cũ. Thiếu hoặc giá trị lạ thì dùng mặc định. Giới hạn: PDF ≤ 10 MB, mỗi file OCR ≤ 10 MB, mỗi request quét OCR ≤ 40 MB, tối đa 20 file (hằng số trong code, không cấu hình được). |
 | `RouterAi:OcrModels` | `OcrModelCatalog` | Danh sách rỗng | Mỗi phần tử gồm `Key` duy nhất (không phân biệt hoa thường), `Name` (mặc định Key), `Provider`, `ModelId`, `InputPricePerMillion` / `OutputPricePerMillion` (USD/1 triệu token, mặc định 0), `ReasoningEffort` (tùy chọn), `JsonMode` (null: theo provider; false: không gửi response_format). Thiếu Key/ModelId, provider không hợp lệ hoặc trùng Key sẽ bị bỏ qua và ghi cảnh báo. |
 | `Sms:Provider` | `Program.cs` | `Log` | `Esms`, `Twilio` hoặc `Log` (không phân biệt hoa thường; giá trị khác là `Log`). Chọn `ISmsSender`. |
 | `Sms:OtpTemplate` | `MemberOtpService` | `Ma xac thuc WIGO cua ban la {code}. Ma co hieu luc trong 5 phut. Khong chia se ma nay cho bat ky ai.` | Nội dung SMS, `{code}` được thay bằng mã. |
@@ -75,8 +76,8 @@ Mẫu `appsettings.Development.json`:
     "ChatModel": "gemini-3.8-flash",
     "JsonMode": true,
     "Providers": {
-      "google": { "BaseUrl": "https://generativelanguage.googleapis.com/v1beta/openai", "ApiKey": "", "JsonMode": true },
-      "openrouter": { "BaseUrl": "https://openrouter.ai/api/v1", "ApiKey": "", "JsonMode": true }
+      "google": { "BaseUrl": "https://generativelanguage.googleapis.com/v1beta/openai", "ApiKey": "", "JsonMode": true, "PdfInput": "image_url" },
+      "openrouter": { "BaseUrl": "https://openrouter.ai/api/v1", "ApiKey": "", "JsonMode": true, "PdfInput": "file" }
     },
     "OcrModels": [
       { "Key": "gemini-3.8-flash", "Name": "Gemini 3.8 Flash", "Provider": "google", "ModelId": "gemini-3.8-flash", "InputPricePerMillion": 0.75, "OutputPricePerMillion": 3.75, "ReasoningEffort": "low", "JsonMode": null }

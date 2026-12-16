@@ -25,7 +25,7 @@ public interface ICachedOcrService
 
 public class CachedOcrService : ICachedOcrService
 {
-    private const int MaxBatch = 20; // như RouterAiService.ExtractReceiptBatchAsync
+    private const int MaxBatch = RouterAiService.MaxFilesPerBatch;
 
     private readonly WigoDbContext _db;
     private readonly IRouterAiService _ai;
@@ -57,7 +57,7 @@ public class CachedOcrService : ICachedOcrService
         var hashes = new string?[batch.Count];
         for (var i = 0; i < batch.Count; i++)
         {
-            if (batch[i].Length == 0 || !batch[i].ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)) continue;
+            if (batch[i].Length == 0 || !(batch[i].ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) || string.Equals(batch[i].ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase))) continue;
             await using var stream = batch[i].OpenReadStream();
             hashes[i] = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken)).ToLowerInvariant();
         }

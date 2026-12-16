@@ -82,7 +82,7 @@ public class RouterAiService : IRouterAiService
         return (int)Math.Clamp(Math.Round(value, MidpointRounding.AwayFromZero), 0, 100);
     }
 
-    private static OcrExtractionResult Failed(IFormFile file, int fileIndex, string message, string errorKind,
+    internal static OcrExtractionResult Failed(IFormFile file, int fileIndex, string message, string errorKind,
         string? modelKey = null, string? modelId = null, long elapsedMs = 0,
         int? inputTokens = null, int? outputTokens = null, decimal? estimatedCostUsd = null) => new(
         FileIndex: fileIndex,
@@ -115,15 +115,40 @@ public class RouterAiService : IRouterAiService
             _logger.LogWarning("Không tìm thấy model OCR {ModelKey}", requestedKey);
             return Failed(file, fileIndex, "Không tìm thấy model OCR đã chọn, chuyển sang nhập thủ công.", OcrErrorKind.Config, requestedKey);
         }
-        var isImage = file.ContentType.StartsWith("image/");
+        var isImage = file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+        var isPdf = string.Equals(file.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase);
 
-        if (!model.Provider.HasKey || !isImage)
+        // Lý do không gọi AI (null = gọi được). PDF chỉ gửi khi model hỗ trợ, ≤ MaxPdfBytes và đúng chữ ký %PDF.
+        string? skipMessage = null;
+        if (!model.Provider.HasKey)
         {
-            if (!model.Provider.HasKey)
-                _logger.LogInformation("OCR skipped for {FileName}: provider {Provider} has no API key (model {ModelKey})", file.FileName, model.Provider.Name, model.ModelKey);
-            else
-                _logger.LogInformation("OCR skipped for {FileName}: content type {ContentType} is not an image (model {ModelKey}, provider {Provider})", file.FileName, file.ContentType, model.ModelKey, model.Provider.Name);
+            _logger.LogInformation("OCR skipped for {FileName}: provider {Provider} has no API key (model {ModelKey})", file.FileName, model.Provider.Name, model.ModelKey);
+            skipMessage = "Chế độ nhập thủ công: vui lòng kiểm tra và điền thông tin chứng từ.";
+        }
+        else if (isPdf)
+        {
+            if (model.PdfMode == PdfInputMode.None)
+            {
+                _logger.LogInformation("OCR skipped for {FileName}: model {ModelKey} has PdfInput=none", file.FileName, model.ModelKey);
+                skipMessage = "Model OCR đang chọn chưa đọc được PDF, vui lòng kiểm tra và nhập thủ công.";
+            }
+            else if (file.Length > MaxPdfBytes)
+            {
+                skipMessage = $"PDF lớn hơn {MaxPdfBytes / 1024 / 1024} MB nên không đọc tự động, vui lòng nhập thủ công.";
+            }
+            else if (!await HasPdfSignatureAsync(file, cancellationToken))
+            {
+                skipMessage = "File không phải PDF hợp lệ, vui lòng nhập thủ công.";
+            }
+        }
+        else if (!isImage)
+        {
+            _logger.LogInformation("OCR skipped for {FileName}: content type {ContentType} is not an image or PDF (model {ModelKey}, provider {Provider})", file.FileName, file.ContentType, model.ModelKey, model.Provider.Name);
+            skipMessage = "Chế độ nhập thủ công: vui lòng kiểm tra và điền thông tin chứng từ.";
+        }
 
+        if (skipMessage != null)
+        {
             return new OcrExtractionResult(
                 FileIndex: fileIndex,
                 FileName: file.FileName,
@@ -139,7 +164,7 @@ public class RouterAiService : IRouterAiService
                 DescriptionConfidence: 50,
                 SuggestedType: "chi",
                 NeedsReview: true,
-                Message: "Chế độ nhập thủ công: vui lòng kiểm tra và điền thông tin chứng từ.",
+                Message: skipMessage,
                 ModelKey: model.ModelKey, ModelId: model.ModelId, ErrorKind: OcrErrorKind.Config
             );
         }
@@ -155,7 +180,10 @@ public class RouterAiService : IRouterAiService
         {
             using var ms = new MemoryStream();
             await file.CopyToAsync(ms, cancellationToken);
-            var dataUrl = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+            var dataUrl = $"data:{(isPdf ? "application/pdf" : file.ContentType)};base64,{Convert.ToBase64String(ms.ToArray())}";
+            object filePart = !isPdf || model.PdfMode == PdfInputMode.ImageUrl
+                ? new { type = "image_url", image_url = new { url = dataUrl } }
+                : new { type = "file", file = new { filename = PdfFileName(file.FileName), file_data = dataUrl } };
 
             var systemPrompt = """
                 You are a Vietnamese financial receipt & bank-transfer OCR extractor for WIGO.
@@ -198,7 +226,7 @@ public class RouterAiService : IRouterAiService
                         content = new object[]
                         {
                             new { type = "text", text = "Trích xuất thông tin hóa đơn / biên lai chuyển khoản này sang JSON." },
-                            new { type = "image_url", image_url = new { url = dataUrl } }
+                            filePart
                         }
                     }
                 }
@@ -352,6 +380,32 @@ public class RouterAiService : IRouterAiService
         }
     }
 
+    /// <summary>Kích thước PDF tối đa gửi cho AI (quá thì rơi về nhập tay).</summary>
+    public const int MaxFilesPerBatch = 20;
+
+    public const long MaxPdfBytes = 10 * 1024 * 1024;
+
+    private static string PdfFileName(string name)
+    {
+        var baseName = Path.GetFileNameWithoutExtension(name);
+        return (string.IsNullOrWhiteSpace(baseName) ? "document" : baseName) + ".pdf";
+    }
+
+    /// <summary>Kiểm tra 5 byte đầu là "%PDF-" (loại file đặt tên .pdf nhưng không phải PDF).</summary>
+    public static async Task<bool> HasPdfSignatureAsync(IFormFile file, CancellationToken ct)
+    {
+        var head = new byte[5];
+        await using var stream = file.OpenReadStream();
+        var read = 0;
+        while (read < head.Length)
+        {
+            var n = await stream.ReadAsync(head.AsMemory(read), ct);
+            if (n == 0) break;
+            read += n;
+        }
+        return read == 5 && head[0] == '%' && head[1] == 'P' && head[2] == 'D' && head[3] == 'F' && head[4] == '-';
+    }
+
     private static JsonDocument? TryParseResponse(string json)
     {
         try { return JsonDocument.Parse(json); }
@@ -367,7 +421,7 @@ public class RouterAiService : IRouterAiService
         // Resolve model (có truy vấn DB) một lần cho cả batch.
         var model = await _catalog.ResolveAsync(modelKey, cancellationToken);
         using var throttler = new SemaphoreSlim(5);
-        var tasks = files.Take(20).Select(async (file, idx) =>
+        var tasks = files.Take(MaxFilesPerBatch).Select(async (file, idx) =>
         {
             await throttler.WaitAsync(cancellationToken);
             try

@@ -2,7 +2,7 @@
 
 Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục liên quan. Số mục giữ nguyên; mục mới lấy số kế tiếp — **đang tới 1w23**. Mục xong: xóa (chi tiết ghi ở `SESSION-LOG.md`). Repo public: không ghi chi tiết khai thác lỗ hổng, thông tin host hay tài khoản (để ở `../CLAUDE.md` ngoài repo).
 
-**Ưu tiên (người dùng chốt 16/12/2026):** làm trước nhóm "OCR chứng từ" và "Phòng thử OCR", các nhóm khác để sau. Thứ tự đợt: 1w10, 1w11, 1w13 (phần code), 1w20. (1w22, 1w8, 1w21, 1w9 xong 16/12/2026.)
+**Ưu tiên (người dùng chốt 16/12/2026):** làm trước nhóm "OCR chứng từ" và "Phòng thử OCR", các nhóm khác để sau. Thứ tự đợt: 1w13 (phần code) + 1w20 + PDF trong phòng thử. (1w22, 1w8, 1w21, 1w9, 1w10, 1w11 xong 16–17/12/2026.)
 
 1w20. **Việc nhỏ còn lại của phòng thử OCR (không chặn):** (a) `RunStepAsync` trả về sớm (lần chạy đã dừng, mẫu bị xóa, chạm trần) không gọi `ReleaseGateIfIdle`, nên khóa của lần chạy đó vẫn nằm trong `Gates`. (b) `OcrModelCatalog` đọc `Settings` hai lần (`FindModel` rồi `Resolve`); nếu cấu hình nạp lại đúng giữa hai lần thì `Providers[...]` có thể ném `KeyNotFoundException`. Nên lấy một snapshot cho mỗi lần phân giải.
 
@@ -14,8 +14,6 @@ Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục li
 Model cần so: `gemini-3.8-flash`, `gemini-3.5-flash-lite` (gọi thẳng Google); `qwen/qwen3.8-flash`, `anthropic/claude-haiku-5.5`, `openai/gpt-6-luna`, `deepseek/deepseek-v4.1-flash` (qua OpenRouter, id tra 16/12/2026). Trang `/OcrLab` xong ở 1w17. Giá và lý do chọn: [notes/so-sanh-model-ocr.md](notes/so-sanh-model-ocr.md).
 
 ### OCR chứng từ (thứ tự = thứ tự làm)
-1w10. **Ảnh lớn và nhiều file:** thu nhỏ ảnh ở trình duyệt (canvas, cạnh dài ~1600px) trước khi gửi OCR; giới hạn kích thước request cho endpoint OCR; báo người dùng khi vượt 20 file (hiện `Take(20)` bỏ im lặng).
-1w11. **OCR cho PDF:** file không phải `image/*` luôn rơi về nhập tay, dù giao diện có nhãn "Hóa đơn điện tử PDF". Thử gửi PDF cho Gemini (hoặc chuyển trang đầu thành ảnh).
 1w13. **Quyền riêng tư khi gửi ảnh cho AI:** ảnh chuyển khoản có tên, số tài khoản của người khác. Kiểm tra điều khoản dữ liệu của gói Gemini API đang dùng (gói miễn phí có thể được dùng để cải thiện sản phẩm), ghi vào chính sách hoặc dùng gói trả phí trước khi chạy dữ liệu thật.
 
 ### Khác

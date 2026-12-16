@@ -94,7 +94,7 @@ public class OcrModelCatalog : IOcrModelCatalog
     {
         var provider = Settings.Providers[model.ProviderName];
         return new ResolvedOcrModel(model.Key, model.Name, model.ModelId, provider,
-            model.JsonMode ?? provider.JsonMode, model.ReasoningEffort, model.InputPricePerMillion, model.OutputPricePerMillion);
+            model.JsonMode ?? provider.JsonMode, model.ReasoningEffort, model.InputPricePerMillion, model.OutputPricePerMillion, model.PdfInput);
     }
 
     internal static string OrDefault(string? value, string fallback) =>

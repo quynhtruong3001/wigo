@@ -33,7 +33,7 @@ public sealed class OcrCatalogSettings
             var baseUrl = section["BaseUrl"]?.Trim().TrimEnd('/');
             if (string.IsNullOrEmpty(baseUrl)) continue;
             providers[section.Key] = new AiProviderSettings(section.Key, baseUrl,
-                OcrModelCatalog.NormalizeApiKey(section["ApiKey"]), section.GetValue("JsonMode", true));
+                OcrModelCatalog.NormalizeApiKey(section["ApiKey"]), section.GetValue("JsonMode", true), PdfInputMode.Parse(section["PdfInput"]));
         }
 
         var models = new List<OcrModelOption>();
@@ -57,12 +57,12 @@ public sealed class OcrCatalogSettings
             models.Add(new OcrModelOption(key, OcrModelCatalog.OrDefault(section["Name"], key), providers[provider].Name, modelId!,
                 section.GetValue("InputPricePerMillion", 0m), section.GetValue("OutputPricePerMillion", 0m),
                 string.IsNullOrWhiteSpace(section["ReasoningEffort"]) ? null : section["ReasoningEffort"]!.Trim(),
-                section.GetValue<bool?>("JsonMode")));
+                section.GetValue<bool?>("JsonMode"), PdfInputMode.Parse(section["PdfInput"])));
         }
 
         var legacy = new AiProviderSettings("legacy",
             OcrModelCatalog.OrDefault(_config["RouterAi:BaseUrl"], OcrModelCatalog.DefaultBaseUrl).TrimEnd('/'),
-            OcrModelCatalog.NormalizeApiKey(_config["RouterAi:ApiKey"]), _config.GetValue("RouterAi:JsonMode", true));
+            OcrModelCatalog.NormalizeApiKey(_config["RouterAi:ApiKey"]), _config.GetValue("RouterAi:JsonMode", true), PdfInputMode.Parse(_config["RouterAi:PdfInput"]));
         return new Snapshot(providers, models.AsReadOnly(), legacy,
             OcrModelCatalog.OrDefault(_config["RouterAi:VisionModel"], OcrModelCatalog.DefaultModel));
     }

@@ -20,9 +20,15 @@ public class ExpensesController : Controller
     private readonly IWigoUiService _ui;
     private readonly UserManager<User> _userManager;
     private readonly IProjectAccessService _access;
+    private readonly IOcrModelCatalog _ocrCatalog;
 
-    public ExpensesController(IExpenseService expenseService, ICachedOcrService ocr, IExpenseDraftService drafts, IWigoUiService ui, UserManager<User> userManager, IProjectAccessService access)
+    /// <summary>Giới hạn request quét OCR (tổng) và từng file; ảnh đã được trình duyệt thu nhỏ nên thường chỉ vài trăm KB mỗi ảnh.</summary>
+    public const int MaxOcrRequestBytes = 40_000_000;
+    public const long MaxOcrFileBytes = 10 * 1024 * 1024;
+
+    public ExpensesController(IExpenseService expenseService, ICachedOcrService ocr, IExpenseDraftService drafts, IWigoUiService ui, UserManager<User> userManager, IProjectAccessService access, IOcrModelCatalog ocrCatalog)
     {
+        _ocrCatalog = ocrCatalog;
         _expenseService = expenseService;
         _ocr = ocr;
         _drafts = drafts;
@@ -140,6 +146,8 @@ public class ExpensesController : Controller
                 ViewData["DraftId"] = draft.Id;
         }
         ViewData["MemberName"] = await CurrentMemberNameAsync();
+        // Model OCR mặc định có đọc được PDF không (PdfInput=none thì PDF phải nhập tay): form hiển thị gợi ý.
+        ViewData["PdfOcr"] = (await _ocrCatalog.ResolveAsync(null, HttpContext.RequestAborted)) is { } ocrModel && ocrModel.PdfMode != PdfInputMode.None;
         return View(project);
     }
 
@@ -297,6 +305,9 @@ public class ExpensesController : Controller
     [AllowAnonymous]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("ocr")]
+    [RequestSizeLimit(MaxOcrRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxOcrRequestBytes)]
+    [OcrRequestTooLarge(MaxOcrRequestBytes)]
     public async Task<IActionResult> ExtractOcr(IFormFile? file)
     {
         if (User.Identity?.IsAuthenticated != true)
@@ -371,6 +382,9 @@ public class ExpensesController : Controller
     [AllowAnonymous]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("ocr")]
+    [RequestSizeLimit(MaxOcrRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxOcrRequestBytes)]
+    [OcrRequestTooLarge(MaxOcrRequestBytes)]
     public async Task<IActionResult> ExtractOcrBatch(List<IFormFile>? files)
     {
         if (User.Identity?.IsAuthenticated != true)
@@ -379,7 +393,24 @@ public class ExpensesController : Controller
         if (files == null || files.Count == 0)
             return BadRequest(new { success = false, message = "Vui lòng chọn ít nhất một chứng từ." });
 
-        var results = await _ocr.ExtractBatchAsync(files, HttpContext.RequestAborted);
-        return Ok(new { success = true, items = results });
+        // Tối đa MaxFilesPerBatch file (như giới hạn của form); file thừa bỏ và báo lại qua "dropped".
+        var dropped = Math.Max(0, files.Count - RouterAiService.MaxFilesPerBatch);
+        var batch = files.Take(RouterAiService.MaxFilesPerBatch).ToList();
+
+        // File quá lớn không gửi cho AI: trả kết quả "nhập thủ công" kèm lý do cho đúng file đó.
+        var results = new OcrExtractionResult?[batch.Count];
+        var okIndexes = new List<int>();
+        for (var i = 0; i < batch.Count; i++)
+        {
+            if (batch[i].Length > MaxOcrFileBytes)
+                results[i] = RouterAiService.Failed(batch[i], i, $"File \"{batch[i].FileName}\" lớn hơn {MaxOcrFileBytes / 1024 / 1024} MB nên không đọc tự động, vui lòng nhập thủ công.", OcrErrorKind.Config);
+            else okIndexes.Add(i);
+        }
+        if (okIndexes.Count > 0)
+        {
+            var read = await _ocr.ExtractBatchAsync(okIndexes.Select(i => batch[i]).ToList(), HttpContext.RequestAborted);
+            for (var k = 0; k < okIndexes.Count; k++) results[okIndexes[k]] = read[k] with { FileIndex = okIndexes[k] };
+        }
+        return Ok(new { success = true, items = results, dropped });
     }
 }

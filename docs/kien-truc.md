@@ -98,7 +98,7 @@ Mọi lệnh gọi AI đi qua `RouterAiService`, theo giao thức `POST {BaseUrl
 
 | Tác vụ | Điểm vào | Model | Ghi chú |
 |---|---|---|---|
-| OCR chứng từ | `POST /Expenses/ExtractOcr`, `POST /Expenses/ExtractOcrBatch` (qua `CachedOcrService`) | Mặc định DB → `RouterAi:VisionModel` | Gửi ảnh dưới dạng data URL, yêu cầu model trả JSON (đơn vị bán, ngày, tổng tiền, số hóa đơn, giờ, danh sách mặt hàng, độ tin cậy từng trường). Batch tối đa 20 file, song song 5. Có bộ nhớ đệm, xem bên dưới. |
+| OCR chứng từ | `POST /Expenses/ExtractOcr`, `POST /Expenses/ExtractOcrBatch` (qua `CachedOcrService`) | Mặc định DB → `RouterAi:VisionModel` | Gửi ảnh hoặc PDF dưới dạng data URL (xem "Ảnh lớn, nhiều file, PDF" bên dưới), yêu cầu model trả JSON (đơn vị bán, ngày, tổng tiền, số hóa đơn, giờ, danh sách mặt hàng, độ tin cậy từng trường). Batch tối đa 20 file, song song 5. Có bộ nhớ đệm, xem bên dưới. |
 | Hỏi đáp có kèm ảnh | `POST /api/Chat` khi body có `imageBase64` | `RouterAi:VisionModel` | Gửi tổng thu/chi đã ghi nhận, số giao dịch chờ duyệt và 10 giao dịch gần nhất của dự án làm ngữ cảnh. |
 
 Điểm cần lưu ý:
@@ -112,6 +112,11 @@ Mọi lệnh gọi AI đi qua `RouterAiService`, theo giao thức `POST {BaseUrl
 - `/OcrLab` chỉ dành cho Admin, hiển thị danh mục và POST chống CSRF để đổi/xóa mặc định DB. View model chỉ có trạng thái khóa API, không chứa khóa hoặc BaseUrl. Batch tuần tự hóa truy vấn catalog trên scoped DbContext, các yêu cầu HTTP vẫn chạy song song.
 - Lỗi OCR (thiếu khóa, HTTP lỗi, hết thời gian chờ, JSON không hợp lệ, exception khác) được ghi log qua `ILogger`, không ghi khóa API hay nội dung ảnh. Người dùng vẫn nhận kết quả dự phòng.
 - `ExtractOcr` và `ExtractOcrBatch` yêu cầu đăng nhập (trả 401 JSON nếu chưa) và bị giới hạn tần suất theo tài khoản (`RouterAi:OcrPerMinute`, mặc định 10 lần mỗi phút, vượt thì trả 429).
+- **Ảnh lớn, nhiều file, PDF (1w10, 1w11):**
+  - Trình duyệt (`Views/Expenses/Create.cshtml`, hàm `shrinkImage`) thu nhỏ ảnh JPEG/PNG/WebP ngay lúc chọn file, trước khi băm, đọc OCR, lưu nháp và nộp: cạnh dài > 1600 px hoặc file > 1,5 MB thì vẽ lại bằng canvas (giữ hướng EXIF, nền trắng) và xuất JPEG chất lượng 0,85; đổi đuôi thành `.jpg`. File sau nén THAY file gốc trong danh sách form, nên OCR, nháp và nộp dùng cùng một dãy byte, khóa bộ đệm OCR (SHA-256) và bước đối chiếu lúc nộp (1w8) vẫn khớp. Ảnh nhỏ giữ nguyên byte; PDF, GIF, SVG không bị đụng. Nếu không nén được hoặc nén không nhỏ hơn thì giữ file gốc.
+  - Tối đa 20 file mỗi lần (`RouterAiService.MaxFilesPerBatch`): form giữ 20 file đầu và hiện "Chỉ nhận tối đa 20 file; đã bỏ N file cuối."; máy chủ cũng chỉ lấy 20 file đầu và trả `dropped` để trang báo lại.
+  - Giới hạn request: `ExtractOcr`/`ExtractOcrBatch` có `[RequestSizeLimit]` và `[RequestFormLimits]` 40 MB tổng (`ExpensesController.MaxOcrRequestBytes`), mỗi file tối đa 10 MB (`MaxOcrFileBytes`; file lớn hơn trả kết quả "nhập thủ công" kèm lý do, các file khác vẫn đọc). `OcrRequestTooLargeAttribute` (chạy trước bộ lọc chống giả mạo) trả JSON 413 `{success:false,message}` khi `Content-Length` vượt 40 MB để trang hiện thông báo thay vì trang lỗi thô; request không có Content-Length vẫn bị Kestrel chặn bằng 413 thô. `SaveDraft` và nộp giao dịch giữ 60 MB (lớn hơn, vì có thể kèm file đã gom từ nhiều lần quét); phòng thử OCR giữ 11 MB, chỉ nhận ảnh.
+  - PDF: file `application/pdf` ≤ 10 MB (`RouterAiService.MaxPdfBytes`) và bắt đầu bằng `%PDF-` được gửi thẳng cho model; ngược lại (hoặc model có `PdfInput=none`, hoặc API trả lỗi) rơi về nhập tay như mọi lỗi OCR khác. Hình dạng phần nội dung gửi theo `PdfInput`: `file` = `{"type":"file","file":{"filename","file_data":"data:application/pdf;base64,..."}}` (OpenRouter Chat Completions); `image_url` = data URL PDF đặt trong phần `image_url` (dành cho điểm cuối OpenAI-compatible của Gemini, CHƯA kiểm chứng với API thật); `none` = không đọc PDF. Bộ nhớ đệm OCR băm PDF như ảnh. Phòng thử OCR chỉ nhận ảnh nên chưa thử PDF.
 
 ## Sơ đồ thành phần
 
