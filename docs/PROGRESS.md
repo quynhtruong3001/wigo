@@ -2,7 +2,7 @@
 
 ## Bàn giao (đọc đầu tiên — cập nhật cuối MỖI phiên, tối đa khoảng 25 dòng)
 
-**Cập nhật lần cuối:** 16/12/2026 (1w15 + 1w19 + phần còn lại của 1w16: độ tin cậy số thực, tách lỗi gọi API, chạy lại bước lỗi).
+**Cập nhật lần cuối:** 16/12/2026 (xong 1w15 + 1w19 + phần còn lại của 1w16; thêm 1w21, 1w22 theo yêu cầu người dùng).
 
 **Đang ở đâu**
 - Mã nguồn đã chuyển sang repo `quynhtruong3001/wigo` (nhánh `master`), push `master` tự deploy (từ 15/12/2026).
@@ -16,7 +16,7 @@
 - Toàn bộ OCR nằm trên nhánh `dev`, CHƯA merge `master`: người dùng muốn test kỹ trên local trước. Merge = deploy, phải hỏi.
 - **Người dùng:** thêm vài ảnh chứng từ thật vào bộ thử (`/OcrLab/Samples`, chạy `dotnet run --launch-profile https`), chạy so sánh, chọn model mặc định. Thử lại Gemini khi hết quá tải.
 - **Ưu tiên (người dùng chốt 16/12):** OCR chứng từ + phòng thử OCR trước, việc khác (1w1, 1w18, 1w14, 1w5) để sau.
-- **Đợt code kế tiếp: 1w8**, rồi 1w21 (OCR đọc giảm giá + danh sách món trong phòng thử), rồi 1w9, 1w10, 1w11, 1w13; 1w20 (2 lỗi nhỏ từ review) lúc nào tiện. Hỏi executor trước khi làm.
+- **Đợt code kế tiếp: 1w22** (nháp giao dịch trên server, bộ nhớ đệm OCR theo SHA-256, bỏ chặn trùng SHA thay bằng cảnh báo; đầu đợt hỏi người dùng 3 thông số ghi trong BACKLOG). Sau đó 1w8, rồi 1w21 (OCR đọc giảm giá + danh sách món trong phòng thử), rồi 1w9, 1w10, 1w11, 1w13; 1w20 (2 lỗi nhỏ từ review) lúc nào tiện. Hỏi executor trước khi làm.
 - Production chưa có khóa: khi đưa lên, điền `RouterAi:*` vào `appsettings.Production.json` và cập nhật secret `APPSETTINGS_PRODUCTION`.
 
 **Việc chặn trước một mốc**
