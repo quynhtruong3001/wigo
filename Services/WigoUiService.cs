@@ -187,6 +187,9 @@ public class WigoUiService : IWigoUiService
             ReviewedBy = e.ReviewedByName,
             ReviewedAt = e.ReviewedAt.HasValue ? ToLocal(e.ReviewedAt.Value) : null,
             Items = ParseItems(e.ItemsJson),
+            Subtotal = e.Subtotal,
+            DiscountAmount = e.DiscountAmount,
+            DiscountNote = e.DiscountNote,
             Note = e.ReviewNote,
             Risk = string.IsNullOrWhiteSpace(e.Risk) ? "none" : e.Risk!,
             Ocr = OcrComparison.Parse(e.OcrData),
@@ -508,7 +511,7 @@ public class WigoUiService : IWigoUiService
         try { hits = await _ocrCache.LookupByHashAsync(list.Select(x => x.Hash).ToList()); }
         catch (Exception) { /* không có kết quả AI để so */ }
         return list.Select(x => hits.TryGetValue(x.Hash, out var r)
-            ? new OcrFileEntry(x.Hash, x.Kind, x.Name, r.ModelKey, true, r.TotalAmount, r.TransactionDate, r.MerchantName, r.InvoiceNumber, r.AmountConfidence)
+            ? new OcrFileEntry(x.Hash, x.Kind, x.Name, r.ModelKey, true, r.TotalAmount, r.TransactionDate, r.MerchantName, r.InvoiceNumber, r.AmountConfidence, r.Subtotal, r.DiscountAmount, r.DiscountNote)
             : new OcrFileEntry(x.Hash, x.Kind, x.Name, null, false)).ToList();
     }
 
@@ -566,8 +569,14 @@ public class WigoUiService : IWigoUiService
         var txDate = ParseDate(input.TransactionDate) ?? NowLocal().Date;
         if (TimeSpan.TryParse(input.TransactionTime, out var time)) txDate = txDate.Date + time;
 
+        var subtotal = ParseMoney(input.Subtotal);
+        var discount = ParseMoney(input.DiscountAmount);
+        var discountNote = string.IsNullOrWhiteSpace(input.DiscountNote) ? null : input.DiscountNote.Trim();
+        if (discountNote != null && discountNote.Length > 200) discountNote = discountNote[..200];
+
         var ocrData = OcrComparison.Build(ocrFiles, amount, ParseDate(input.TransactionDate), input.Vendor, input.InvoiceNumber,
-            noEvidence ? null : (input.OcrEditedFields ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), DateTime.UtcNow);
+            noEvidence ? null : (input.OcrEditedFields ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), DateTime.UtcNow,
+            discount > 0 ? discount : null);
 
         var expense = new Expense
         {
@@ -584,6 +593,9 @@ public class WigoUiService : IWigoUiService
             Category = input.Category?.Trim(),
             FundingSourceName = input.FundingSource?.Trim(),
             ItemsJson = input.ItemsJson,
+            Subtotal = subtotal > 0 ? subtotal : null,
+            DiscountAmount = discount > 0 ? discount : null,
+            DiscountNote = discount > 0 || discountNote != null ? discountNote : null,
             TransactionDate = txDate,
             EvidenceKinds = string.Join(',', kinds),
             EvidenceUrls = string.Join('|', urls),
@@ -627,7 +639,7 @@ public class WigoUiService : IWigoUiService
         var oldOcr = OcrComparison.Parse(e.OcrData);
         var newEntries = await BuildOcrFilesAsync(files.Select(f => (f, "invoice")));
         var allEntries = (oldOcr?.Files ?? new()).Concat(newEntries.Where(n => (oldOcr?.Files ?? new()).All(o => o.Sha256 != n.Sha256))).ToList();
-        var rebuilt = OcrComparison.Build(allEntries, Math.Abs(e.Amount), e.TransactionDate, e.Vendor, e.InvoiceNumber, oldOcr?.UserEditedFields, oldOcr?.CapturedAt ?? DateTime.UtcNow);
+        var rebuilt = OcrComparison.Build(allEntries, Math.Abs(e.Amount), e.TransactionDate, e.Vendor, e.InvoiceNumber, oldOcr?.UserEditedFields, oldOcr?.CapturedAt ?? DateTime.UtcNow, e.DiscountAmount);
         e.OcrData = rebuilt == null ? e.OcrData : OcrComparison.Serialize(rebuilt);
         e.EvidenceUrls = string.Join('|', new[] { e.EvidenceUrls }.Where(s => !string.IsNullOrEmpty(s)).Concat(urls));
         if (string.IsNullOrEmpty(e.ReceiptUrl)) e.ReceiptUrl = urls[0];

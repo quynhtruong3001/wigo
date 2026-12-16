@@ -82,12 +82,14 @@ public sealed class OcrLabService : IOcrLabService
             return (null, "Nhãn bắt buộc; kiểm tra độ dài các trường của mẫu.");
         if (!OcrTestSample.Kinds.Contains(input.Kind)) return (null, "Loại chứng từ không hợp lệ.");
         if (input.ExpectedAmount == null && input.ExpectedDate == null && string.IsNullOrWhiteSpace(input.ExpectedMerchant)
-            && string.IsNullOrWhiteSpace(input.ExpectedInvoiceNumber)) return (null, "Nhập ít nhất một đáp án đúng.");
+            && string.IsNullOrWhiteSpace(input.ExpectedInvoiceNumber) && input.ExpectedDiscount == null) return (null, "Nhập ít nhất một đáp án đúng.");
         if (input.ExpectedAmount is decimal amount && (decimal.Round(amount, 0) != amount || Math.Abs(amount) >= 1_000_000_000_000_000_000m))
             return (null, "Số tiền phải là số nguyên có tối đa 18 chữ số.");
+        if (input.ExpectedDiscount is decimal discount && (discount < 0 || decimal.Round(discount, 0) != discount || discount >= 1_000_000_000_000_000_000m))
+            return (null, "Giảm giá phải là số nguyên không âm (0 = không có giảm giá), tối đa 18 chữ số.");
         var sample = new OcrTestSample
         {
-            Label = input.Label.Trim(), Kind = input.Kind, ExpectedAmount = input.ExpectedAmount,
+            Label = input.Label.Trim(), Kind = input.Kind, ExpectedAmount = input.ExpectedAmount, ExpectedDiscount = input.ExpectedDiscount,
             ExpectedDate = input.ExpectedDate, ExpectedMerchant = input.ExpectedMerchant?.Trim(),
             ExpectedInvoiceNumber = input.ExpectedInvoiceNumber?.Trim(), Note = input.Note?.Trim(),
             StoredFileName = Guid.NewGuid().ToString("N") + Extension(image!.ContentType),
@@ -212,7 +214,8 @@ public sealed class OcrLabService : IOcrLabService
         r.IsFallback, r.Message, r.Merchant, r.TransactionDate, r.Amount, r.InvoiceNumber,
         r.AmountConfidence, r.DateConfidence, r.MerchantConfidence, r.InvoiceConfidence,
         r.AmountCorrect, r.DateCorrect, r.MerchantCorrect, r.InvoiceCorrect,
-        r.ElapsedMs, r.InputTokens, r.OutputTokens, r.CostUsd, r.ErrorKind);
+        r.ElapsedMs, r.InputTokens, r.OutputTokens, r.CostUsd, r.ErrorKind,
+        r.Subtotal, r.DiscountAmount, r.DiscountNote, r.DiscountCorrect);
 
     public async Task<StepOutcome> RunStepAsync(int runId, int sampleId, string modelKey, CancellationToken ct)
     {
@@ -275,6 +278,9 @@ public sealed class OcrLabService : IOcrLabService
                 DateCorrect = OcrScoring.DateCorrect(sample.ExpectedDate, extraction.TransactionDate),
                 MerchantCorrect = OcrScoring.MerchantCorrect(sample.ExpectedMerchant, extraction.MerchantName),
                 InvoiceCorrect = OcrScoring.InvoiceCorrect(sample.ExpectedInvoiceNumber, extraction.InvoiceNumber),
+                Subtotal = extraction.Subtotal, DiscountAmount = extraction.DiscountAmount, DiscountNote = Cut(extraction.DiscountNote, 200),
+                ItemsJson = extraction.Items is { Count: > 0 } ? System.Text.Json.JsonSerializer.Serialize(extraction.Items, System.Text.Json.JsonSerializerOptions.Web) : null,
+                DiscountCorrect = OcrScoring.DiscountCorrect(sample.ExpectedDiscount, extraction.DiscountAmount),
                 ElapsedMs = extraction.ElapsedMs, InputTokens = extraction.InputTokens,
                 OutputTokens = extraction.OutputTokens, CostUsd = extraction.EstimatedCostUsd, ErrorKind = Cut(extraction.ErrorKind, 20),
                 CreatedAt = DateTime.UtcNow
@@ -390,7 +396,7 @@ public sealed class OcrLabService : IOcrLabService
             FieldScore Score(Func<OcrTestResult, bool?> select) => new(scored.Count(r => select(r) == true), scored.Count(r => select(r) != null));
             return new ModelLeaderboard(key, model?.Name ?? key, model != null, rows.Count,
                 scored.Count(r => r.IsFallback), rows.Count - scored.Count,
-                Score(r => r.AmountCorrect), Score(r => r.DateCorrect), Score(r => r.MerchantCorrect), Score(r => r.InvoiceCorrect),
+                Score(r => r.AmountCorrect), Score(r => r.DateCorrect), Score(r => r.MerchantCorrect), Score(r => r.InvoiceCorrect), Score(r => r.DiscountCorrect),
                 scored.Count == 0 ? 0 : scored.Average(r => r.ElapsedMs), rows.Sum(r => r.CostUsd ?? 0), rows.Any(r => r.CostUsd == null));
         }).ToList();
         return new(run, samples, results, pending, leaderboard);

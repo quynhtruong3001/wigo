@@ -91,10 +91,10 @@
                             <tbody>
                                 @foreach (var row in ocr.Comparison)
                                 {
-                                    var label = row.Field switch { "amount" => "Số tiền", "date" => "Ngày giao dịch", "vendor" => "Đơn vị bán", _ => "Số hóa đơn" };
+                                    var label = row.Field switch { "amount" => "Số tiền", "date" => "Ngày giao dịch", "vendor" => "Đơn vị bán", "discount" => "Giảm giá", _ => "Số hóa đơn" };
                                     string Show(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : row.Field switch
                                     {
-                                        "amount" => decimal.TryParse(v, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var amt) ? WigoUi.Money(amt) : v,
+                                        "amount" or "discount" => decimal.TryParse(v, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var amt) ? WigoUi.Money(amt) : v,
                                         "date" => Wigo.Services.Rules.OcrComparison.ParseDate(v)?.ToString("dd/MM/yyyy") ?? v,
                                         _ => v,
                                     };
@@ -133,6 +133,14 @@
             else
             {
                 <div class="mt-4 flex items-start gap-3 rounded-lg border border-dashed bg-card p-5"><i data-lucide="triangle-alert" class="mt-0.5 size-[18px] text-warning"></i><div><p class="text-sm font-semibold">Chưa có chi tiết</p><p class="mt-1 text-xs leading-5 text-muted-foreground">@(e.NoEvidence ? "Người nộp không nhập chi tiết sản phẩm. Bạn có thể yêu cầu mô tả bổ sung." : "Giao dịch hiện chỉ có ảnh chuyển khoản. Bạn có thể yêu cầu chứng từ hoặc mô tả bổ sung.")</p></div></div>
+            }
+            @if (e.Subtotal.HasValue || e.DiscountAmount.HasValue)
+            {
+                <dl class="mt-3 ml-auto grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 rounded-lg border bg-card px-5 py-4 text-sm">
+                    @if (e.Subtotal.HasValue) { <dt class="text-muted-foreground">Tạm tính</dt><dd class="money text-right font-medium">@WigoUi.Money(e.Subtotal.Value)</dd> }
+                    @if (e.DiscountAmount.HasValue) { <dt class="text-muted-foreground">Giảm giá@(string.IsNullOrWhiteSpace(e.DiscountNote) ? "" : " (" + e.DiscountNote + ")")</dt><dd class="money text-right font-medium">−@WigoUi.Money(e.DiscountAmount.Value)</dd> }
+                    <dt class="font-semibold text-brand-ink">Tổng thanh toán</dt><dd class="money text-right font-semibold">@WigoUi.Money(e.Amount)</dd>
+                </dl>
             }
         </section>
     </div>

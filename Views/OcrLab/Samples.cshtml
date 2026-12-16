@@ -24,6 +24,7 @@
             @foreach (var kind in OcrTestSample.Kinds) { <option value="@kind">@OcrTestSample.KindLabel(kind)</option> }
         </select></label>
         <label>Số tiền đúng <input class="block w-full rounded-lg border p-2" type="number" step="1" name="ExpectedAmount" /></label>
+        <label>Giảm giá đúng (0 = không giảm) <input class="block w-full rounded-lg border p-2" type="number" step="1" min="0" name="ExpectedDiscount" /></label>
         <label>Ngày đúng <input class="block w-full rounded-lg border p-2" type="date" name="ExpectedDate" /></label>
         <label>Nơi mua đúng <input class="block w-full rounded-lg border p-2" name="ExpectedMerchant" maxlength="200" /></label>
         <label>Số hóa đơn đúng <input class="block w-full rounded-lg border p-2" name="ExpectedInvoiceNumber" maxlength="100" /></label>
@@ -41,7 +42,7 @@
             <tr class="border-b">
                 <td class="p-2"><a asp-action="SampleImage" asp-route-id="@sample.Id"><img src="@Url.Action("SampleImage", new { id = sample.Id })" alt="Ảnh chứng từ mẫu" loading="lazy" class="h-20 w-20 object-contain" /></a></td>
                 <td class="p-2">@sample.Label · @OcrTestSample.KindLabel(sample.Kind)<p class="text-muted-foreground">@sample.Note</p></td>
-                <td class="p-2"><p>Số tiền: @(sample.ExpectedAmount?.ToString("N0") ?? "—")</p><p>Ngày: @(sample.ExpectedDate?.ToString("yyyy-MM-dd") ?? "—")</p><p>Nơi mua: @(sample.ExpectedMerchant ?? "—")</p><p>Số HĐ: @(sample.ExpectedInvoiceNumber ?? "—")</p></td>
+                <td class="p-2"><p>Số tiền: @(sample.ExpectedAmount?.ToString("N0") ?? "—")</p><p>Giảm giá: @(sample.ExpectedDiscount?.ToString("N0") ?? "—")</p><p>Ngày: @(sample.ExpectedDate?.ToString("yyyy-MM-dd") ?? "—")</p><p>Nơi mua: @(sample.ExpectedMerchant ?? "—")</p><p>Số HĐ: @(sample.ExpectedInvoiceNumber ?? "—")</p></td>
                 <td class="p-2"><form asp-action="DeleteSample" asp-route-id="@sample.Id" method="post"><button type="submit" class="btn btn-outline">Xóa mẫu</button></form></td>
             </tr>
         }

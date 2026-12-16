@@ -8,6 +8,12 @@
     string Score(FieldScore s) => s.Scored == 0 ? "—" : $"{s.Correct}/{s.Scored} ({100m * s.Correct / s.Scored:0.#}%)";
     string Mark(bool? correct) => correct == null ? "—" : correct.Value ? "✓" : "✗";
     string Color(bool? correct) => correct == null ? "text-muted-foreground" : correct.Value ? "text-success" : "text-warning";
+    List<OcrLineItem> ParseItems(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new();
+        try { return System.Text.Json.JsonSerializer.Deserialize<List<OcrLineItem>>(json, System.Text.Json.JsonSerializerOptions.Web) ?? new(); }
+        catch (System.Text.Json.JsonException) { return new(); }
+    }
     var apiErrorCount = detail.Results.Count(r => r.ErrorKind == OcrErrorKind.Api && detail.Samples.Any(sm => sm.Id == r.SampleId));
     string Status(string s) => s switch { "running" => "Đang chạy", "stopped" => "Đã dừng", "completed" => "Hoàn tất", "cap-reached" => "Chạm trần", _ => "Không xác định" };
 }
@@ -41,11 +47,11 @@
 <section class="soft-card mt-5 p-5 overflow-x-auto">
     <h2 class="text-lg font-semibold text-brand-ink">Bảng xếp hạng</h2>
     <table class="mt-3 w-full text-left text-sm">
-        <thead><tr class="border-b"><th class="p-2">Model</th><th class="p-2">Đã chạy</th><th class="p-2">Không đọc được</th><th class="p-2">Lỗi gọi API</th><th class="p-2">Số tiền %</th><th class="p-2">Ngày %</th><th class="p-2">Nơi mua %</th><th class="p-2">Số HĐ %</th><th class="p-2">Thời gian TB</th><th class="p-2">Tổng chi phí</th><th class="p-2">Thao tác</th></tr></thead>
+        <thead><tr class="border-b"><th class="p-2">Model</th><th class="p-2">Đã chạy</th><th class="p-2">Không đọc được</th><th class="p-2">Lỗi gọi API</th><th class="p-2">Số tiền %</th><th class="p-2">Ngày %</th><th class="p-2">Nơi mua %</th><th class="p-2">Số HĐ %</th><th class="p-2">Giảm giá %</th><th class="p-2">Thời gian TB</th><th class="p-2">Tổng chi phí</th><th class="p-2">Thao tác</th></tr></thead>
         <tbody>
         @foreach (var m in detail.Leaderboard)
         {
-            <tr class="border-b"><td class="p-2">@m.ModelName</td><td class="p-2">@m.Done</td><td class="p-2">@m.Fallbacks</td><td class="p-2">@m.ApiErrors</td><td class="p-2">@Score(m.Amount)</td><td class="p-2">@Score(m.Date)</td><td class="p-2">@Score(m.Merchant)</td><td class="p-2">@Score(m.Invoice)</td><td class="p-2">@m.AvgElapsedMs.ToString("N0") ms</td><td class="p-2">$@m.TotalCostUsd.ToString("0.######")@(m.CostMissing ? "*" : "")</td>
+            <tr class="border-b"><td class="p-2">@m.ModelName</td><td class="p-2">@m.Done</td><td class="p-2">@m.Fallbacks</td><td class="p-2">@m.ApiErrors</td><td class="p-2">@Score(m.Amount)</td><td class="p-2">@Score(m.Date)</td><td class="p-2">@Score(m.Merchant)</td><td class="p-2">@Score(m.Invoice)</td><td class="p-2">@Score(m.Discount)</td><td class="p-2">@m.AvgElapsedMs.ToString("N0") ms</td><td class="p-2">$@m.TotalCostUsd.ToString("0.######")@(m.CostMissing ? "*" : "")</td>
                 <td class="p-2"><form asp-action="SetDefault" method="post"><input type="hidden" name="modelKey" value="@m.ModelKey" /><button type="submit" class="btn btn-outline" disabled="@(!m.InCatalog)">Đặt làm mặc định</button></form></td>
             </tr>
         }
@@ -61,7 +67,7 @@
         @foreach (var sample in detail.Samples)
         {
             <tr class="border-b align-top">
-                <td class="p-2"><a asp-action="SampleImage" asp-route-id="@sample.Id" class="font-medium text-primary">@sample.Label</a><p>Số tiền: @(sample.ExpectedAmount?.ToString("N0") ?? "—")</p><p>Ngày: @(sample.ExpectedDate?.ToString("yyyy-MM-dd") ?? "—")</p><p>Nơi mua: @(sample.ExpectedMerchant ?? "—")</p><p>Số HĐ: @(sample.ExpectedInvoiceNumber ?? "—")</p></td>
+                <td class="p-2"><a asp-action="SampleImage" asp-route-id="@sample.Id" class="font-medium text-primary">@sample.Label</a><p>Số tiền: @(sample.ExpectedAmount?.ToString("N0") ?? "—")</p><p>Giảm giá: @(sample.ExpectedDiscount?.ToString("N0") ?? "—")</p><p>Ngày: @(sample.ExpectedDate?.ToString("yyyy-MM-dd") ?? "—")</p><p>Nơi mua: @(sample.ExpectedMerchant ?? "—")</p><p>Số HĐ: @(sample.ExpectedInvoiceNumber ?? "—")</p></td>
                 @foreach (var m in detail.Leaderboard)
                 {
                     var result = detail.Results.FirstOrDefault(r => r.SampleId == sample.Id && r.ModelKey == m.ModelKey);
@@ -78,6 +84,16 @@
                         <p class="@Color(result.DateCorrect)">@Mark(result.DateCorrect) Ngày: @(result.TransactionDate ?? "—")</p>
                         <p class="@Color(result.MerchantCorrect)">@Mark(result.MerchantCorrect) Nơi mua: @(result.Merchant ?? "—")</p>
                         <p class="@Color(result.InvoiceCorrect)">@Mark(result.InvoiceCorrect) Số HĐ: @(result.InvoiceNumber ?? "—")</p>
+                        <p class="@Color(result.DiscountCorrect)">@Mark(result.DiscountCorrect) Giảm giá: @(result.DiscountAmount?.ToString("N0") ?? "—")@(string.IsNullOrWhiteSpace(result.DiscountNote) ? "" : " (" + result.DiscountNote + ")")@(result.Subtotal is decimal sub ? " · Tạm tính " + sub.ToString("N0") : "")</p>
+                        var lines = ParseItems(result.ItemsJson);
+                        @if (lines.Count > 0)
+                        {
+                            <details class="mt-1"><summary class="cursor-pointer text-primary">Danh sách món (@lines.Count)</summary>
+                                <ul class="mt-1 space-y-0.5 text-xs">
+                                @foreach (var line in lines) { <li>@line.Name · @line.Quantity × @line.UnitPrice.ToString("N0") = @((line.Quantity * line.UnitPrice).ToString("N0"))</li> }
+                                </ul>
+                            </details>
+                        }
                         <p class="text-muted-foreground">@result.ElapsedMs ms · Token @result.InputTokens / @result.OutputTokens · @(result.CostUsd is decimal cost ? $"${cost:0.######}" : "chưa có giá")</p>
                         @if (result.IsFallback) { <p class="text-warning">Rơi về nhập tay: @result.Message</p> }
                     }

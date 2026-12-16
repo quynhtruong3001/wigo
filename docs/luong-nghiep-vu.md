@@ -151,8 +151,11 @@ Khi nộp (và khi nộp bổ sung), `WigoUiService` băm SHA-256 từng file ch
 | Ngày | Cùng ngày lịch (bỏ giờ). |
 | Đơn vị bán | Chuẩn hóa (chữ thường, bỏ dấu, gộp khoảng trắng) rồi bằng nhau hoặc chứa nhau. |
 | Số hóa đơn | Chuẩn hóa, bỏ ký tự không phải chữ/số và số 0 đứng đầu rồi bằng nhau. |
+| Giảm giá | Bằng đúng số tiền giảm AI đọc; null khi một bên không có giảm giá. Chỉ để hiển thị, không tạo cảnh báo. |
 
 Không có kết quả AI (OCR lỗi, nhập tay, giao dịch cũ): trang chi tiết hiện "Không có kết quả AI để so". Chỉ số tiền lệch tạo cảnh báo `ocr_mismatch`; "Người nộp đã sửa sau khi AI điền" chỉ để hiển thị.
+
+**Giảm giá (1w21).** Prompt OCR yêu cầu `totalAmount` là số cuối cùng đã trả sau mọi giảm giá, `subtotal` là tiền hàng trước giảm và `discount` ({ amount, description }). Form nộp có ba ô "Tạm tính", "Giảm giá", "Ghi chú giảm giá" (OCR điền, người nộp sửa được; lưu vào `Expense.Subtotal/DiscountAmount/DiscountNote`) và cảnh báo phía trình duyệt khi tổng các món trừ giảm giá lệch tổng tiền (không chặn gửi). Trang chi tiết hiện Tạm tính / Giảm giá / Tổng thanh toán dưới bảng món.
 
 ## Cảnh báo bất thường
 
@@ -172,6 +175,7 @@ Ngưỡng là hằng số trong `AnomalyRules` (chỉ ngưỡng duyệt cấu h�
 | `no_evidence` | Không có chứng từ | Giao dịch nộp qua "Không có minh chứng". | Thu, chi | `high` |
 | `duplicate` | Nghi trùng giao dịch | Trùng số hóa đơn với một giao dịch khác, hoặc trùng đồng thời số tiền, loại thu/chi, ngày giao dịch và đơn vị. Chỉ báo giao dịch trùng đầu tiên tìm thấy. | Thu, chi | `high` |
 | `ocr_mismatch` | Số tiền khác AI đọc | Số tiền người nộp ghi không bằng số tiền AI đọc từ bất kỳ file chứng từ nào (xem [Đối chiếu với AI](#đối-chiếu-với-ai)). Ngày, đơn vị, số hóa đơn lệch không tạo cảnh báo. | Thu, chi | `high` |
+| `items_mismatch` | Tổng món không khớp | Giao dịch có món và tổng (số lượng × đơn giá) trừ giảm giá khác số tiền ghi; hoặc không có món nhưng có `Subtotal` và `Subtotal` − giảm giá khác số tiền. Nhánh món có dung sai 1₫ mỗi đơn vị (tối đa 1.000₫) vì đơn giá lưu là thành tiền làm tròn; bỏ qua khi mọi món có đơn giá 0. Nhánh tạm tính so đúng, không dung sai. | Thu, chi | `medium` |
 | `duplicate` | Chứng từ trùng file | Một file chứng từ có cùng SHA-256 (tiền tố tên file lưu `{sha256}_...`) với chứng từ của giao dịch khác còn tồn tại trong cùng dự án, kể cả giao dịch đã bị từ chối. Liệt kê tối đa 3 mã giao dịch trùng; không so sánh số tiền hay ngày. | Thu, chi | `high` |
 | `budget_over` | Vượt ngân sách hạng mục | Hạng mục khớp tên (không phân biệt hoa thường) và có ngân sách > 0; tổng chi đã ghi nhận của hạng mục cộng khoản này lớn hơn ngân sách hạng mục. | Chi | `high` |
 | `budget_near` | Sắp vượt ngân sách hạng mục | Như trên nhưng tổng không vượt, đạt từ 90% ngân sách hạng mục trở lên (`NearBudgetShare = 0.9`). | Chi | `medium` |

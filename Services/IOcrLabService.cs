@@ -9,6 +9,7 @@ public sealed record OcrTestSampleInput
     public string Label { get; init; } = "";
     [Required(ErrorMessage = "Chọn loại chứng từ."), StringLength(20)] public string Kind { get; init; } = "";
     public decimal? ExpectedAmount { get; init; }
+    public decimal? ExpectedDiscount { get; init; }
     public DateOnly? ExpectedDate { get; init; }
     [StringLength(200, ErrorMessage = "Nơi mua tối đa 200 ký tự.")] public string? ExpectedMerchant { get; init; }
     [StringLength(100, ErrorMessage = "Số hóa đơn tối đa 100 ký tự.")] public string? ExpectedInvoiceNumber { get; init; }
@@ -20,7 +21,7 @@ public sealed record RunEstimate(IReadOnlyList<ModelEstimate> Models, IReadOnlyL
     string Mode, int Calls, decimal TotalEstimateUsd, decimal CostCapUsd, bool ExceedsCap, string? Error);
 public sealed record FieldScore(int Correct, int Scored);
 public sealed record ModelLeaderboard(string ModelKey, string ModelName, bool InCatalog, int Done, int Fallbacks, int ApiErrors,
-    FieldScore Amount, FieldScore Date, FieldScore Merchant, FieldScore Invoice,
+    FieldScore Amount, FieldScore Date, FieldScore Merchant, FieldScore Invoice, FieldScore Discount,
     double AvgElapsedMs, decimal TotalCostUsd, bool CostMissing);
 public sealed record PendingStep(int SampleId, string ModelKey);
 public sealed record RunDetail(OcrTestRun Run, IReadOnlyList<OcrTestSample> Samples,
@@ -31,7 +32,8 @@ public sealed record StepResult(int Id, int SampleId, string ModelKey, string? M
     string? Message, string? Merchant, string? TransactionDate, decimal? Amount, string? InvoiceNumber,
     int AmountConfidence, int DateConfidence, int MerchantConfidence, int InvoiceConfidence,
     bool? AmountCorrect, bool? DateCorrect, bool? MerchantCorrect, bool? InvoiceCorrect,
-    long ElapsedMs, int? InputTokens, int? OutputTokens, decimal? CostUsd, string? ErrorKind);
+    long ElapsedMs, int? InputTokens, int? OutputTokens, decimal? CostUsd, string? ErrorKind,
+    decimal? Subtotal = null, decimal? DiscountAmount = null, string? DiscountNote = null, bool? DiscountCorrect = null);
 public sealed record StepOutcome(StepKind Kind, string? Message = null, bool Stop = false,
     string? RunStatus = null, StepResult? Result = null);
 

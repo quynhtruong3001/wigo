@@ -40,6 +40,10 @@ public static class OcrScoring
         return a == e || shorter.Length >= 5 && longer.Contains(shorter, StringComparison.Ordinal);
     }
 
+    /// <summary>Đáp án 0 = hóa đơn không giảm giá: model không đọc giảm giá cũng tính đúng. Null = không chấm.</summary>
+    public static bool? DiscountCorrect(decimal? expected, decimal? actual) => expected == null
+        ? null : decimal.Round(actual ?? 0, 0) == expected.Value;
+
     public static string NormalizeInvoice(string? s) => new string((s ?? "")
         .Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray()).TrimStart('0');
 

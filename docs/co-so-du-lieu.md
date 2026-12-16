@@ -115,6 +115,9 @@ Mỗi dòng là một giao dịch Thu hoặc Chi (hiển thị là "khoản thu"
 | `Description` | nvarchar(500) | có | Nội dung giao dịch (trường "Mục đích" khi nộp). |
 | `ReceiptUrl` | nvarchar(200) | có | Đường dẫn file chứng từ đầu tiên. |
 | `DocumentType` | nvarchar(100) | có | `Phiếu thu` cho khoản thu, `Hóa đơn / Chứng từ` cho khoản chi khi nộp từ giao diện. |
+| `Subtotal` | decimal(18,2) | có | Tạm tính / tiền hàng trước giảm giá (dương). Null: hóa đơn không có hoặc giao dịch cũ. |
+| `DiscountAmount` | decimal(18,2) | có | Số tiền giảm giá / khuyến mãi (dương). `Amount` luôn là số cuối cùng đã trả sau giảm. |
+| `DiscountNote` | nvarchar(200) | có | Mô tả giảm giá, ví dụ "Giảm 10%". |
 | `OcrData` | nvarchar(max) | có | JSON đối chiếu AI đọc / người nộp ghi, ghi lúc nộp và nộp bổ sung (xem dưới bảng). Null: giao dịch cũ hoặc nhập tay không ảnh. |
 | `Status` | int | | `ExpenseStatus`. |
 | `CreatedDate` | datetime2 | | Lúc nộp, UTC. |
@@ -143,17 +146,19 @@ Mỗi dòng là một giao dịch Thu hoặc Chi (hiển thị là "khoản thu"
 **Dạng JSON của `Expense.OcrData`** (camelCase, `Services/Rules/OcrComparison.cs`): server tự băm SHA-256 từng file chứng từ rồi tra `OcrCacheEntries` (bản MỚI NHẤT, bất kể model), không bao giờ lấy số liệu AI từ trình duyệt.
 
 ```json
-{ "version": 1, "capturedAt": "2026-12-16T03:00:00Z",
+{ "version": 2, "capturedAt": "2026-12-16T03:00:00Z",
   "files": [ { "sha256": "...", "kind": "invoice|transfer", "fileName": "...", "modelKey": "...", "found": true,
-               "amount": 307000, "date": "2026-12-01", "vendor": "...", "invoiceNumber": "...", "confidence": 85 } ],
-  "ai": { "amount": 307000, "date": "2026-12-01", "vendor": "...", "invoiceNumber": "..." },
-  "comparison": [ { "field": "amount|date|vendor|invoiceNumber", "ai": "307000", "submitted": "307000", "match": true } ],
+               "amount": 307000, "date": "2026-12-01", "vendor": "...", "invoiceNumber": "...", "confidence": 85,
+               "subtotal": 341000, "discountAmount": 34000, "discountNote": "Giảm 10%" } ],
+  "ai": { "amount": 307000, "date": "2026-12-01", "vendor": "...", "invoiceNumber": "...", "subtotal": 341000, "discountAmount": 34000 },
+  "comparison": [ { "field": "amount|date|vendor|invoiceNumber|discount", "ai": "307000", "submitted": "307000", "match": true } ],
   "userEditedFields": [ "amount" ] }
 ```
 
 - `found=false`: không có kết quả trong bộ đệm (OCR lỗi, ảnh/PDF chưa quét); khi đó `ai` rỗng và `comparison` rỗng. Không có file nào thì cột là null.
 - `confidence` là độ tin cậy của số tiền. `ai.*` là giá trị không rỗng đầu tiên theo thứ tự file hóa đơn trước, file chuyển khoản sau.
 - `match`: `true`/`false`/`null` (null = thiếu dữ liệu một phía). Quy tắc ở [luong-nghiep-vu.md](luong-nghiep-vu.md#đối-chiếu-với-ai).
+- `version` 2 (1w21) thêm `subtotal`, `discountAmount`, `discountNote` ở mỗi file, `ai.subtotal`, `ai.discountAmount` và dòng so sánh `discount`; bản 1 vẫn đọc được (các trường mới rỗng, không có dòng `discount`).
 - `userEditedFields`: trường AI đã điền mà người nộp sửa lại (do JS ở form gửi lên), chỉ để hiển thị, không tạo cảnh báo.
 
 ### BudgetCategories (`BudgetCategory`)
@@ -350,7 +355,7 @@ Script T-SQL độc lập, không được ứng dụng gọi. Nó dành cho vi�
 Lưu ý `.gitignore` có dòng `*.sql` nhưng file này đã được commit từ trước, nên nó vẫn được theo dõi. File `.sql` mới thêm vào sẽ bị bỏ qua nếu không dùng `git add -f`.
 ## Bộ thử OCR (chỉ Admin)
 
-- `OcrTestSamples`: `Id`, `Label` (100), `Kind` (20: `in`, `viet-tay`, `chuyen-khoan`), `ExpectedAmount` (decimal(18,0)), `ExpectedDate` (date), `ExpectedMerchant` (200), `ExpectedInvoiceNumber` (100), `Note` (500), `StoredFileName` (100, tên ngẫu nhiên), `ContentType` (50), `CreatedAt` (UTC), `CreatedByUserId` (450). Các đáp án có thể null; ít nhất một đáp án khi tạo.
+- `OcrTestSamples`: `Id`, `Label` (100), `Kind` (20: `in`, `viet-tay`, `chuyen-khoan`), `ExpectedAmount` (decimal(18,0)), `ExpectedDiscount` (decimal(18,0), 0 = hóa đơn không giảm giá), `ExpectedDate` (date), `ExpectedMerchant` (200), `ExpectedInvoiceNumber` (100), `Note` (500), `StoredFileName` (100, tên ngẫu nhiên), `ContentType` (50), `CreatedAt` (UTC), `CreatedByUserId` (450). Các đáp án có thể null; ít nhất một đáp án khi tạo.
 - `OcrTestRuns`: `Id`, `Mode` (20: `parallel`/`sequential`), `Status` (20: `running`/`stopped`/`completed`/`cap-reached`), `ModelKeys` (1000, ngăn bằng dấu phẩy), `SampleIds` (4000, ngăn bằng dấu phẩy), `TotalCalls`, `EstimatedCostUsd` và `CostCapUsd` (decimal(18,6)), `CreatedAt`, `FinishedAt` (nullable), `CreatedByUserId` (450). Thời gian UTC.
-- `OcrTestResults`: `Id`, `RunId`, `SampleId`, `ModelKey` (100), `ModelId` (200), `IsFallback`, `Message` (500), `Merchant` (200), `TransactionDate` (20), `Amount` (decimal(18,2)), `InvoiceNumber` (100), `ErrorKind` (20, null; `api`/`parse`/`config`, `api` = lỗi gọi dịch vụ, không tính đúng/sai); bốn cột độ tin cậy `AmountConfidence`, `DateConfidence`, `MerchantConfidence`, `InvoiceConfidence`; bốn cột bool nullable `AmountCorrect`, `DateCorrect`, `MerchantCorrect`, `InvoiceCorrect` (null = thiếu đáp án); `ElapsedMs` (bigint), `InputTokens`, `OutputTokens` (nullable), `CostUsd` (decimal(18,6), nullable), `CreatedAt` (UTC).
+- `OcrTestResults`: `Id`, `RunId`, `SampleId`, `ModelKey` (100), `ModelId` (200), `IsFallback`, `Message` (500), `Merchant` (200), `TransactionDate` (20), `Amount` (decimal(18,2)), `InvoiceNumber` (100), `Subtotal` và `DiscountAmount` (decimal(18,2), nullable), `DiscountNote` (200), `ItemsJson` (nvarchar(max), mảng `{ name, quantity, unitPrice }` model đọc được; null với kết quả cũ), `ErrorKind` (20, null; `api`/`parse`/`config`, `api` = lỗi gọi dịch vụ, không tính đúng/sai); bốn cột độ tin cậy `AmountConfidence`, `DateConfidence`, `MerchantConfidence`, `InvoiceConfidence`; năm cột bool nullable `AmountCorrect`, `DateCorrect`, `MerchantCorrect`, `InvoiceCorrect`, `DiscountCorrect` (null = thiếu đáp án); `ElapsedMs` (bigint), `InputTokens`, `OutputTokens` (nullable), `CostUsd` (decimal(18,6), nullable), `CreatedAt` (UTC).
 - Chỉ mục duy nhất `OcrTestResults(RunId, SampleId, ModelKey)` ngăn lưu trùng. Hai khóa ngoại tới lần chạy và mẫu đều `Cascade`: xóa mẫu hoặc lần chạy sẽ xóa kết quả tương ứng. Không nạp sẵn mẫu thật; ảnh lưu riêng trên đĩa, ngoài `wwwroot`.

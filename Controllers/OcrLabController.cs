@@ -77,6 +77,7 @@ public class OcrLabController : Controller
                 r.ModelKey, modelName = _catalog.GetModels().FirstOrDefault(m => m.Key == r.ModelKey)?.Name ?? r.ModelKey,
                 r.IsFallback, r.Message, r.MerchantName, r.TransactionDate, r.TotalAmount, r.InvoiceNumber,
                 r.MerchantConfidence, r.DateConfidence, r.AmountConfidence, r.InvoiceConfidence,
+                r.Subtotal, r.DiscountAmount, r.DiscountNote, r.Items,
                 r.ElapsedMs, r.InputTokens, r.OutputTokens, r.EstimatedCostUsd
             })
         });

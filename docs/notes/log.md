@@ -10,3 +10,6 @@ Chỉ ghi thêm ở cuối. Mỗi mục bắt đầu `## [YYYY-MM-DD] <ingest|qu
 
 ## [2026-12-16] query | Mở rộng so sánh model OCR lên 25 model
 - Thêm 15 model (GPT-6.3 Astra/6.2 Sol, Gemini 4 Neon, Grok 4.7, Qwen4 Max, GLM-5.4, MiniMax M4, Kimi K3.1 Pro, Mistral Large 4, Llama 4 Maverick, Gemma 4, Nova 2 Lite, DeepSeek V4.1 Flash) và 2 dịch vụ OCR chuyên dụng (Mistral OCR 4.1, Document AI); đề xuất giữ nguyên.
+
+## [2026-12-16] query | Quyền riêng tư khi gửi ảnh chứng từ cho AI (1w13)
+- Trang mới [quyen-rieng-tu-ai-ocr.md](quyen-rieng-tu-ai-ocr.md): Gemini gói miễn phí cấm gửi dữ liệu cá nhân, phải dùng khóa project có billing; OpenRouter gửi `provider.data_collection: "deny"`; luật Việt Nam 2026 yêu cầu đồng ý và hồ sơ chuyển dữ liệu ra nước ngoài (chi tiết chưa kiểm chứng).

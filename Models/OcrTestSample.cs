@@ -15,6 +15,8 @@ public class OcrTestSample
     [Required, StringLength(100)] public string Label { get; set; } = "";
     [Required, StringLength(20)] public string Kind { get; set; } = "";
     [Column(TypeName = "decimal(18,0)")] public decimal? ExpectedAmount { get; set; }
+    /// <summary>Giảm giá đúng (số nguyên dương); 0 = hóa đơn không có giảm giá; null = không chấm.</summary>
+    [Column(TypeName = "decimal(18,0)")] public decimal? ExpectedDiscount { get; set; }
     public DateOnly? ExpectedDate { get; set; }
     [StringLength(200)] public string? ExpectedMerchant { get; set; }
     [StringLength(100)] public string? ExpectedInvoiceNumber { get; set; }

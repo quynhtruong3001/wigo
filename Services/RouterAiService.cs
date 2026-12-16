@@ -55,6 +55,15 @@ public class RouterAiService : IRouterAiService
         string.IsNullOrEmpty(text) ? "" : text.Length <= max ? text : text[..max];
 
     /// <summary>Đọc điểm tin cậy dung sai: chấp nhận số thực, chuỗi, thang 0-1 hoặc 0-100; ngoài khoảng thì kẹp về 0..100.</summary>
+    /// <summary>Đọc số tiền (số hoặc chuỗi số) từ JSON; không đọc được thì null.</summary>
+    private static decimal? ReadMoney(JsonElement parent, string name)
+    {
+        if (!parent.TryGetProperty(name, out var e)) return null;
+        if (e.ValueKind == JsonValueKind.Number) return e.TryGetDecimal(out var d) ? Math.Abs(d) : null;
+        if (e.ValueKind == JsonValueKind.String && decimal.TryParse(e.GetString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var v)) return Math.Abs(v);
+        return null;
+    }
+
     private static int ReadConfidence(JsonElement root, string name, int fallback)
     {
         if (!root.TryGetProperty(name, out var element)) return fallback;
@@ -157,6 +166,8 @@ public class RouterAiService : IRouterAiService
                   "merchantConfidence": 0-100,
                   "transactionDate": "YYYY-MM-DD or null",
                   "dateConfidence": 0-100,
+                  "subtotal": number (positive integer in VND) or null,
+                  "discount": { "amount": number (positive integer in VND), "description": "string, e.g. Giảm 10%" } or null,
                   "totalAmount": number (positive integer in VND) or null,
                   "amountConfidence": 0-100,
                   "suggestedDescription": "short Vietnamese summary",
@@ -167,6 +178,10 @@ public class RouterAiService : IRouterAiService
                   "transactionTime": "HH:mm or null",
                   "items": [ { "name": "string", "quantity": integer, "unitPrice": number } ]
                 }
+                "totalAmount" is the FINAL amount the customer actually paid, after all discounts, promotions and vouchers
+                (the line such as "Tổng thanh toán", "Khách phải trả", "Thành tiền sau giảm"). It is NOT the pre-discount goods total.
+                "subtotal" is the total BEFORE discount ("Tiền hàng", "Tạm tính", "Cộng tiền hàng"); use null if the receipt has no such line.
+                "discount" is the total discount / promotion amount as a positive number with a short description (e.g. "Giảm 10%", "Khuyến mãi"); use null when the receipt has no discount.
                 Do not include markdown code fences.
                 """;
 
@@ -241,6 +256,23 @@ public class RouterAiService : IRouterAiService
             string? invoice = root.TryGetProperty("invoiceNumber", out var inv) && inv.ValueKind == JsonValueKind.String ? inv.GetString() : null;
             int iConf = ReadConfidence(root, "invoiceConfidence", 0);
             string? txTime = root.TryGetProperty("transactionTime", out var tt) && tt.ValueKind == JsonValueKind.String ? tt.GetString() : null;
+            decimal? subtotal = ReadMoney(root, "subtotal");
+            decimal? discountAmount = null;
+            string? discountNote = null;
+            if (root.TryGetProperty("discount", out var disc))
+            {
+                if (disc.ValueKind == JsonValueKind.Object)
+                {
+                    discountAmount = ReadMoney(disc, "amount");
+                    discountNote = disc.TryGetProperty("description", out var dn) && dn.ValueKind == JsonValueKind.String ? dn.GetString() : null;
+                }
+                else if (disc.ValueKind == JsonValueKind.Number)
+                {
+                    discountAmount = Math.Abs(disc.GetDecimal());
+                }
+                if (discountAmount is <= 0) discountAmount = null;
+                if (discountNote != null && discountNote.Length > 200) discountNote = discountNote[..200];
+            }
             var items = new List<OcrLineItem>();
             if (root.TryGetProperty("items", out var its) && its.ValueKind == JsonValueKind.Array)
             {
@@ -282,6 +314,9 @@ public class RouterAiService : IRouterAiService
                 InvoiceConfidence: iConf,
                 TransactionTime: txTime,
                 Items: items,
+                Subtotal: subtotal,
+                DiscountAmount: discountAmount,
+                DiscountNote: discountNote,
                 ModelKey: model.ModelKey, ModelId: model.ModelId, ElapsedMs: stopwatch.ElapsedMilliseconds,
                 InputTokens: inputTokens, OutputTokens: outputTokens, EstimatedCostUsd: estimatedCostUsd
             );

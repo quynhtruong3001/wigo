@@ -170,6 +170,13 @@
                 <div class="mt-6">
                     <div class="flex items-end justify-between"><div><label class="label">Chi tiết sản phẩm</label><p class="mt-1 text-[11px] text-muted-foreground">Bạn có thể sửa tên hoặc số lượng nếu chưa chính xác.</p></div><button type="button" class="btn btn-ghost btn-sm" onclick="wigoMember.addItem()"><i data-lucide="plus"></i> Thêm dòng</button></div>
                     <div class="mt-3 overflow-hidden rounded-lg border"><div class="ui-table-wrap"><table class="ui-table"><thead class="bg-[#faf9f7]"><tr><th class="px-4">Sản phẩm</th><th class="text-right">SL</th><th class="px-4 text-right">Thành tiền</th></tr></thead><tbody id="itemRows"></tbody></table></div></div>
+                    <div class="mt-4 grid gap-4 sm:grid-cols-3" id="discountBlock">
+                        <div class="space-y-2"><label class="label" for="subtotalInput">Tạm tính (trước giảm giá)</label><input id="subtotalInput" name="Subtotal" class="input" inputmode="numeric" placeholder="Không có" /></div>
+                        <div class="space-y-2"><label class="label" for="discountInput">Giảm giá</label><input id="discountInput" name="DiscountAmount" class="input" inputmode="numeric" placeholder="Không có" /></div>
+                        <div class="space-y-2"><label class="label" for="discountNoteInput">Ghi chú giảm giá</label><input id="discountNoteInput" name="DiscountNote" maxlength="200" class="input" placeholder="Ví dụ: Giảm 10%" /></div>
+                    </div>
+                    <p class="mt-2 text-[11px] leading-5 text-muted-foreground">“Tổng tiền” ở trên là số cuối cùng đã trả, sau khi trừ giảm giá.</p>
+                    <div id="itemsMismatchWarning" role="alert" class="mt-3 hidden items-start gap-2 rounded-xl bg-warning-soft p-3 text-[11px] leading-5 text-warning"><i data-lucide="triangle-alert" class="mt-0.5 size-[15px] shrink-0"></i><span></span></div>
                 </div>
 
                 <div class="mt-5 rounded-2xl border border-primary/12 bg-brand-lavender/40 p-4">
@@ -358,6 +365,22 @@
                 return JSON.stringify(items);
             }
 
+            // Cảnh báo (không chặn gửi): tổng các món trừ giảm giá lệch tổng tiền. Chỉ khi có món.
+            function refreshMismatch() {
+                var box = document.getElementById('itemsMismatchWarning');
+                var sum = 0, count = 0;
+                document.querySelectorAll('#itemRows tr').forEach(function (tr) {
+                    if (!tr.querySelector('[data-item=name]').value.trim()) return;
+                    count++; sum += parseMoney(tr.querySelector('[data-item=total]').value);
+                });
+                var discount = parseMoney(form.DiscountAmount.value), total = parseMoney(form.Amount.value);
+                var bad = count > 0 && total > 0 && sum - discount !== total;
+                box.classList.toggle('hidden', !bad); box.classList.toggle('flex', bad);
+                if (bad) box.querySelector('span').textContent = 'Tổng các món ' + money(sum) + (discount ? ' trừ giảm giá ' + money(discount) : '') + ' = ' + money(sum - discount) + ', khác tổng tiền ' + money(total) + '. Hãy kiểm tra lại món, giảm giá hoặc tổng tiền; vẫn có thể gửi, người phụ trách sẽ thấy cảnh báo.';
+            }
+            document.getElementById('itemRows').addEventListener('input', refreshMismatch);
+            form.DiscountAmount.addEventListener('input', refreshMismatch);
+
             function renderEvidence() {
                 var all = picked['transfer-upload'].map(function (x) { return { name: x.file.name, kind: 'transfer', url: x.server && x.server.url, image: x.file.type.indexOf('image/') === 0 }; })
                     .concat(picked['invoice-upload'].map(function (x) { return { name: x.file.name, kind: 'invoice', url: x.server && x.server.url, image: x.file.type.indexOf('image/') === 0 }; }));
@@ -422,6 +445,13 @@
                 document.getElementById('itemRows').innerHTML = '';
                 results.forEach(function (r) { (r.items || []).forEach(itemRow); });
                 if (!document.querySelectorAll('#itemRows tr').length) addItem();
+
+                var sub = pick('subtotal'), disc = pick('discountAmount');
+                form.Subtotal.value = sub.subtotal ? money(sub.subtotal) : '';
+                form.DiscountAmount.value = disc.discountAmount ? money(disc.discountAmount) : '';
+                form.DiscountNote.value = disc.discountAmount ? (disc.discountNote || '') : '';
+                form.DiscountAmount.dataset.aiValue = form.DiscountAmount.value; // để biết người nộp có sửa giảm giá không
+                refreshMismatch();
 
                 setMode(false);
                 renderEvidence();
@@ -552,18 +582,18 @@
                 document.getElementById('itemsJson').value = collectItems();
                 // Chỉ để hiển thị cho người duyệt: trường AI đã điền rồi bị người nộp sửa lại.
                 var edited = [];
-                [['amount', 'amount'], ['date', 'date'], ['vendor', 'vendor'], ['invoice', 'invoiceNumber']].forEach(function (p) {
-                    var el = form.querySelector('[data-field="' + p[0] + '"] input');
+                [['amount', 'amount'], ['date', 'date'], ['vendor', 'vendor'], ['invoice', 'invoiceNumber'], ['discount', 'discount']].forEach(function (p) {
+                    var el = p[0] === 'discount' ? form.DiscountAmount : form.querySelector('[data-field="' + p[0] + '"] input');
                     if (el && el.dataset.aiValue && el.value.trim() !== el.dataset.aiValue.trim()) edited.push(p[1]);
                 });
                 document.getElementById('ocrEditedFields').value = manualMode ? '' : edited.join(',');
                 if (manualMode) inputs.forEach(function (input) { input.value = ''; }); // no files: "Không có minh chứng"
             });
-            form.Amount.addEventListener('input', refreshConfirm);
+            form.Amount.addEventListener('input', function () { refreshConfirm(); refreshMismatch(); });
             form.Category.addEventListener('input', function () { if (manualMode) refreshManual(); else refreshBudget(); });
 
             // ---- nháp trên server ----
-            var FIELD_NAMES = ['SubmitterName', 'PayerName', 'Activity', 'Purpose', 'Vendor', 'TransactionDate', 'TransactionTime', 'Amount', 'InvoiceNumber', 'Category', 'FundingSource', 'RecipientName', 'NoEvidenceReason'];
+            var FIELD_NAMES = ['SubmitterName', 'PayerName', 'Activity', 'Purpose', 'Vendor', 'TransactionDate', 'TransactionTime', 'Amount', 'InvoiceNumber', 'Category', 'FundingSource', 'RecipientName', 'NoEvidenceReason', 'Subtotal', 'DiscountAmount', 'DiscountNote'];
             var REVIEW_FIELDS = { vendor: 'Vendor', date: 'TransactionDate', time: 'TransactionTime', amount: 'Amount', invoice: 'InvoiceNumber', category: 'Category', funding: 'FundingSource' };
             var autosaveOn = false, saveTimer = null, saving = false, savePending = false;
 
@@ -586,7 +616,7 @@
                     v: 1, type: type(), manual: manualMode,
                     step: document.getElementById('stepReview').classList.contains('hidden') ? 'submit' : 'review',
                     fields: fields, commitment: document.getElementById('commitment').checked,
-                    items: items, results: results, confs: confs, confirmed: confirmed, recipientTouched: recipientTouched
+                    items: items, results: results, discountAiValue: form.DiscountAmount.dataset.aiValue || '', confs: confs, confirmed: confirmed, recipientTouched: recipientTouched
                 };
             }
             function scheduleSave(delay) {
@@ -701,6 +731,8 @@
                         }
                         window.scrollTo(0, 0);
                     }
+                    form.DiscountAmount.dataset.aiValue = st.discountAiValue || '';
+                    refreshMismatch();
                     wigoIcons();
                     autosaveOn = true;
                     setStatus('Đã mở bản nháp. Mọi chỉnh sửa tự động lưu lại.');

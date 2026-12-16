@@ -84,6 +84,22 @@ public static class AnomalyRules
             flags.Add(new("ocr_mismatch", "Số tiền khác AI đọc",
                 $"Người nộp ghi {M(submittedAmount)}, AI đọc {M(aiAmount)} trên chứng từ.", "high"));
 
+        // 2d. Tổng các món trừ giảm giá không khớp số tiền đã ghi (so đúng, không dung sai)
+        var discount = target.DiscountAmount ?? 0;
+        // Nhánh món: đơn giá ở form là thành tiền làm tròn / số lượng, nên cho dung sai 1₫ mỗi đơn vị (tối đa 1.000₫);
+        // bỏ qua khi mọi món đều đơn giá 0 (chỉ nhập tên món, không có giá).
+        if (target.Items.Count > 0 && target.Items.Any(i => i.UnitPrice != 0))
+        {
+            var itemsSum = target.Items.Sum(i => i.Total);
+            var tolerance = Math.Min(1000m, target.Items.Sum(i => (decimal)Math.Abs(i.Quantity)));
+            if (Math.Abs(itemsSum - discount - target.Amount) > tolerance)
+                flags.Add(new("items_mismatch", "Tổng món không khớp",
+                    $"Tổng các món {M(itemsSum)}{(discount > 0 ? $" trừ giảm giá {M(discount)}" : "")} = {M(itemsSum - discount)}, nhưng số tiền ghi là {M(target.Amount)} (lệch {M(Math.Abs(itemsSum - discount - target.Amount))}).", "medium"));
+        }
+        else if (target.Items.Count == 0 && target.Subtotal is > 0 && target.Subtotal.Value - discount != target.Amount)
+            flags.Add(new("items_mismatch", "Tổng món không khớp",
+                $"Tạm tính {M(target.Subtotal.Value)}{(discount > 0 ? $" trừ giảm giá {M(discount)}" : "")} = {M(target.Subtotal.Value - discount)}, nhưng số tiền ghi là {M(target.Amount)} (lệch {M(Math.Abs(target.Subtotal.Value - discount - target.Amount))}).", "medium"));
+
         if (!target.IsIncome)
         {
             var category = project.Categories.FirstOrDefault(c => string.Equals(c.Name, target.Category, StringComparison.OrdinalIgnoreCase));

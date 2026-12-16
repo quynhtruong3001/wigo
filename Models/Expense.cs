@@ -29,6 +29,17 @@ public class Expense
     [StringLength(100)]
     public string? DocumentType { get; set; } = "Hóa đơn / biên nhận";
 
+    /// <summary>Tạm tính / tiền hàng trước giảm giá (giá trị dương). Null = hóa đơn không có hoặc giao dịch cũ.</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? Subtotal { get; set; }
+
+    /// <summary>Số tiền giảm giá / khuyến mãi (giá trị dương). <see cref="Amount"/> là số cuối cùng đã trả sau giảm.</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? DiscountAmount { get; set; }
+
+    [StringLength(200)]
+    public string? DiscountNote { get; set; }
+
     [Column(TypeName = "nvarchar(MAX)")]
     public string? OcrData { get; set; }
 

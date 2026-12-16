@@ -89,6 +89,11 @@ public class WigoExpense
     public List<string> Evidence { get; set; } = new();
     public List<string> EvidenceUrls { get; set; } = new();
     public List<WigoExpenseItem> Items { get; set; } = new();
+    /// <summary>Tạm tính (tiền hàng trước giảm giá); null khi không có.</summary>
+    public decimal? Subtotal { get; set; }
+    /// <summary>Giảm giá / khuyến mãi (dương); null khi không có.</summary>
+    public decimal? DiscountAmount { get; set; }
+    public string? DiscountNote { get; set; }
     public string? Note { get; set; }
     /// <summary>none | duplicate | budget | category | missing</summary>
     public string Risk { get; set; } = "none";
@@ -337,6 +342,10 @@ public class WigoSubmitInput
     public string? Category { get; set; }
     public string? FundingSource { get; set; }
     public string? ItemsJson { get; set; }
+    /// <summary>Tạm tính trước giảm giá (chuỗi như <see cref="Amount"/>); rỗng = không có.</summary>
+    public string? Subtotal { get; set; }
+    public string? DiscountAmount { get; set; }
+    public string? DiscountNote { get; set; }
     public List<IFormFile>? TransferFiles { get; set; }
     public List<IFormFile>? InvoiceFiles { get; set; }
     /// <summary>Ai nhận tiền.</summary>

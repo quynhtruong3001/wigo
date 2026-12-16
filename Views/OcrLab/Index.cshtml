@@ -86,6 +86,15 @@
                 line(card, 'Nơi mua', r.merchantName); line(card, 'Ngày', r.transactionDate);
                 line(card, 'Số tiền', r.totalAmount == null ? null : new Intl.NumberFormat('vi-VN').format(r.totalAmount));
                 line(card, 'Số hóa đơn', r.invoiceNumber);
+                line(card, 'Tạm tính', r.subtotal == null ? null : new Intl.NumberFormat('vi-VN').format(r.subtotal));
+                line(card, 'Giảm giá', r.discountAmount == null ? null : new Intl.NumberFormat('vi-VN').format(r.discountAmount) + (r.discountNote ? ' (' + r.discountNote + ')' : ''));
+                if (r.items && r.items.length) {
+                    const details = document.createElement('details'), summary = document.createElement('summary'), list = document.createElement('ul');
+                    summary.className = 'cursor-pointer text-primary'; summary.textContent = `Danh sách món (${r.items.length})`;
+                    list.className = 'mt-1 space-y-0.5 text-xs';
+                    r.items.forEach(it => { const li = document.createElement('li'); li.textContent = `${it.name} · ${it.quantity} × ${new Intl.NumberFormat('vi-VN').format(it.unitPrice)} = ${new Intl.NumberFormat('vi-VN').format(it.quantity * it.unitPrice)}`; list.appendChild(li); });
+                    details.append(summary, list); card.appendChild(details);
+                }
                 line(card, 'Độ tin cậy (nơi mua/ngày/tiền/số HĐ)', `${r.merchantConfidence}% / ${r.dateConfidence}% / ${r.amountConfidence}% / ${r.invoiceConfidence}%`);
                 line(card, 'Thời gian', `${r.elapsedMs} ms`); line(card, 'Token vào/ra', `${r.inputTokens ?? '—'} / ${r.outputTokens ?? '—'}`);
                 line(card, 'Chi phí', r.estimatedCostUsd == null ? 'chưa có giá' : `$${r.estimatedCostUsd.toFixed(6)}`);

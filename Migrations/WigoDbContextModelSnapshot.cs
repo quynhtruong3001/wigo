@@ -296,6 +296,13 @@ namespace Wigo.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<decimal?>("DiscountAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("DiscountNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("DocumentType")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -372,6 +379,9 @@ namespace Wigo.Migrations
                     b.Property<string>("SubmitterName")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal?>("Subtotal")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("TransactionDate")
                         .HasColumnType("datetime2");
@@ -585,6 +595,16 @@ namespace Wigo.Migrations
                     b.Property<bool?>("DateCorrect")
                         .HasColumnType("bit");
 
+                    b.Property<decimal?>("DiscountAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool?>("DiscountCorrect")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("DiscountNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<long>("ElapsedMs")
                         .HasColumnType("bigint");
 
@@ -607,6 +627,9 @@ namespace Wigo.Migrations
 
                     b.Property<bool>("IsFallback")
                         .HasColumnType("bit");
+
+                    b.Property<string>("ItemsJson")
+                        .HasColumnType("nvarchar(MAX)");
 
                     b.Property<string>("Merchant")
                         .HasMaxLength(200)
@@ -639,6 +662,9 @@ namespace Wigo.Migrations
 
                     b.Property<int>("SampleId")
                         .HasColumnType("int");
+
+                    b.Property<decimal?>("Subtotal")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("TransactionDate")
                         .HasMaxLength(20)
@@ -731,6 +757,9 @@ namespace Wigo.Migrations
 
                     b.Property<DateOnly?>("ExpectedDate")
                         .HasColumnType("date");
+
+                    b.Property<decimal?>("ExpectedDiscount")
+                        .HasColumnType("decimal(18,0)");
 
                     b.Property<string>("ExpectedInvoiceNumber")
                         .HasMaxLength(100)

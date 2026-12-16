@@ -2,9 +2,8 @@
 
 Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục liên quan. Số mục giữ nguyên; mục mới lấy số kế tiếp — **đang tới 1w23**. Mục xong: xóa (chi tiết ghi ở `SESSION-LOG.md`). Repo public: không ghi chi tiết khai thác lỗ hổng, thông tin host hay tài khoản (để ở `../CLAUDE.md` ngoài repo).
 
-**Ưu tiên (người dùng chốt 16/12/2026):** làm trước nhóm "OCR chứng từ" và "Phòng thử OCR", các nhóm khác để sau. Thứ tự đợt: (1) 1w21; (2) 1w9, 1w10, 1w11, 1w13; 1w20 lúc nào tiện. (1w22, 1w8 xong 16/12/2026.)
+**Ưu tiên (người dùng chốt 16/12/2026):** làm trước nhóm "OCR chứng từ" và "Phòng thử OCR", các nhóm khác để sau. Thứ tự đợt: 1w9, 1w10, 1w11, 1w13 (phần code), 1w20. (1w22, 1w8, 1w21 xong 16/12/2026.)
 
-1w21. **OCR đọc giảm giá / khuyến mãi và hiện danh sách món trong phòng thử (người dùng yêu cầu 16/12/2026):** hiện prompt OCR chỉ có `items` (tên, số lượng, đơn giá) và một `totalAmount`, không có tạm tính hay giảm giá; prompt cũng không nói `totalAmount` là số sau giảm giá, nên model có thể lấy nhầm "Tiền hàng". (a) Prompt + `OcrExtractionResult`: thêm `subtotal`, `discount` (số tiền + mô tả, ví dụ "Giảm 10%"), ghi rõ `totalAmount` là số cuối cùng phải trả. (b) Form nộp (`Views/Expenses/Create.cshtml`) + trang duyệt (`Details`): hiện dòng giảm giá; cảnh báo khi tổng các món trừ giảm giá lệch tổng thanh toán (cân nhắc đưa vào `AnomalyRules`). Lưu giảm giá cùng giao dịch (cần migration hoặc gộp vào `ItemsJson`). (c) Phòng thử: lưu và hiện danh sách món + giảm giá của từng model; mẫu có thể có đáp án "giảm giá" để chấm thêm. Mẫu thử phù hợp: hóa đơn Cửa hàng Thái Lan (tiền hàng 341.000, giảm 10%, tổng 307.000).
 1w20. **Việc nhỏ còn lại của phòng thử OCR (không chặn):** (a) `RunStepAsync` trả về sớm (lần chạy đã dừng, mẫu bị xóa, chạm trần) không gọi `ReleaseGateIfIdle`, nên khóa của lần chạy đó vẫn nằm trong `Gates`. (b) `OcrModelCatalog` đọc `Settings` hai lần (`FindModel` rồi `Resolve`); nếu cấu hình nạp lại đúng giữa hai lần thì `Providers[...]` có thể ném `KeyNotFoundException`. Nên lấy một snapshot cho mỗi lần phân giải.
 
 ### Sắp làm (người dùng chốt 16/12/2026; xếp SAU nhóm OCR)
