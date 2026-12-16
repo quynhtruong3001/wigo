@@ -31,4 +31,4 @@ _(chưa có)_
 - [Mở kho tài liệu bằng Obsidian](obsidian.md) — cài, mở `docs` làm vault, cài đặt đã commit, Web Clipper · cập nhật 2026-12-16 · nguồn: 1
 
 ## Trả lời đã lưu
-- [So sánh model AI cho OCR chứng từ](so-sanh-model-ocr.md) — 10 model đắt → rẻ, chi phí mỗi chứng từ, JSON mode, dữ liệu cá nhân; đề xuất `gemini-3.8-flash` + bộ thử · cập nhật 2026-12-16 · nguồn: 16
+- [So sánh model AI cho OCR chứng từ](so-sanh-model-ocr.md) — 25 model đắt → rẻ, chi phí mỗi chứng từ, JSON mode, dữ liệu cá nhân; đề xuất `gemini-3.8-flash` + bộ thử · cập nhật 2026-12-16 · nguồn: 19
