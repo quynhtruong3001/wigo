@@ -2,7 +2,7 @@
 
 ## Bàn giao (đọc đầu tiên — cập nhật cuối MỖI phiên, tối đa khoảng 25 dòng)
 
-**Cập nhật lần cuối:** 17/12/2026 (xong toàn bộ code nhóm OCR: 1w8, 1w9, 1w10, 1w11, 1w13 phần code, 1w20, 1w21; đã kiểm tra trên app local).
+**Cập nhật lần cuối:** 17/12/2026 (xong code nhóm OCR + kiểm tra trên app local; ô tải file dùng chung; rút gọn tên file dài; thiết kế xong 1w23).
 
 **Đang ở đâu**
 - Mã nguồn ở repo `quynhtruong3001/wigo` (nhánh `master`), push `master` tự deploy. Toàn bộ OCR nằm trên nhánh `dev`, CHƯA merge `master` (merge = deploy, phải hỏi người dùng).
@@ -14,7 +14,8 @@
 **Việc kế tiếp**
 - **Người dùng:** thử thêm chứng từ thật trên local (`dotnet run --launch-profile https`), chọn model mặc định, rồi quyết định merge `dev` → `master`.
 - Trước khi merge: điền `RouterAi:*` vào `appsettings.Production.json` (khóa Gemini của project CÓ billing nếu dùng dữ liệu thật) và cập nhật secret `APPSETTINGS_PRODUCTION`; production sẽ tự áp 2 migration mới khi khởi động.
-- Đợt code kế tiếp (người dùng chọn): chốt hướng 1w18 rồi làm 1w1, hoặc 1w14 (dọn nhỏ). Hỏi executor trước khi làm.
+- **Đợt code kế tiếp: 1w23 "Giao dịch chứa nhiều hóa đơn"** (thiết kế đã chốt hết trong [BACKLOG.md](BACKLOG.md), 3 đợt: database + trang duyệt → form nộp + thẻ hóa đơn → luật, báo cáo, cổng công khai). Chỉ cần hỏi executor. Sau đó: 1w18 (chốt hướng) rồi 1w1, 1w14.
+- Lưu ý khi thiết kế 1w23 đợt 2: ô "cam kết" (`Commitment`) chỉ thuộc chế độ nhập tay; ô tải dùng chung `wwwroot/js/wigo-filedrop.js` (thuộc tính `data-wigo-file`, `data-compact`); rút gọn tên file `wigoShortName` (JS) / `FileNames.ShortName` (C#).
 - Nhập bằng giọng nói đang tạm ẩn; cách bật lại ở [kien-truc.md](kien-truc.md#wigo-voicejs).
 
 **Việc chặn trước một mốc**
