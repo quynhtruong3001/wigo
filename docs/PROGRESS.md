@@ -12,7 +12,8 @@
 - Đang làm loạt OCR (1w6–1w15 trong [BACKLOG.md](BACKLOG.md)); đợt 1 xong: 1w6, 1w7, 1w12.
 
 **Việc kế tiếp**
-- OCR đợt 2: 1w8 (lưu kết quả AI vào `OcrData` + luật cảnh báo lệch số tiền), rồi 1w15, 1w9, 1w10. Hỏi người dùng chọn executor trước khi làm.
+- Đợt 1 nằm trên nhánh `dev` (commit `e7cbd04`), CHƯA merge `master`: người dùng muốn test kỹ trên local trước. Merge = deploy, phải hỏi.
+- Người dùng chốt backlog 16/12: làm 1w1 (tài khoản quản lý do quản trị tạo), 1w8 (lưu OCR + so với dữ liệu nộp), 1w15, 1w9, 1w10, 1w11; hoãn 1w3, 1w4. Đợt kế tiếp đề xuất: 1w8 + 1w15, làm trên nhánh `dev`. Hỏi người dùng chọn executor trước khi làm.
 - Khi có khóa Gemini (1w2): thử OCR thật trên local, xem log nếu rơi về nhập tay; nếu lỗi 400 vì `response_format` thì đặt `RouterAi:JsonMode=false`.
 
 **Việc chặn trước một mốc**

@@ -15,7 +15,7 @@ public class RouterAiService : IRouterAiService
     private readonly ILogger<RouterAiService> _logger;
 
     private const string DefaultBaseUrl = "https://generativelanguage.googleapis.com/v1beta/openai";
-    private const string DefaultModel = "gemini-3.7-flash";
+    private const string DefaultModel = "gemini-3.8-flash";
 
     private sealed record AiSettings(string ApiKey, string BaseUrl, string Model, bool HasKey);
 

@@ -1,0 +1,66 @@
+---
+tags: [topic, answer]
+updated: 2026-12-16
+sources:
+  - https://ai.google.dev/gemini-api/docs/pricing
+  - https://ai.google.dev/gemini-api/docs/deprecations
+  - https://ai.google.dev/gemini-api/docs/openai
+  - https://ai.google.dev/gemini-api/docs/media-resolution
+  - https://ai.google.dev/gemini-api/terms
+  - https://platform.claude.com/docs/en/about-claude/pricing
+  - https://platform.claude.com/docs/en/build-with-claude/vision
+  - https://platform.claude.com/docs/en/api/openai-sdk
+  - https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training
+  - https://developers.openai.com/api/docs/pricing
+  - https://developers.openai.com/api/docs/guides/images-vision
+  - https://docs.mistral.ai/models/mistral-small-4-0-26-03
+  - https://www.alibabacloud.com/help/en/model-studio/model-pricing
+  - https://www.alibabacloud.com/help/en/model-studio/vision
+  - https://openrouter.ai/api/v1/models
+  - https://99franklin.github.io/ocrbench_v2/
+---
+
+# So sánh model AI để đọc chứng từ (OCR)
+
+Câu hỏi: nên dùng model nào để đọc hóa đơn, biên nhận viết tay và ảnh chuyển khoản tiếng Việt trong luồng nộp giao dịch ([kien-truc.md](../kien-truc.md#tích-hợp-ai))? Giá đọc ngày 16/12/2026 từ trang giá chính thức (nguồn ở frontmatter). Giá thay đổi thường xuyên: kiểm tra lại trước khi quyết định.
+
+## Kết luận
+
+- **Model đang cấu hình `gemini-3.7-flash` đã ngừng**; yêu cầu tự chuyển sang `gemini-3.8-flash`. Cấu hình mặc định đã đổi sang `gemini-3.8-flash` (16/12/2026).
+- **Giá `gemini-3.8-flash` tăng gấp đôi từ 01/01/2027** ($0.75/$3.75 → $1.50/$7.50 mỗi 1 triệu token vào/ra).
+- **Mọi model đều dưới 2 cent một chứng từ**: với vài nghìn chứng từ mỗi tháng, chênh lệch chỉ vài đô. **Chọn theo độ chính xác, không theo giá.**
+- **Không có số liệu công khai về OCR tiếng Việt hay chữ viết tay** cho model nào. Cách quyết định đúng: một bộ thử 30–50 chứng từ thật (có viết tay, ảnh mờ, ảnh chuyển khoản), chạy qua 3–4 ứng viên, đếm số trường đọc đúng.
+- **Đề xuất:** dùng `gemini-3.8-flash` ngay (không cần sửa code), rồi so bằng bộ thử với `gemini-3.5-flash-lite` (rẻ hơn, ổn định), `claude-haiku-5-5` (rẻ, không dùng dữ liệu để huấn luyện) và một model Qwen (họ Qwen có điểm OCRBench v2 cao).
+- **Dữ liệu cá nhân:** gói miễn phí của Gemini (và chế độ miễn phí của Mistral) có thể dùng dữ liệu gửi lên để cải thiện sản phẩm; gói trả phí thì không. API thương mại của Anthropic mặc định không dùng để huấn luyện. Dùng gói trả phí trước khi chạy chứng từ thật (backlog 1w13).
+
+## Bảng 10 model (đắt → rẻ, tính theo một chứng từ)
+
+Giả định: ảnh điện thoại khoảng 1200×1600 px, prompt khoảng 450 token, kết quả khoảng 350 token. Chi phí = ((450 + token ảnh) × giá vào + 350 × giá ra) / 1.000.000.
+
+| # | Model (API id) | Nhà cung cấp | Vào $/1M | Ra $/1M | Token ảnh | $/1.000 chứng từ | `json_object` qua API kiểu OpenAI |
+|---|---|---|---|---|---|---|---|
+| 1 | `claude-opus-5-5` | Anthropic | 4.00 | 20.00 | 2.494 | 18.78 | Không (chỉ `json_schema` strict, cần sửa code) |
+| 2 | `claude-sonnet-5-5` | Anthropic | 2.00 | 10.00 | 2.494 | 9.39 | Không (như trên) |
+| 3 | `gemini-4-hydrogen` | Google | 1.50 | 7.50 | 1.120 | 4.98 | Có cấu trúc output; `json_object` chưa kiểm chứng |
+| 4 | `gpt-6.1-terra` | OpenAI | 1.00 | 5.00 | ~2.280 (ước tính) | 4.48 | Có (tài liệu chưa nêu tên gpt-6.x) |
+| 5 | `gemini-3.8-flash` | Google | 0.75 → 1.50 từ 2027 | 3.75 → 7.50 | 1.120 | 2.49 → 4.98 | Như #3 |
+| 6 | `gemini-3.5-flash-lite` | Google | 0.30 | 2.50 | 1.120 | 1.35 | Như #3 |
+| 7 | `mistral-small-2603` (Mistral Small 4) | Mistral / OpenRouter | 0.15 | 0.60 | ~2.269 (chưa kiểm chứng) | 0.62 | Có |
+| 8 | `qwen3.8-flash` | Alibaba Model Studio / OpenRouter | 0.15 | 0.47 | ~1.902 | 0.52 | Có |
+| 9 | `claude-haiku-5-5` | Anthropic | 0.10 | 0.50 | 2.494 | 0.47 | Không (như #1) |
+| 10 | `gpt-6-luna` | OpenAI | 0.10 | 0.50 | ~2.280 (ước tính) | 0.45 | Có (như #4) |
+
+Ghi chú về bảng:
+- **Token suy luận:** giá ra của Gemini 3.8/4, Qwen3.8 Flash, Mistral Small 4 gồm cả token "thinking". Nếu không hạ mức suy luận (`reasoning_effort`), kết quả có thể dài hơn 350 token nhiều lần và chi phí thực cao hơn bảng.
+- **Token ảnh:** Gemini tính cố định 1.120 token mỗi ảnh ở mức mặc định, bất kể kích thước; Claude tính theo ô 28×28 px nên ảnh lớn tốn hơn (thu nhỏ ảnh còn khoảng 1000×1500 giảm còn ~1.944 token, xem backlog 1w10).
+- **Đổi nhà cung cấp** chỉ cần sửa `RouterAi:BaseUrl`, `RouterAi:ApiKey`, `RouterAi:VisionModel` ([cau-hinh-trien-khai.md](../cau-hinh-trien-khai.md)). Riêng Claude phải đặt `RouterAi:JsonMode=false` hoặc sửa code gửi `json_schema`. Endpoint kiểu OpenAI của Anthropic: `https://api.anthropic.com/v1/`.
+- Batch API (giảm 50%) của các hãng không hợp với luồng nộp chứng từ vì người dùng chờ kết quả ngay.
+
+## Bằng chứng chất lượng OCR
+
+- OCRBench v2 (tiếng Anh/Trung, bảng 2026.03): Gemini 3 Pro Preview 63.4; Qwen3.6-27B 68.3 và Qwen3.8-27B 63.5 (bản mở trọng số, không phải Qwen3.8 Flash); GPT-5 55.5; Claude Opus 4.6 48.4–59.8. Đây là thế hệ trước hoặc model họ hàng, không phải đúng 10 model trên.
+- Không có dữ liệu cho tiếng Việt hay chữ viết tay.
+
+## Chưa kiểm chứng
+
+Gói miễn phí và chính sách huấn luyện của OpenAI và Alibaba; `json_object` trên endpoint kiểu OpenAI của Gemini với model mới; cách đếm token ảnh của GPT-6.x và Mistral Small 4; Mistral API trực tiếp có nhận đúng dạng `image_url` của OpenAI không.

@@ -17,8 +17,8 @@ Mọi khóa được đọc qua `IConfiguration` (file `appsettings*.json`, bi�
 | `EPPlus:ExcelPackage:License` | `Program.cs` | Trống | Trống: code chọn giấy phép phi thương mại (`SetNonCommercialOrganization`) để EPPlus 8 chịu tạo file Excel. Có giá trị: code không đặt giấy phép nào, để thư viện tự xử lý giá trị này. Chọn đúng loại giấy phép cho tổ chức của bạn. |
 | `RouterAi:BaseUrl` | `RouterAiService` | `https://generativelanguage.googleapis.com/v1beta/openai` | Gốc URL của API kiểu OpenAI; code gọi `{BaseUrl}/chat/completions`. Một mặc định duy nhất (endpoint tương thích OpenAI của Gemini) cho cả OCR và hỏi đáp có ảnh. Giá trị trống được coi như chưa đặt. |
 | `RouterAi:ApiKey` | `RouterAiService` | Trống | Khóa API. Trống hoặc bằng `YOUR_ROUTER_AI_API_KEY` thì OCR chạy chế độ nhập thủ công, và hỏi đáp có ảnh trả về tóm tắt số liệu thay vì gọi AI. Cả hai nhánh đều bỏ dấu nháy và tiền tố `Bearer ` nếu có. |
-| `RouterAi:VisionModel` | `RouterAiService` | `gemini-3.7-flash` | Model cho OCR và hỏi đáp có ảnh. |
-| `RouterAi:ChatModel` | `RouterAiService` | `gemini-3.7-flash` | Model cho hỏi đáp không ảnh trong `AskWigoAsync`. Hiện không có đường gọi nào dùng nhánh này (câu hỏi chữ do `LedgerQuery` trả lời), nên khóa chưa có tác dụng. |
+| `RouterAi:VisionModel` | `RouterAiService` | `gemini-3.8-flash` | Model cho OCR và hỏi đáp có ảnh. |
+| `RouterAi:ChatModel` | `RouterAiService` | `gemini-3.8-flash` | Model cho hỏi đáp không ảnh trong `AskWigoAsync`. Hiện không có đường gọi nào dùng nhánh này (câu hỏi chữ do `LedgerQuery` trả lời), nên khóa chưa có tác dụng. |
 | `RouterAi:TimeoutSeconds` | `Program.cs` | `60` | Thời gian chờ tối đa cho mỗi lệnh gọi AI (HttpClient tên `RouterAi`). Quá hạn thì OCR chuyển sang nhập thủ công và ghi cảnh báo vào log. |
 | `RouterAi:JsonMode` | `RouterAiService` | `true` | Thêm `response_format: json_object` vào yêu cầu OCR. Đặt `false` nếu nhà cung cấp không hỗ trợ tham số này. |
 | `RouterAi:OcrPerMinute` | `Program.cs` | `10` | Số lần gọi `ExtractOcr` / `ExtractOcrBatch` tối đa mỗi phút cho mỗi tài khoản (cửa sổ cố định 1 phút); vượt quá trả HTTP 429. |
@@ -65,8 +65,8 @@ Mẫu `appsettings.Development.json`:
   "RouterAi": {
     "BaseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
     "ApiKey": "YOUR_ROUTER_AI_API_KEY",
-    "VisionModel": "gemini-3.7-flash",
-    "ChatModel": "gemini-3.7-flash"
+    "VisionModel": "gemini-3.8-flash",
+    "ChatModel": "gemini-3.8-flash"
   },
   "Wigo": {
     "Plan": "Free",
