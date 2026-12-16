@@ -534,6 +534,8 @@ public class WigoUiService : IWigoUiService
             invoice.AddRange(draftUploads.Invoice);
         }
         var result = await SubmitCoreAsync(input, userId, transfer, invoice);
+        // Đóng các file nháp đang mở TRƯỚC khi xóa thư mục nháp (Windows không xóa được file còn mở).
+        draftUploads?.Dispose();
         if (result.Success && draftUploads != null)
             await _drafts.DeleteAsync(input.DraftId!.Value, userId!);
         return result;
