@@ -202,6 +202,7 @@ public class WigoUiService : IWigoUiService
             ProjectName = projectName,
             Title = string.IsNullOrWhiteSpace(e.Description) ? "Giao dịch" : e.Description!,
             Submitter = e.SubmitterName ?? e.CreatedByUser?.FullName ?? "Thành viên dự án",
+            CreatedByUserId = e.CreatedByUserId,
             Payer = e.PayerName ?? e.SubmitterName ?? "—",
             Activity = e.Activity,
             Amount = Math.Abs(e.Amount),
@@ -338,6 +339,14 @@ public class WigoUiService : IWigoUiService
         return p == null ? null : MapProject(p);
     }
 
+    /// <summary>
+    /// Thành viên đang bị vô hiệu hóa trong dự án (userId → lý do). 1w1 đợt D: dùng để gắn nhãn "Người nộp đã bị vô hiệu hóa" lên giao dịch;
+    /// chặn duyệt ở ExpensesController.Decide (IProjectAccessService.IsSubmitterDisabledAsync — 1w30 hoàn tiền dùng lại cùng quy tắc).
+    /// </summary>
+    private async Task<Dictionary<string, string>> DisabledMemberReasonsAsync(int projectId) =>
+        await _ctx.ProjectMembers.AsNoTracking().Where(m => m.ProjectId == projectId && m.Status == ProjectMember.StatusDisabled && m.UserId != null)
+            .ToDictionaryAsync(m => m.UserId!, m => m.DisabledReason ?? WigoMemberStatus.Other);
+
     public async Task<WigoProjectPageVm?> GetProjectPageAsync(int projectId)
     {
         var p = await ProjectsQueryWithInvoices().FirstOrDefaultAsync(x => x.Id == projectId);
@@ -350,6 +359,10 @@ public class WigoUiService : IWigoUiService
                 row.Submitter = fullName!;
             return row;
         }).ToList();
+        var disabled = await DisabledMemberReasonsAsync(projectId);
+        if (disabled.Count > 0)
+            foreach (var row in expenses.Where(x => x.CreatedByUserId != null && disabled.ContainsKey(x.CreatedByUserId)))
+                row.SubmitterDisabledReason = disabled[row.CreatedByUserId!];
         var project = MapProject(p);
         foreach (var (id, f) in AnomalyRules.EvaluateAll(project, expenses))
             expenses.First(x => x.Id == id).Flags = f;
@@ -369,6 +382,8 @@ public class WigoUiService : IWigoUiService
         if (project == null) return null;
         var row = MapExpense(e, project.Name);
         if (e.SubmitterName == null && !string.IsNullOrWhiteSpace(e.CreatedByUser?.FullName)) row.Submitter = e.CreatedByUser!.FullName!;
+        if (e.CreatedByUserId != null && (await DisabledMemberReasonsAsync(e.ProjectId)).TryGetValue(e.CreatedByUserId, out var disabledReason))
+            row.SubmitterDisabledReason = disabledReason;
         row.TrackingToken = await _ctx.TrackingTokens.Where(t => t.ExpenseId == e.Id).OrderByDescending(t => t.Id).Select(t => t.Token).FirstOrDefaultAsync();
         var all = (await _ctx.Expenses.AsNoTracking().Include(x => x.Invoices).Include(x => x.Transfers).AsSplitQuery().Where(x => x.ProjectId == e.ProjectId).ToListAsync()).Select(x => MapExpense(x, project.Name)).ToList();
         row.Flags = AnomalyRules.Evaluate(project, row, all);

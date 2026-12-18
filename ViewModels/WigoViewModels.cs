@@ -147,6 +147,11 @@ public class WigoExpense
     /// <summary>none | duplicate | budget | category | missing</summary>
     public string Risk { get; set; } = "none";
     public string? TrackingToken { get; set; }
+    /// <summary>Tài khoản đã nộp (null với giao dịch nộp ẩn danh qua link cũ).</summary>
+    public string? CreatedByUserId { get; set; }
+    /// <summary>Lý do (fraud | left | other) khi người nộp đang bị vô hiệu hóa trong dự án này; null = bình thường. Nạp ở GetProjectPageAsync / GetExpenseAsync.</summary>
+    public string? SubmitterDisabledReason { get; set; }
+    public bool SubmitterDisabled => SubmitterDisabledReason != null;
     /// <summary>Kết quả AI đọc chứng từ + đối chiếu với số liệu người nộp ghi (null = giao dịch cũ hoặc nhập tay không ảnh).</summary>
     public Wigo.Services.Rules.OcrData? Ocr { get; set; }
 
@@ -244,6 +249,13 @@ public class WigoAuditEntry
         "access_granted" => "Cấp quyền truy cập",
         "access_changed" => "Đổi quyền truy cập",
         "access_removed" => "Thu hồi quyền truy cập",
+        "invite_created" => "Tạo link mời tham gia",
+        "invite_revoked" => "Thu hồi link mời",
+        "join_requested" => "Yêu cầu tham gia dự án",
+        "join_approved" => "Duyệt yêu cầu tham gia",
+        "join_rejected" => "Từ chối yêu cầu tham gia",
+        "member_disabled" => "Vô hiệu hóa thành viên",
+        "member_enabled" => "Mở lại thành viên",
         "report_exported" => "Xuất báo cáo",
         _ => Action,
     };
@@ -258,6 +270,10 @@ public class WigoAuditEntry
         "flagged" => "shield-alert",
         "report_exported" => "download",
         "access_granted" or "access_changed" or "access_removed" => "user-cog",
+        "invite_created" or "invite_revoked" => "link-2",
+        "join_requested" => "user-round-plus",
+        "join_approved" or "member_enabled" => "user-check",
+        "join_rejected" or "member_disabled" => "user-x",
         _ => "history",
     };
 
@@ -265,7 +281,8 @@ public class WigoAuditEntry
     {
         "approved" => "success",
         "needs_more" or "flagged" => "warning",
-        "rejected" => "danger",
+        "rejected" or "member_disabled" or "join_rejected" => "danger",
+        "join_approved" or "member_enabled" => "success",
         _ => "neutral",
     };
 }
@@ -285,6 +302,75 @@ public class WigoMember
     public List<string> AllowedRoles { get; set; } = new();
     /// <summary>Email, hoặc số điện thoại khi tài khoản không có email.</summary>
     public string Contact => !string.IsNullOrWhiteSpace(Email) ? Email! : Phone ?? "—";
+    /// <summary>true = dòng cấp trước theo email kiểu cũ (UserId null): không còn hiệu lực từ 1w1 đợt D, chỉ còn nút gỡ.</summary>
+    public bool IsLegacy { get; set; }
+    public bool IsDisabled { get; set; }
+    /// <summary>fraud | left | other</summary>
+    public string? DisabledReason { get; set; }
+    public string? DisabledNote { get; set; }
+    public DateTime? DisabledAt { get; set; }
+    public string? DisabledByName { get; set; }
+    public string DisabledReasonLabel => WigoMemberStatus.ReasonLabel(DisabledReason);
+    /// <summary>Tài khoản của thành viên (để chặn tự vô hiệu hóa chính mình).</summary>
+    public string? UserId { get; set; }
+}
+
+/// <summary>Lý do vô hiệu hóa thành viên (1w1 đợt D).</summary>
+public static class WigoMemberStatus
+{
+    public const string Fraud = "fraud";
+    public const string Left = "left";
+    public const string Other = "other";
+    public static readonly string[] Reasons = { Fraud, Left, Other };
+
+    public static string ReasonLabel(string? reason) => reason switch
+    {
+        Fraud => "Nghi gian lận / khai khống",
+        Left => "Không còn tham gia",
+        Other => "Khác",
+        _ => "—",
+    };
+}
+
+/// <summary>Link mời tham gia dự án, dạng hiển thị trên trang Chia sẻ.</summary>
+public class WigoInvite
+{
+    public int Id { get; set; }
+    public string Token { get; set; } = string.Empty;
+    public string Role { get; set; } = WigoRoles.Submitter;
+    public string? Label { get; set; }
+    public DateTime? ExpiresAt { get; set; }
+    public int? MaxUses { get; set; }
+    public int UseCount { get; set; }
+    public DateTime? RevokedAt { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string? CreatedByName { get; set; }
+    /// <summary>active | expired | exhausted | revoked</summary>
+    public string State { get; set; } = "active";
+    public string StateLabel => State switch { "active" => "Đang hiệu lực", "expired" => "Đã hết hạn", "exhausted" => "Đã hết lượt", _ => "Đã thu hồi" };
+    public string ExpiresText => ExpiresAt == null ? "Không hết hạn" : "Hết hạn " + ExpiresAt.Value.ToString("dd/MM/yyyy");
+    public string UsesText => MaxUses == null ? $"{UseCount} yêu cầu" : $"{UseCount}/{MaxUses} yêu cầu";
+}
+
+/// <summary>Yêu cầu tham gia đang chờ duyệt.</summary>
+public class WigoJoinRequest
+{
+    public int Id { get; set; }
+    public string UserId { get; set; } = string.Empty;
+    public string? DisplayName { get; set; }
+    public string? Email { get; set; }
+    public string? Phone { get; set; }
+    public string RequestedRole { get; set; } = WigoRoles.Submitter;
+    public string? Message { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string? InviteLabel { get; set; }
+    /// <summary>Vai trò dự án được phép cấp cho tài khoản này (theo vai trò hệ thống).</summary>
+    public List<string> AllowedRoles { get; set; } = new();
+    /// <summary>Vai trò chọn sẵn khi duyệt: vai trò được yêu cầu nếu cho phép, không thì vai trò cao nhất được phép.</summary>
+    public string DefaultRole => AllowedRoles.Contains(RequestedRole) ? RequestedRole : AllowedRoles.FirstOrDefault() ?? WigoRoles.Submitter;
+    public bool RoleNotAllowed => !AllowedRoles.Contains(RequestedRole);
+    public string Contact => !string.IsNullOrWhiteSpace(Email) ? Email! : Phone ?? "—";
+    public string CreatedText => CreatedAt.ToString("dd/MM/yyyy · HH:mm");
 }
 
 /// <summary>Dự án mà người dùng được nộp chứng từ vào (form nộp giao dịch).</summary>
@@ -396,6 +482,10 @@ public class WigoProjectPageVm
     /// <summary>Current user's role on this project (owner | approver | viewer | admin).</summary>
     public string Role { get; set; } = WigoRoles.Owner;
     public List<WigoMember> Members { get; set; } = new();
+    /// <summary>Link mời tham gia (chỉ nạp ở trang Chia sẻ).</summary>
+    public List<WigoInvite> Invites { get; set; } = new();
+    /// <summary>Yêu cầu tham gia đang chờ duyệt (chỉ nạp ở trang Chia sẻ).</summary>
+    public List<WigoJoinRequest> JoinRequests { get; set; } = new();
     /// <summary>Free | Pro | Business</summary>
     public string Plan { get; set; } = "Free";
     public WigoBranding Branding { get; set; } = new();
@@ -550,4 +640,25 @@ public class WigoInvoiceItemInput
     public List<Wigo.Models.InvoiceItemDiscount>? Discounts { get; set; }
     public decimal? VatRate { get; set; }
     public decimal? LineTotal { get; set; }
+}
+
+/// <summary>Trang /Join/{token} (1w1 đợt D).</summary>
+public class WigoJoinPageVm
+{
+    public string Token { get; set; } = string.Empty;
+    /// <summary>
+    /// invalid (link sai / thu hồi) | expired | exhausted | blocked (bị vô hiệu hóa trong dự án) | member | pending | login (chưa đăng nhập) | ready (gửi được yêu cầu).
+    /// </summary>
+    public string State { get; set; } = "invalid";
+    /// <summary>Chỉ có khi link còn hiệu lực hoặc người xem đã là thành viên.</summary>
+    public int? ProjectId { get; set; }
+    public string? ProjectName { get; set; }
+    public string Role { get; set; } = WigoRoles.Submitter;
+    public string RoleLabel => WigoRoles.Label(Role);
+    /// <summary>Vai trò hiện tại khi State = member.</summary>
+    public string? MemberRole { get; set; }
+    /// <summary>Link vào dự án (nộp chứng từ cho thành viên nộp, trang dự án cho người xem trở lên).</summary>
+    public bool MemberCanViewProject => WigoRoles.CanView(MemberRole);
+    /// <summary>Đúng cho vai trò quản lý (owner / approver / viewer): đăng nhập bằng email + mật khẩu. Ngược lại dùng đăng nhập thành viên.</summary>
+    public bool ManagementRole => WigoRoles.IsManagement(Role);
 }

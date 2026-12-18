@@ -22,6 +22,8 @@ public class WigoDbContext : IdentityDbContext<User>
     public DbSet<AuditLog> AuditLogs { get; set; } = null!;
     public DbSet<LeadNotification> LeadNotifications { get; set; } = null!;
     public DbSet<ProjectMember> ProjectMembers { get; set; } = null!;
+    public DbSet<ProjectInvite> ProjectInvites { get; set; } = null!;
+    public DbSet<ProjectJoinRequest> ProjectJoinRequests { get; set; } = null!;
     public DbSet<OrganizationProfile> OrganizationProfiles { get; set; } = null!;
     public DbSet<AppSetting> AppSettings { get; set; } = null!;
     public DbSet<OcrTestSample> OcrTestSamples { get; set; } = null!;
@@ -126,6 +128,22 @@ public class WigoDbContext : IdentityDbContext<User>
         modelBuilder.Entity<ProjectMember>().HasIndex(m => new { m.ProjectId, m.Email }).IsUnique().HasFilter("[Email] IS NOT NULL");
         modelBuilder.Entity<ProjectMember>().HasIndex(m => new { m.ProjectId, m.UserId }).IsUnique().HasFilter("[UserId] IS NOT NULL");
         modelBuilder.Entity<ProjectMember>().HasIndex(m => m.UserId);
+        modelBuilder.Entity<ProjectMember>().Property(m => m.Status).HasDefaultValue(ProjectMember.StatusActive);
+
+        // 1w1 đợt D: link mời + yêu cầu tham gia.
+        modelBuilder.Entity<ProjectInvite>()
+            .HasOne(i => i.Project).WithMany().HasForeignKey(i => i.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ProjectInvite>().HasIndex(i => i.Token).IsUnique();
+        modelBuilder.Entity<ProjectInvite>().HasIndex(i => i.ProjectId);
+        modelBuilder.Entity<ProjectJoinRequest>()
+            .HasOne(r => r.Project).WithMany().HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ProjectJoinRequest>()
+            .HasOne(r => r.User).WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+        // NoAction (không SetNull): Project → Invite → Request và Project → Request cùng cascade sẽ bị SQL Server từ chối ("multiple cascade paths").
+        modelBuilder.Entity<ProjectJoinRequest>()
+            .HasOne(r => r.Invite).WithMany().HasForeignKey(r => r.InviteId).OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<ProjectJoinRequest>().HasIndex(r => new { r.ProjectId, r.Status });
+        modelBuilder.Entity<ProjectJoinRequest>().HasIndex(r => new { r.ProjectId, r.UserId }).IsUnique().HasFilter("[Status] = 'pending'");
         modelBuilder.Entity<AuditLog>().HasIndex(a => new { a.ProjectId, a.CreatedAt });
         modelBuilder.Entity<AuditLog>().HasIndex(a => a.ExpenseId);
         modelBuilder.Entity<LeadNotification>().HasIndex(n => new { n.ProjectId, n.ReadAt });

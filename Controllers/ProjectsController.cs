@@ -16,9 +16,11 @@ public class ProjectsController : Controller
     private readonly IWigoUiService _ui;
     private readonly IProjectAccessService _access;
     private readonly IReportExportService _reports;
+    private readonly IProjectInviteService _invites;
 
-    public ProjectsController(IProjectService projectService, IWigoUiService ui, IProjectAccessService access, IReportExportService reports)
+    public ProjectsController(IProjectService projectService, IWigoUiService ui, IProjectAccessService access, IReportExportService reports, IProjectInviteService invites)
     {
+        _invites = invites;
         _projectService = projectService;
         _ui = ui;
         _access = access;
@@ -71,7 +73,17 @@ public class ProjectsController : Controller
         var vm = await _ui.GetProjectPageAsync(id.Value);
         if (vm == null) return NotFound();
         vm.Role = role!;
-        if (view == "Share") vm.Members = await _access.MembersAsync(id.Value);
+        if (view == "Share")
+        {
+            vm.Members = await _access.MembersAsync(id.Value);
+            if (WigoRoles.CanManage(role))
+            {
+                vm.Invites = await _invites.InvitesAsync(id.Value);
+                vm.JoinRequests = await _invites.PendingRequestsAsync(id.Value);
+            }
+        }
+        // Số yêu cầu tham gia đang chờ hiện ở tab "Chia sẻ" (chỉ Trưởng dự án).
+        if (WigoRoles.CanManage(role)) ViewBag.PendingJoinRequests = await _invites.PendingCountAsync(id.Value);
         this.RememberProject(vm.Project.Id);
         return View(view, vm);
     }
@@ -275,6 +287,68 @@ public class ProjectsController : Controller
         var (ok, message) = await _access.RemoveMemberAsync(id, memberId, User);
         this.Toast(ok ? "Đã thu hồi quyền" : "Chưa thu hồi được quyền", message, ok ? "neutral" : "warning");
         return RedirectToAction(nameof(Share), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DisableMember(int id, int memberId, string reason, string? note)
+    {
+        if (!await CanManageAsync(id)) return NoAccess(id);
+        var (ok, message) = await _access.DisableMemberAsync(id, memberId, reason, note, User);
+        this.Toast(ok ? "Đã vô hiệu hóa thành viên" : "Chưa vô hiệu hóa được", message, ok ? "neutral" : "warning");
+        return RedirectToAction(nameof(Share), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EnableMember(int id, int memberId)
+    {
+        if (!await CanManageAsync(id)) return NoAccess(id);
+        var (ok, message) = await _access.EnableMemberAsync(id, memberId, User);
+        this.Toast(ok ? "Đã mở lại thành viên" : "Chưa mở lại được", message, ok ? "success" : "warning");
+        return RedirectToAction(nameof(Share), new { id });
+    }
+
+    // ---------------------------------------------------------------- Link mời tham gia + yêu cầu tham gia (1w1 đợt D)
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateInvite(int id, string role, string? label, DateTime? expiresOn, int? maxUses)
+    {
+        if (!await CanManageAsync(id)) return NoAccess(id);
+        var (ok, message) = await _invites.CreateInviteAsync(id, role, label, expiresOn, maxUses, User);
+        this.Toast(ok ? "Đã tạo link mời" : "Chưa tạo được link mời", message, ok ? "success" : "warning");
+        return Redirect(Url.Action(nameof(Share), new { id }) + "#invites");
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RevokeInvite(int id, int inviteId)
+    {
+        if (!await CanManageAsync(id)) return NoAccess(id);
+        var (ok, message) = await _invites.RevokeInviteAsync(id, inviteId, User);
+        this.Toast(ok ? "Đã thu hồi link mời" : "Chưa thu hồi được", message, ok ? "neutral" : "warning");
+        return Redirect(Url.Action(nameof(Share), new { id }) + "#invites");
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ApproveJoin(int id, int requestId, string role)
+    {
+        if (!await CanManageAsync(id)) return NoAccess(id);
+        var (ok, message) = await _invites.ApproveAsync(id, requestId, role, User);
+        this.Toast(ok ? "Đã duyệt yêu cầu" : "Chưa duyệt được", message, ok ? "success" : "warning");
+        return Redirect(Url.Action(nameof(Share), new { id }) + "#join-requests");
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RejectJoin(int id, int requestId, string? reason)
+    {
+        if (!await CanManageAsync(id)) return NoAccess(id);
+        var (ok, message) = await _invites.RejectAsync(id, requestId, reason, User);
+        this.Toast(ok ? "Đã từ chối yêu cầu" : "Chưa từ chối được", message, ok ? "neutral" : "warning");
+        return Redirect(Url.Action(nameof(Share), new { id }) + "#join-requests");
     }
 
     [HttpPost]

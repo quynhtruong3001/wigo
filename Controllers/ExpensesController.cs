@@ -117,6 +117,13 @@ public class ExpensesController : Controller
             this.Toast("Bạn chỉ có quyền xem", "Chỉ Trưởng dự án hoặc Người duyệt mới xử lý được giao dịch.", "warning");
             return RedirectToAction(nameof(Details), new { id });
         }
+        // 1w1 đợt D: giao dịch của người nộp đang bị vô hiệu hóa bị giữ lại: không duyệt được (từ chối / yêu cầu bổ sung vẫn được) cho tới khi mở lại.
+        // 1w30 (hoàn tiền) dùng lại IProjectAccessService.IsSubmitterDisabledAsync để giữ khoản hoàn của người nộp này.
+        if (decision == "approve" && await _access.IsSubmitterDisabledAsync(current.Project.Id, current.Expense.CreatedByUserId))
+        {
+            this.Toast("Giao dịch đang bị giữ", "Người nộp đã bị vô hiệu hóa trong dự án. Hãy mở lại người này, hoặc từ chối / yêu cầu bổ sung.", "warning");
+            return RedirectToAction(nameof(Details), new { id });
+        }
         var expense = await _ui.DecideAsync(id, decision, note);
         if (expense == null) return NotFound();
         switch (decision)
@@ -418,6 +425,13 @@ public class ExpensesController : Controller
         if (id != model.Id) return NotFound();
         if (!WigoRoles.CanApprove(await ExpenseProjectRoleAsync(id))) return NoAccess();
         if (!ModelState.IsValid) return View(model);
+        // 1w1 đợt D: đường duyệt cũ cũng phải tôn trọng việc giữ giao dịch của người nộp bị vô hiệu hóa.
+        if (model.NewStatus == ExpenseStatus.Approved && await _ui.GetExpenseAsync(id) is { } held
+            && await _access.IsSubmitterDisabledAsync(held.Project.Id, held.Expense.CreatedByUserId))
+        {
+            this.Toast("Giao dịch đang bị giữ", "Người nộp đã bị vô hiệu hóa trong dự án. Hãy mở lại người này, hoặc từ chối / yêu cầu bổ sung.", "warning");
+            return RedirectToAction(nameof(Details), new { id });
+        }
         if (await _expenseService.UpdateExpenseStatusAsync(id, model)) return RedirectToAction(nameof(Index));
         return View(model);
     }

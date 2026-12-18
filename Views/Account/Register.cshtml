@@ -5,6 +5,7 @@
     Layout = "_AuthLayout";
 }
 <form asp-action="Register" asp-controller="Account" method="post" class="rounded-[28px] border border-primary/10 bg-card/92 p-5 shadow-[0_28px_80px_rgb(55_27_92/13%)] backdrop-blur-xl sm:p-8" onsubmit="this.ConfirmPassword.value = this.Password.value">
+    <input asp-for="ReturnUrl" type="hidden" />
     <div class="text-center">
         <span class="brand-gradient mx-auto grid h-12 w-12 place-items-center rounded-2xl text-white shadow-[0_12px_26px_rgb(91_45_170/22%)]"><i data-lucide="user-plus"></i></span>
         <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink sm:text-[28px]">Tạo tài khoản WIGO</h1>
@@ -41,5 +42,5 @@
     </div>
 
     <button type="submit" class="btn btn-primary btn-lg mt-6 w-full"><i data-lucide="user-plus"></i> Tạo tài khoản</button>
-    <div class="mt-5 text-center text-xs text-muted-foreground"><a asp-action="Login" class="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline"><i data-lucide="arrow-left" class="size-[13px]"></i> Quay lại đăng nhập</a></div>
+    <div class="mt-5 text-center text-xs text-muted-foreground"><a asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl" class="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline"><i data-lucide="arrow-left" class="size-[13px]"></i> Quay lại đăng nhập</a></div>
 </form>

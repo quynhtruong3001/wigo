@@ -98,6 +98,7 @@ builder.Services.AddScoped<IOcrModelCatalog, OcrModelCatalog>();
 builder.Services.AddScoped<IOcrLabService, OcrLabService>();
 builder.Services.AddScoped<IWigoUiService, WigoUiService>();
 builder.Services.AddScoped<IProjectAccessService, ProjectAccessService>();
+builder.Services.AddScoped<IProjectInviteService, ProjectInviteService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 
 // Member sign-in by phone + SMS OTP. "Sms:Provider": "Esms" | "Twilio" | "Log" (default: no SMS, code in the log /

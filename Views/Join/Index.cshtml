@@ -1,0 +1,88 @@
+@model Wigo.ViewModels.WigoJoinPageVm
+@*
+    /Join/{token} — link mời tham gia dự án (1w1 đợt D). Chưa đăng nhập: xem tên dự án + vai trò được mời rồi đăng nhập / đăng ký (quay lại trang này).
+    Đã đăng nhập: gửi yêu cầu, Trưởng dự án duyệt ở Projects/Share. Link sai / thu hồi / hết hạn / hết lượt: trang thông báo thân thiện.
+*@
+@{
+    ViewData["Title"] = "Tham gia dự án";
+    Layout = "_AuthLayout";
+    var back = Url.Action("Index", "Join", new { token = Model.Token })!;
+    var card = "rounded-[28px] border border-primary/10 bg-card/92 p-5 shadow-[0_28px_80px_rgb(55_27_92/13%)] backdrop-blur-xl sm:p-8";
+}
+<div class="@card text-center">
+    @switch (Model.State)
+    {
+        case "login":
+            <span class="brand-gradient mx-auto grid h-12 w-12 place-items-center rounded-2xl text-white"><i data-lucide="user-round-plus"></i></span>
+            <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink">Bạn được mời vào dự án</h1>
+            <p class="mt-3 text-lg font-semibold text-primary">@Model.ProjectName</p>
+            <p class="mt-1 text-sm text-muted-foreground">Vai trò được mời: <strong class="text-brand-ink">@Model.RoleLabel</strong></p>
+            <p class="mx-auto mt-3 max-w-sm text-xs leading-5 text-muted-foreground">Đăng nhập hoặc tạo tài khoản, sau đó gửi yêu cầu tham gia. Trưởng dự án sẽ xem và duyệt.</p>
+            if (Model.ManagementRole)
+            {
+                <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@back" class="btn btn-primary btn-lg mt-6 w-full"><i data-lucide="log-in"></i> Đăng nhập bằng email</a>
+                <a asp-controller="Account" asp-action="Register" asp-route-returnUrl="@back" class="btn btn-outline btn-lg mt-3 w-full"><i data-lucide="user-plus"></i> Tạo tài khoản</a>
+            }
+            else
+            {
+                <a asp-controller="Account" asp-action="MemberLogin" asp-route-returnUrl="@back" class="btn btn-primary btn-lg mt-6 w-full"><i data-lucide="smartphone"></i> Đăng nhập / đăng ký bằng số điện thoại hoặc email</a>
+                <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@back" class="mt-4 inline-block text-xs font-semibold text-primary hover:underline">Tôi có tài khoản Trưởng tài chính</a>
+            }
+            break;
+        case "ready":
+            <span class="brand-gradient mx-auto grid h-12 w-12 place-items-center rounded-2xl text-white"><i data-lucide="user-round-plus"></i></span>
+            <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink">Xin tham gia dự án</h1>
+            <p class="mt-3 text-lg font-semibold text-primary">@Model.ProjectName</p>
+            <p class="mt-1 text-sm text-muted-foreground">Vai trò được mời: <strong class="text-brand-ink">@Model.RoleLabel</strong></p>
+            <form asp-controller="Join" asp-action="Submit" asp-route-token="@Model.Token" method="post" class="mt-6 text-left">
+                <label class="label" for="join-message">Lời nhắn cho Trưởng dự án (không bắt buộc)</label>
+                <textarea id="join-message" name="message" maxlength="300" rows="3" class="textarea mt-2" placeholder="Ví dụ: Em là tình nguyện viên nhóm hậu cần"></textarea>
+                <button type="submit" class="btn btn-primary btn-lg mt-4 w-full"><i data-lucide="send"></i> Gửi yêu cầu tham gia</button>
+                <p class="mt-3 text-center text-[11px] leading-4 text-muted-foreground">Bạn chỉ vào được dự án sau khi Trưởng dự án duyệt. Vai trò cuối cùng do Trưởng dự án quyết định.</p>
+            </form>
+            break;
+        case "pending":
+            <span class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-warning-soft text-warning"><i data-lucide="clock"></i></span>
+            <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink">Đang chờ duyệt</h1>
+            <p class="mx-auto mt-3 max-w-sm text-sm leading-6 text-muted-foreground">Yêu cầu tham gia @(Model.ProjectName == null ? "" : "dự án ")<strong class="text-brand-ink">@Model.ProjectName</strong> của bạn đang chờ Trưởng dự án duyệt. Hãy quay lại link này sau để kiểm tra.</p>
+            break;
+        case "member":
+            <span class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-success-soft text-success"><i data-lucide="circle-check"></i></span>
+            <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink">Bạn đã là thành viên</h1>
+            <p class="mx-auto mt-3 max-w-sm text-sm leading-6 text-muted-foreground">Bạn đã có vai trò <strong class="text-brand-ink">@Wigo.ViewModels.WigoRoles.Label(Model.MemberRole)</strong> trong dự án <strong class="text-brand-ink">@Model.ProjectName</strong>.</p>
+            if (Model.MemberCanViewProject)
+            {
+                <a asp-controller="Projects" asp-action="Details" asp-route-id="@Model.ProjectId" class="btn btn-primary btn-lg mt-6 w-full">Mở trang dự án</a>
+            }
+            else if (Model.MemberRole == Wigo.ViewModels.WigoRoles.Sponsor)
+            {
+                <a asp-controller="Account" asp-action="SponsorWelcome" class="btn btn-primary btn-lg mt-6 w-full">Xem báo cáo nhà tài trợ</a>
+            }
+            else
+            {
+                <a asp-controller="Expenses" asp-action="Create" asp-route-projectId="@Model.ProjectId" class="btn btn-primary btn-lg mt-6 w-full">Nộp chứng từ</a>
+            }
+            break;
+        case "blocked":
+            <span class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-danger-soft text-destructive"><i data-lucide="user-x"></i></span>
+            <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink">Không gửi được yêu cầu</h1>
+            <p class="mx-auto mt-3 max-w-sm text-sm leading-6 text-muted-foreground">Bạn không thể gửi yêu cầu vào dự án này.</p>
+            break;
+        case "expired":
+            <span class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-muted text-muted-foreground"><i data-lucide="clock"></i></span>
+            <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink">Link mời đã hết hạn</h1>
+            <p class="mx-auto mt-3 max-w-sm text-sm leading-6 text-muted-foreground">Hãy nhờ Trưởng dự án gửi cho bạn link mới.</p>
+            break;
+        case "exhausted":
+            <span class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-muted text-muted-foreground"><i data-lucide="ticket-x"></i></span>
+            <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink">Link mời đã hết lượt</h1>
+            <p class="mx-auto mt-3 max-w-sm text-sm leading-6 text-muted-foreground">Link này đã nhận đủ số yêu cầu cho phép. Hãy nhờ Trưởng dự án gửi cho bạn link mới.</p>
+            break;
+        default:
+            <span class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-muted text-muted-foreground"><i data-lucide="link-2-off"></i></span>
+            <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink">Link mời không dùng được</h1>
+            <p class="mx-auto mt-3 max-w-sm text-sm leading-6 text-muted-foreground">Link không đúng hoặc đã bị thu hồi. Hãy nhờ Trưởng dự án gửi cho bạn link mới.</p>
+            break;
+    }
+    <a asp-controller="Home" asp-action="Index" class="mt-5 inline-block text-xs font-semibold text-primary hover:underline">Về trang chủ WIGO</a>
+</div>

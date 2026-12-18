@@ -30,7 +30,7 @@
     <div class="max-w-3xl">
         <p class="eyebrow mb-2 text-primary">@e.Code · @e.SubmittedText</p>
         <h1 class="text-balance text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink sm:text-[34px]">@e.Title</h1>
-        <p class="mt-2 max-w-2xl text-[13px] leading-5 text-muted-foreground">Người gửi: @e.Submitter · @e.Category</p>
+        <p class="mt-2 max-w-2xl text-[13px] leading-5 text-muted-foreground">Người gửi: @e.Submitter@if (e.SubmitterDisabled) { <span class="ml-1 rounded-md bg-danger-soft px-1.5 py-0.5 text-[11px] font-semibold text-destructive">Người nộp đã bị vô hiệu hóa</span> } · @e.Category</p>
     </div>
     <div class="flex shrink-0 flex-wrap gap-2"><partial name="_ExpenseStatusBadge" model="e.Status" /></div>
 </div>
@@ -244,10 +244,14 @@
             }
             else
             {
-                <form asp-action="Decide" asp-route-id="@e.Id" method="post" id="decisionForm">
-                    <input type="hidden" name="decision" id="decisionInput" value="approve" />
+                <form asp-action="Decide" asp-route-id="@e.Id" method="post" id="decisionForm" data-held="@(e.SubmitterDisabled ? "1" : "0")">
+                    <input type="hidden" name="decision" id="decisionInput" value="@(e.SubmitterDisabled ? "more" : "approve")" />
+                    @if (e.SubmitterDisabled)
+                    {
+                        <div class="mt-5 flex items-start gap-3 rounded-lg border border-destructive/25 bg-danger-soft p-4 text-destructive"><i data-lucide="octagon-alert" class="mt-0.5 size-4 shrink-0"></i><p class="text-xs leading-5"><strong>Giao dịch đang bị giữ.</strong> Người nộp đã bị vô hiệu hóa trong dự án (@WigoMemberStatus.ReasonLabel(e.SubmitterDisabledReason)). Không thể duyệt cho tới khi mở lại người này ở trang Chia sẻ; vẫn có thể từ chối hoặc yêu cầu bổ sung.</p></div>
+                    }
                     <div class="mt-5 grid grid-cols-3 gap-2">
-                        <button type="button" data-decision="approve"><i data-lucide="check"></i>Duyệt</button>
+                        <button type="button" data-decision="approve" disabled="@e.SubmitterDisabled" class="@(e.SubmitterDisabled ? "cursor-not-allowed opacity-40" : "")"><i data-lucide="check"></i>Duyệt</button>
                         <button type="button" data-decision="more"><i data-lucide="upload"></i>Bổ sung</button>
                         <button type="button" data-decision="reject" data-danger="1"><i data-lucide="x"></i>Từ chối</button>
                     </div>
@@ -261,7 +265,7 @@
         <section class="soft-card mt-5 p-5">
             <div class="flex items-center justify-between gap-3"><div><p class="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">Nhật ký truy vết</p><h2 class="mt-1 text-sm font-semibold text-brand-ink">Ai nộp, ai duyệt, ai nhận tiền</h2></div><span class="grid h-9 w-9 place-items-center rounded-lg bg-secondary text-primary"><i data-lucide="history" class="size-4"></i></span></div>
             <dl class="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#faf9f7] p-3 text-[11px]">
-                <div><dt class="text-muted-foreground">Người nộp</dt><dd class="mt-0.5 font-semibold text-brand-ink">@e.Submitter</dd></div>
+                <div><dt class="text-muted-foreground">Người nộp</dt><dd class="mt-0.5 font-semibold text-brand-ink">@e.Submitter@if (e.SubmitterDisabled) { <span class="mt-1 block text-[10px] font-semibold text-destructive">Người nộp đã bị vô hiệu hóa</span> }</dd></div>
                 <div><dt class="text-muted-foreground">@(e.IsIncome ? "Người nộp tiền" : "Người thanh toán")</dt><dd class="mt-0.5 font-semibold text-brand-ink">@e.Payer</dd></div>
                 <div><dt class="text-muted-foreground">Người nhận tiền</dt><dd class="mt-0.5 font-semibold text-brand-ink">@e.Recipient</dd></div>
                 <div><dt class="text-muted-foreground">Người duyệt</dt><dd class="mt-0.5 font-semibold text-brand-ink">@(e.ReviewedBy ?? "Chưa duyệt")</dd></div>
@@ -310,7 +314,7 @@
                 if (window.wigoIcons) wigoIcons();
             }
             form.querySelectorAll('[data-decision]').forEach(function (b) { b.addEventListener('click', function () { select(b.dataset.decision); }); });
-            select('approve');
+            select(form.dataset.held === '1' ? 'more' : 'approve');
         })();
     </script>
 }

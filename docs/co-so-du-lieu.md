@@ -243,12 +243,25 @@ Phân quyền theo dự án, xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md
 |---|---|---|---|
 | `Id` | int, PK | | |
 | `ProjectId` | int | | FK tới `Projects`. |
-| `UserId` | nvarchar(450) | có | FK tới `AspNetUsers` (SET NULL, index). Null = cấp trước theo email, chưa có tài khoản; được gắn lười khi người đó đăng nhập. |
+| `UserId` | nvarchar(450) | có | FK tới `AspNetUsers` (SET NULL, index). Null = dòng cấp trước theo email kiểu cũ: từ đợt D KHÔNG còn hiệu lực (chỉ còn nút gỡ trên trang Chia sẻ). |
 | `Email` | nvarchar(256) | có | Email, lưu chữ thường. Null khi tài khoản chỉ có số điện thoại. |
 | `DisplayName` | nvarchar(150) | có | Tên hiển thị (lấy từ tài khoản cùng email nếu có). |
 | `Role` | nvarchar(20) | | `owner`, `approver`, `viewer`, `submitter`, `sponsor`. `owner`/`approver`/`viewer` chỉ có hiệu lực với tài khoản `FinanceLead`/`Admin`/`SuperAdmin`. |
 | `CreatedAt` | datetime2 | | UTC. |
 | `AddedBy` | nvarchar(150) | có | Tên người cấp quyền. |
+| `Status` | nvarchar(10) | | `active` (mặc định) hoặc `disabled` (1w1 đợt D). Dòng vô hiệu hóa không cho vai trò nào. |
+| `DisabledReason` | nvarchar(10) | có | `fraud`, `left`, `other`. |
+| `DisabledNote` | nvarchar(500) | có | Ghi chú (bắt buộc khi `other`). |
+| `DisabledAt` | datetime2 | có | UTC. |
+| `DisabledByName` | nvarchar(150) | có | Người vô hiệu hóa. |
+
+### ProjectInvites (`ProjectInvite`) và ProjectJoinRequests (`ProjectJoinRequest`)
+
+Link mời tham gia và yêu cầu tham gia (1w1 đợt D), xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#link-mời-tham-gia-và-yêu-cầu-tham-gia-1w1-đợt-d).
+
+`ProjectInvites`: `Id` PK; `ProjectId` (FK `Projects`, CASCADE); `Token` nvarchar(64), unique (32 ký tự an toàn cho URL); `Role` nvarchar(20) (vai trò link mời); `Label` nvarchar(100) null; `ExpiresAt` datetime2 null (UTC; null = không hết hạn); `MaxUses` int null; `UseCount` int (số yêu cầu đã tạo qua link); `RevokedAt` datetime2 null; `CreatedAt`; `CreatedByName` nvarchar(150) null.
+
+`ProjectJoinRequests`: `Id` PK; `ProjectId` (FK `Projects`, CASCADE); `UserId` (FK `AspNetUsers`, CASCADE); `InviteId` int null (FK `ProjectInvites`, NO ACTION: SET NULL/CASCADE tạo hai đường cascade từ `Projects`, SQL Server từ chối); `RequestedRole` nvarchar(20); `Message` nvarchar(300) null; `Status` nvarchar(10) (`pending|approved|rejected`); `DecisionNote` nvarchar(300) null; `CreatedAt`; `DecidedAt` null; `DecidedByName` nvarchar(150) null. Index duy nhất có lọc `(ProjectId, UserId) WHERE [Status] = 'pending'`; index `(ProjectId, Status)` và `UserId`.
 
 ### TrackingTokens (`TrackingToken`)
 
@@ -359,6 +372,8 @@ Index khai báo trong `WigoDbContext` (ngoài index FK mặc định của EF):
 | Bảng | Index |
 |---|---|
 | `TrackingTokens` | `Token` (unique) |
+| `ProjectInvites` | `Token` (unique), `ProjectId` |
+| `ProjectJoinRequests` | `(ProjectId, UserId)` (unique, lọc `Status = 'pending'`), `(ProjectId, Status)`, `UserId`, `InviteId` |
 | `ProjectMembers` | `(ProjectId, Email)` (unique, lọc `Email IS NOT NULL`), `(ProjectId, UserId)` (unique, lọc `UserId IS NOT NULL`), `UserId` |
 | `ExpenseDrafts` | `(UserId, UpdatedAt)` |
 | `OcrCacheEntries` | `(ImageSha256, ModelKey)` (unique) |
@@ -383,6 +398,7 @@ Cấu hình khác: `Projects.Organization` có default `Nhóm Nắng Ấm`, `Pro
 | `20261218130424_DropInvoiceDiscountColumns` | 1w29 đợt 3: xóa `ExpenseInvoices.DiscountAmount` và `DiscountNote`. Trước khi xóa, hóa đơn có `DiscountAmount` > 0 mà `AdjustmentsJson` null/rỗng được ghi một dòng `discount` (nhãn = `DiscountNote` hoặc "Giảm giá", `STRING_ESCAPE` cho JSON, số tiền âm). `Subtotal` giữ nguyên (tạm tính in trên hóa đơn). `Down` thêm lại hai cột (null, không chuyển ngược dữ liệu). |
 | `20261218142509_AccountAdmin1w1A` | 1w1 batch A: thêm `AspNetUsers.MustChangePassword`; SQL chuyển đổi gán owner (người tạo, nếu không có thì `lead@wigo.vn`, `AddedBy = "Chuyển đổi 1w1"`) cho dự án chưa có dòng `ProjectMembers` nào. |
 | `20261218143700_MemberPassword1w1B` | 1w1 batch B: thêm `AspNetUsers.LoginCount` (int, mặc định 0). |
+| `20261218183359_ProjectInvites1w1D` | 1w1 đợt D: bảng `ProjectInvites`, `ProjectJoinRequests`; cột `Status`, `DisabledReason`, `DisabledNote`, `DisabledAt`, `DisabledByName` trên `ProjectMembers`. Backfill lần cuối: gắn `UserId` theo email cho người đã đăng ký từ sau đợt C (không tạo trùng `(ProjectId, UserId)`); dòng còn `UserId` null ở lại nhưng không còn hiệu lực. |
 | `20261218181348_ProjectMembers1w1C` | 1w1 batch C: `ProjectMembers.UserId` (FK `AspNetUsers`, SET NULL) + hai unique index có lọc, `Email` thành nullable. Backfill: gắn `UserId` theo email; thêm dòng `submitter` (`AddedBy = "Tự động (1w1 đợt C)"`) cho mỗi cặp (dự án, tài khoản `Member`) đã có giao dịch (`Expenses.CreatedByUserId`). `Down` xóa các dòng backfill và dòng không có email. |
 
 Thêm migration mới và lệnh áp dụng thủ công xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#migration).

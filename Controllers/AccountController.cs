@@ -90,9 +90,9 @@ public class AccountController : Controller
 
     [HttpGet]
     [AllowAnonymous]
-    public IActionResult Register()
+    public IActionResult Register(string? returnUrl = null)
     {
-        return View(new RegisterViewModel());
+        return View(new RegisterViewModel { ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null });
     }
 
     [HttpPost]
@@ -131,6 +131,7 @@ public class AccountController : Controller
             }
             await _signInManager.SignInAsync(user, isPersistent: false);
             this.Toast("Đăng ký thành công", "Tài khoản của bạn đã được tạo.");
+            if (!string.IsNullOrEmpty(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl)) return LocalRedirect(model.ReturnUrl);
             return await HomeAfterSignInAsync(user);
         }
 
@@ -406,6 +407,8 @@ public class AccountController : Controller
         else
             this.Toast("Đăng nhập thành công", $"Xin chào {user.FullName ?? user.PhoneNumber}!");
 
+        // Có đường dẫn quay lại nội bộ (ví dụ /Join/{token}) thì luôn quay lại đó, mọi vai trò.
+        if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl)) return LocalRedirect(returnUrl);
         return roles.Contains(SystemRoles.Member) || byPhone || roles.Count == 0 ? LocalRedirect(SafeReturn(returnUrl)) : await HomeAfterSignInAsync(user);
     }
 

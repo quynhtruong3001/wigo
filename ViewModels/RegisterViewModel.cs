@@ -26,4 +26,7 @@ public class RegisterViewModel
     /// <summary>Chỉ nhận FinanceLead | Member | Sponsor (kiểm lại ở AccountController.Register).</summary>
     [Display(Name = "Vai trò")]
     public string Role { get; set; } = "FinanceLead";
+
+    /// <summary>Đường dẫn nội bộ quay lại sau khi đăng ký (ví dụ trang /Join/{token}); chỉ chấp nhận đường dẫn local.</summary>
+    public string? ReturnUrl { get; set; }
 }

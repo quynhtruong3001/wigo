@@ -33,8 +33,8 @@ Action không có attribute HTTP method nhận mọi method; cột "Method" ghi 
 | `Login` | GET | `/Account/Login` | Công khai | Form đăng nhập quản lý (email, mật khẩu). Đã đăng nhập là `FinanceLead`/`Admin` thì chuyển sang `/Projects`. |
 | `Login` | POST | `/Account/Login` | Công khai | Đăng nhập bằng `PasswordSignInAsync`; thành công thì về `returnUrl` cục bộ hoặc `/Projects`. |
 | `Logout` | Mọi | `/Account/Logout` | Công khai | Đăng xuất rồi về trang chủ. Attribute route `Account/Logout`. |
-| `Register` | GET | `/Account/Register` | Công khai | Form đăng ký với radio chọn Trưởng tài chính / Thành viên / Nhà tài trợ. |
-| `Register` | POST | `/Account/Register` | Công khai | Chỉ nhận `Role` thuộc `FinanceLead`/`Member`/`Sponsor` (giá trị khác bị từ chối, không tạo role mới); tạo tài khoản, đăng nhập luôn, chuyển về `/Projects`, `/Expenses/Create` hoặc `/Account/SponsorWelcome` theo role. |
+| `Register` | GET | `/Account/Register?returnUrl=` | Công khai | Form đăng ký với radio chọn Trưởng tài chính / Thành viên / Nhà tài trợ. |
+| `Register` | POST | `/Account/Register` | Công khai | Chỉ nhận `Role` thuộc `FinanceLead`/`Member`/`Sponsor` (giá trị khác bị từ chối, không tạo role mới); tạo tài khoản, đăng nhập luôn, chuyển về `ReturnUrl` (chỉ đường dẫn nội bộ, ví dụ `/Join/{token}`) nếu có, không thì `/Projects`, `/Expenses/Create` hoặc `/Account/SponsorWelcome` theo role. |
 | `SponsorWelcome` | GET | `/Account/SponsorWelcome` | Đã đăng nhập | Trang của nhà tài trợ: liệt kê các dự án mà người dùng có vai trò dự án `sponsor`, kèm liên kết tới cổng công khai và `SponsorReport` của từng nguồn tài trợ. |
 | `ChangePassword` | GET, POST | `/Account/ChangePassword` | Đã đăng nhập | Đổi mật khẩu (hiện tại, mới, nhập lại); bắt buộc với tài khoản `MustChangePassword`. |
 | `MemberLogin` | GET | `/Account/MemberLogin` | Công khai | Form đăng nhập thành viên (số điện thoại hoặc email). Đã có role `Member` thì chuyển thẳng đến `returnUrl`. |
@@ -67,12 +67,25 @@ Controller đặt `[Authorize]` ở cấp class. Danh sách và các trang xem d
 | `ExportExcel` | GET | `/Projects/ExportExcel/{id}?watermark=` | Đã đăng nhập, có quyền với dự án | Xuất sổ Thu · Chi và hạng mục (Excel), watermark theo gói. |
 | `SponsorReport` | GET | `/Projects/SponsorReport/{id}?sourceId=&watermark=` | Đã đăng nhập, vai trò dự án từ Người xem trở lên hoặc `sponsor` | Báo cáo riêng cho một nhà tài trợ (khoản chi từ nguồn đó), kèm logo, con dấu, chữ ký. |
 | `SaveBranding` | POST | `/Projects/SaveBranding/{id}?sourceId=` | Đã đăng nhập, Trưởng dự án | Lưu tên tổ chức, người ký, watermark, logo và con dấu (`OrganizationProfile`). |
-| `AddMember` | POST | `/Projects/AddMember/{id}` | Đã đăng nhập, Trưởng dự án | Cấp quyền cho một email hoặc số điện thoại (`identifier`, `role`); xem quy tắc ở [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#cấp-quyền-thành-viên-addmember-changememberrole-removemember). |
+| `AddMember` | POST | `/Projects/AddMember/{id}` | Đã đăng nhập, Trưởng dự án | Cấp quyền cho một email hoặc số điện thoại ĐÃ có tài khoản (`identifier`, `role`); chưa có tài khoản thì từ chối (dùng link mời). Xem quy tắc ở [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#cấp-quyền-thành-viên-addmember-changememberrole-removemember). |
 | `ChangeMemberRole` | POST | `/Projects/ChangeMemberRole/{id}` | Đã đăng nhập, Trưởng dự án | Đổi vai trò một thành viên (`memberId`, `role`). |
 | `RemoveMember` | POST | `/Projects/RemoveMember/{id}` | Đã đăng nhập, Trưởng dự án | Thu hồi quyền (`memberId`). |
+| `DisableMember` | POST | `/Projects/DisableMember/{id}` | Đã đăng nhập, Trưởng dự án | Vô hiệu hóa thành viên (`memberId`, `reason` = `fraud\|left\|other`, `note`; `other` bắt buộc ghi chú). Không với chính mình / Trưởng dự án cuối. |
+| `EnableMember` | POST | `/Projects/EnableMember/{id}` | Đã đăng nhập, Trưởng dự án | Mở lại thành viên bị vô hiệu hóa (`memberId`). |
+| `CreateInvite` | POST | `/Projects/CreateInvite/{id}` | Đã đăng nhập, Trưởng dự án | Tạo link mời tham gia (`role`, `label`, `expiresOn`, `maxUses`). |
+| `RevokeInvite` | POST | `/Projects/RevokeInvite/{id}` | Đã đăng nhập, Trưởng dự án | Thu hồi link mời (`inviteId`). |
+| `ApproveJoin` | POST | `/Projects/ApproveJoin/{id}` | Đã đăng nhập, Trưởng dự án | Duyệt yêu cầu tham gia (`requestId`, `role`; vai trò phải được phép cho tài khoản). |
+| `RejectJoin` | POST | `/Projects/RejectJoin/{id}` | Đã đăng nhập, Trưởng dự án | Từ chối yêu cầu tham gia (`requestId`, `reason` tùy chọn). |
 | `ToggleArchive` | POST | `/Projects/ToggleArchive/{id}` | FinanceLead, Admin, + Trưởng dự án | Đóng sổ và lưu trữ, hoặc mở lại dự án (`returnTo=details` để quay về trang chi tiết). |
 
 Khi không đủ quyền, các action trên đặt toast cảnh báo và chuyển về `/Projects` hoặc trang chi tiết của dự án thay vì trả 403 (riêng `SetPublic`/`SetSubmissions` gọi bằng `fetch` trả `Forbid`).
+
+## JoinController (1w1 đợt D)
+
+| Action | Method | Đường dẫn | Quyền | Việc làm |
+|---|---|---|---|---|
+| `Index` | GET | `/Join/{token}` | Công khai | Trang link mời: tên dự án + vai trò được mời (link còn hiệu lực), nút đăng nhập/đăng ký kèm `ReturnUrl`, hoặc trạng thái đã là thành viên / đang chờ / bị chặn / hết hạn / hết lượt / không dùng được. |
+| `Submit` | POST | `/Join/{token}` | Đã đăng nhập + antiforgery | Gửi yêu cầu tham gia (`message` tùy chọn). Chờ Trưởng dự án duyệt ở `Projects/Share`. |
 
 ## ExpensesController
 
