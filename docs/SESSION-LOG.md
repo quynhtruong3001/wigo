@@ -113,3 +113,11 @@ Mỗi phiên một mục ở cuối file, không sửa mục cũ. Mẫu: ngày �
 - Việc: build `dev` (0 lỗi), `gh secret set APPSETTINGS_PRODUCTION` (nội dung không đổi, khóa AI vẫn trống), fast-forward `master` d64a938 → 9775671 (29 commit, 6 migration), push.
 - Kết quả: workflow deploy run 50272961789 thành công; `/` và `/Account/Login` trả 200.
 - Lưu ý: không sao lưu database production trước deploy (các migration chỉ thêm bảng/cột). Chưa thử luồng nghiệp vụ trên site thật.
+
+## 18/12/2026 — Chốt yêu cầu mới, 1w29 đợt 1 (hóa đơn tổng quát, server)
+
+- Production: thêm vai trò Admin cho `lead@wigo.vn`, đặt `Ocr:DefaultModel = gpt-6-luna`, khai báo `RouterAi:Providers` + `OcrModels` (6 model) trong cấu hình production, cập nhật secret, chạy lại workflow (run 50275160411 thành công, log không chứa key).
+- Chốt với người dùng và ghi BACKLOG: 1w29 (hóa đơn tổng quát, gộp 1w26–1w28), 1w1 (3 vai trò đăng ký, quyền theo dự án, link mời có duyệt, vô hiệu hóa thành viên, link nộp dài hạn/ngắn hạn), 1w30 (hoàn tiền VietQR), 1w31 (cổng minh bạch + quy trình che ảnh/PDF, có gợi ý bằng AI), 1w32 (tài khoản nhà tài trợ).
+- 1w29 đợt 1 (Sonnet viết, Opus duyệt): `InvoiceAdjustment`, `InvoiceMath` (kiểm từng món, tạm tính, tổng, dấu), migration `GeneralInvoiceAdjustments` (chuyển `DiscountAmount` cũ thành dòng giảm giá), lời dặn OCR mới, `OcrComparison` thêm `subtotal`/`adjustmentsTotal`. Khi duyệt: bỏ luật trùng `ocr_amount_edited`, gộp lý do sửa vào `ocr_mismatch`.
+- Lệnh: `dotnet build` 0 lỗi 0 cảnh báo; app chạy local, migration áp vào `WigoDev` (Docker `wigo-sql`); kịch bản InvoiceMath (Shopee nhiều voucher, nhà hàng phí + VAT, siêu thị VAT gồm + làm tròn, giảm món, sai dấu, không món) cho kết quả đúng.
+- Chưa thử: gửi form nộp thật end to end. Form chưa gửi điều chỉnh (đợt 2), bảng đối chiếu có thể hiện `adjustmentsTotal` lệch khi OCR đọc được phí/VAT mà form cũ chỉ có giảm giá.

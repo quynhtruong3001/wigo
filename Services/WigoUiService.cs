@@ -139,7 +139,19 @@ public class WigoUiService : IWigoUiService
                 var name = el.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
                 var qty = el.TryGetProperty("quantity", out var q) && q.TryGetInt32(out var qi) ? qi : 1;
                 var price = el.TryGetProperty("unitPrice", out var u) && u.TryGetDecimal(out var ud) ? ud : 0;
-                if (!string.IsNullOrWhiteSpace(name)) list.Add(new WigoExpenseItem(name, qty, price));
+                // 1w29: giảm giá riêng của món, % VAT và thành tiền in trên hóa đơn (đều tùy chọn; JSON cũ không có thì để null).
+                List<InvoiceItemDiscount>? discounts = null;
+                if (el.TryGetProperty("discounts", out var ds) && ds.ValueKind == JsonValueKind.Array)
+                {
+                    discounts = new();
+                    foreach (var d in ds.EnumerateArray())
+                        if (d.ValueKind == JsonValueKind.Object && d.TryGetProperty("amount", out var da) && da.TryGetDecimal(out var damt))
+                            discounts.Add(new InvoiceItemDiscount(d.TryGetProperty("label", out var dl) && dl.ValueKind == JsonValueKind.String ? dl.GetString() : null, damt));
+                    if (discounts.Count == 0) discounts = null;
+                }
+                decimal? vat = el.TryGetProperty("vatRate", out var vr) && vr.ValueKind == JsonValueKind.Number && vr.TryGetDecimal(out var vrd) ? vrd : null;
+                decimal? lineTotal = el.TryGetProperty("lineTotal", out var lt) && lt.ValueKind == JsonValueKind.Number && lt.TryGetDecimal(out var ltd) ? ltd : null;
+                if (!string.IsNullOrWhiteSpace(name)) list.Add(new WigoExpenseItem(name, qty, price, discounts, vat, lineTotal));
             }
             return list;
         }
@@ -169,6 +181,9 @@ public class WigoUiService : IWigoUiService
             InvoiceSymbol = i.InvoiceSymbol, InvoiceNumber = i.InvoiceNumber, InvoiceDate = i.InvoiceDate,
             Items = ParseItems(i.ItemsJson), Subtotal = i.Subtotal, DiscountAmount = i.DiscountAmount,
             DiscountNote = i.DiscountNote, Amount = i.Amount, Ocr = OcrComparison.Parse(i.OcrData),
+            // 1w29: AdjustmentsJson là nguồn sự thật; hóa đơn chưa có (dữ liệu cũ) thì quy đổi cột giảm giá cũ thành một dòng giảm giá.
+            Adjustments = string.IsNullOrWhiteSpace(i.AdjustmentsJson) ? InvoiceMath.FromLegacyDiscount(i.DiscountAmount, i.DiscountNote) : InvoiceMath.ParseAdjustments(i.AdjustmentsJson),
+            AmountEditReason = i.AmountEditReason,
         }).ToList();
         var hasInvoices = invoices.Count > 0;
         static string? Join(IEnumerable<string?> values)
@@ -551,17 +566,28 @@ public class WigoUiService : IWigoUiService
         try { hits = await _ocrCache.LookupByHashAsync(list.Select(x => x.Hash).ToList()); }
         catch (Exception) { /* không có kết quả AI để so */ }
         return list.Select(x => hits.TryGetValue(x.Hash, out var r)
-            ? new OcrFileEntry(x.Hash, x.Kind, x.Name, r.ModelKey, true, r.TotalAmount, r.TransactionDate, r.MerchantName, r.InvoiceNumber, r.AmountConfidence, r.Subtotal, r.DiscountAmount, r.DiscountNote)
+            ? new OcrFileEntry(x.Hash, x.Kind, x.Name, r.ModelKey, true, r.TotalAmount, r.TransactionDate, r.MerchantName, r.InvoiceNumber, r.AmountConfidence, r.Subtotal, r.DiscountAmount, r.DiscountNote,
+                r.Adjustments != null ? InvoiceMath.AdjustmentsTotal(r.Adjustments) : r.DiscountAmount is > 0 ? -r.DiscountAmount : null)
             : new OcrFileEntry(x.Hash, x.Kind, x.Name, null, false)).ToList();
     }
 
-    private record CardItem(string Name, int Quantity, decimal UnitPrice);
+    private record CardItem(string Name, int Quantity, decimal UnitPrice, List<InvoiceItemDiscount>? Discounts = null, decimal? VatRate = null, decimal? LineTotal = null);
 
     /// <summary>Các món của một thẻ hóa đơn (bỏ dòng không tên, số lượng tối thiểu 1, tên tối đa 200 ký tự).</summary>
     private static List<CardItem> CardItems(WigoInvoiceInput card) =>
         (card.Items ?? new()).Where(i => i != null && !string.IsNullOrWhiteSpace(i.Name))
-            .Select(i => new CardItem(Truncate(i.Name!.Trim(), 200)!, (int)Math.Clamp(Math.Round(i.Quantity ?? 1), 1, 100000), Math.Max(0, Math.Round(i.UnitPrice ?? 0))))
+            .Select(i => new CardItem(Truncate(i.Name!.Trim(), 200)!, (int)Math.Clamp(Math.Round(i.Quantity ?? 1), 1, 100000), Math.Max(0, Math.Round(i.UnitPrice ?? 0)),
+                SanitizeItemDiscounts(i.Discounts), i.VatRate is >= 0 and <= 100 ? Math.Round(i.VatRate.Value, 2) : null,
+                i.LineTotal is { } lt && lt >= 0 ? Math.Round(lt) : null))
             .Take(200).ToList();
+
+    /// <summary>Giảm giá riêng của món: lấy độ lớn dương, làm tròn đồng, bỏ dòng 0, tối đa 10 dòng, nhãn cắt 100 ký tự; không còn dòng nào → null.</summary>
+    private static List<InvoiceItemDiscount>? SanitizeItemDiscounts(IEnumerable<InvoiceItemDiscount>? discounts)
+    {
+        var list = (discounts ?? Array.Empty<InvoiceItemDiscount>()).Where(d => d != null).Select(d => new InvoiceItemDiscount(Truncate(d.Label?.Trim(), 100), Math.Abs(Math.Round(d.Amount))))
+            .Where(d => d.Amount > 0).Take(10).ToList();
+        return list.Count == 0 ? null : list;
+    }
 
     private static string? Truncate(string? value, int max) => value == null || value.Length <= max ? value : value[..max];
 
@@ -574,6 +600,7 @@ public class WigoUiService : IWigoUiService
     private static readonly JsonSerializerOptions CardJson = new(JsonSerializerDefaults.Web)
     {
         NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString,
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull, // ItemsJson cũ không có trường mới thì không ghi null
     };
 
     /// <summary>Đọc <c>InvoicesJson</c>: null khi trường trống (form cũ / nhập tay), danh sách (có thể rỗng) khi có; lỗi cú pháp trả <paramref name="error"/>.</summary>
@@ -704,6 +731,16 @@ public class WigoUiService : IWigoUiService
         var discount = ParseMoney(input.DiscountAmount);
         var discountNote = string.IsNullOrWhiteSpace(input.DiscountNote) ? null : input.DiscountNote.Trim();
         if (discountNote != null && discountNote.Length > 200) discountNote = discountNote[..200];
+        // 1w29: luồng một hóa đơn — dòng điều chỉnh là nguồn sự thật; chỉ có giảm giá kiểu cũ thì quy đổi thành một dòng giảm giá,
+        // ngược lại cột giảm giá cũ được suy ra từ các dòng giảm giá để màn hình cũ vẫn hiện.
+        var singleAdjustments = new List<InvoiceAdjustment>();
+        if (!multi)
+        {
+            singleAdjustments = InvoiceMath.Sanitize(InvoiceMath.ParseAdjustments(input.AdjustmentsJson));
+            if (singleAdjustments.Count == 0 && discount > 0) singleAdjustments = InvoiceMath.FromLegacyDiscount(discount, discountNote);
+            else if (discount == 0 && InvoiceMath.LegacyDiscount(singleAdjustments) is { } legacy) { discount = legacy; discountNote = InvoiceMath.LegacyDiscountNote(singleAdjustments); }
+        }
+        var singleAdjTotal = singleAdjustments.Count > 0 || input.AdjustmentsJson != null ? InvoiceMath.AdjustmentsTotal(singleAdjustments) : (decimal?)null;
 
         // 1w23 đợt 3: có hàng hóa đơn thì số liệu hóa đơn + OcrData nằm ở ExpenseInvoices (đối chiếu theo từng hóa đơn), cột cũ trên Expense để trống.
         // Chỉ giao dịch KHÔNG có hàng hóa đơn (thu/nhập tay/chỉ ảnh chuyển khoản) còn ghi OcrData cấp giao dịch và các cột cũ để màn hình và luật dự phòng đọc.
@@ -711,7 +748,7 @@ public class WigoUiService : IWigoUiService
             ? null
             : OcrComparison.Build(ocrFiles, amount, ParseDate(input.TransactionDate), input.Vendor, input.InvoiceNumber,
                 noEvidence ? null : (input.OcrEditedFields ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), DateTime.UtcNow,
-                discount > 0 ? discount : null);
+                discount > 0 ? discount : null, subtotal > 0 ? subtotal : null, singleAdjTotal ?? (discount > 0 ? -discount : 0m));
 
         string? bridgeVendor = input.Vendor?.Trim(), bridgeNumber = input.InvoiceNumber?.Trim(), bridgeItems = input.ItemsJson;
         if (multi)
@@ -757,7 +794,7 @@ public class WigoUiService : IWigoUiService
         var savedTransfers = savedFiles.Take(transfer.Count(f => f.Length > 0)).DistinctBy(x => x.Hash).ToList();
         var savedInvoices = savedFiles.Skip(transfer.Count(f => f.Length > 0)).ToList();
         var hasInvoiceData = !string.IsNullOrWhiteSpace(input.Vendor) || !string.IsNullOrWhiteSpace(input.InvoiceNumber)
-            || !string.IsNullOrWhiteSpace(input.ItemsJson) || subtotal > 0 || discount > 0;
+            || !string.IsNullOrWhiteSpace(input.ItemsJson) || subtotal > 0 || discount > 0 || singleAdjustments.Count > 0;
         if (multi)
         {
             for (var i = 0; i < ordered.Count; i++)
@@ -767,9 +804,15 @@ public class WigoUiService : IWigoUiService
                 var cardItems = CardItems(card);
                 var cardDiscount = card.DiscountAmount > 0 ? Math.Round(card.DiscountAmount!.Value) : (decimal?)null;
                 var cardNote = string.IsNullOrWhiteSpace(card.DiscountNote) ? null : Truncate(card.DiscountNote.Trim(), 200);
+                // 1w29: dòng điều chỉnh là nguồn sự thật; chỉ có giảm giá kiểu cũ thì quy đổi, ngược lại suy cột giảm giá cũ từ các dòng giảm giá.
+                var cardAdjustments = InvoiceMath.Sanitize(card.Adjustments);
+                if (cardAdjustments.Count == 0 && cardDiscount > 0) cardAdjustments = InvoiceMath.FromLegacyDiscount(cardDiscount, cardNote);
+                else if (cardDiscount == null && InvoiceMath.LegacyDiscount(cardAdjustments) is { } cardLegacy) { cardDiscount = cardLegacy; cardNote = InvoiceMath.LegacyDiscountNote(cardAdjustments); }
+                var cardEditReason = string.IsNullOrWhiteSpace(card.AmountEditReason) ? null : Truncate(card.AmountEditReason.Trim(), 300);
                 // OcrData dựng phía server từ bộ đệm OCR theo SHA-256 của file hóa đơn này (không tin kết quả OCR do trình duyệt gửi).
                 var cardOcr = OcrComparison.Build(ocrFiles.Where(o => o.Kind == "invoice" && o.Sha256 == saved.Hash).ToList(), cardAmount, date,
-                    card.Vendor, card.InvoiceNumber, card.EditedFields, DateTime.UtcNow, cardDiscount);
+                    card.Vendor, card.InvoiceNumber, card.EditedFields, DateTime.UtcNow, cardDiscount,
+                    card.Subtotal > 0 ? Math.Round(card.Subtotal!.Value) : null, InvoiceMath.AdjustmentsTotal(cardAdjustments));
                 expense.Invoices.Add(new ExpenseInvoice
                 {
                     SortOrder = i,
@@ -785,6 +828,8 @@ public class WigoUiService : IWigoUiService
                     Subtotal = card.Subtotal > 0 ? Math.Round(card.Subtotal!.Value) : null,
                     DiscountAmount = cardDiscount,
                     DiscountNote = cardDiscount != null || cardNote != null ? cardNote : null,
+                    AdjustmentsJson = InvoiceMath.SerializeAdjustments(cardAdjustments),
+                    AmountEditReason = cardEditReason,
                     Amount = cardAmount,
                     OcrData = cardOcr == null ? null : OcrComparison.Serialize(cardOcr),
                 });
@@ -795,7 +840,7 @@ public class WigoUiService : IWigoUiService
             var first = savedInvoices.FirstOrDefault();
             var invoiceOcr = OcrComparison.Build(ocrFiles.Where(o => o.Kind == "invoice").ToList(), amount, ParseDate(input.TransactionDate), input.Vendor, input.InvoiceNumber,
                 (input.OcrEditedFields ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), DateTime.UtcNow,
-                discount > 0 ? discount : null);
+                discount > 0 ? discount : null, subtotal > 0 ? subtotal : null, singleAdjTotal ?? (discount > 0 ? -discount : 0m));
             expense.Invoices.Add(new ExpenseInvoice
             {
                 SortOrder = 0,
@@ -809,6 +854,8 @@ public class WigoUiService : IWigoUiService
                 Subtotal = expense.Subtotal,
                 DiscountAmount = expense.DiscountAmount,
                 DiscountNote = expense.DiscountNote,
+                AdjustmentsJson = InvoiceMath.SerializeAdjustments(singleAdjustments),
+                AmountEditReason = string.IsNullOrWhiteSpace(input.AmountEditReason) ? null : Truncate(input.AmountEditReason.Trim(), 300),
                 Amount = amount,
                 OcrData = invoiceOcr == null ? null : OcrComparison.Serialize(invoiceOcr),
             });

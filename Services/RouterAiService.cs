@@ -5,7 +5,10 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Wigo.Data;
+using Wigo.Models;
 using Wigo.Models.Enums;
+using Wigo.Services.Rules;
+using Wigo.ViewModels;
 using static Wigo.Services.OcrModelCatalog;
 
 namespace Wigo.Services;
@@ -62,6 +65,76 @@ public class RouterAiService : IRouterAiService
         if (e.ValueKind == JsonValueKind.Number) return e.TryGetDecimal(out var d) ? Math.Abs(d) : null;
         if (e.ValueKind == JsonValueKind.String && decimal.TryParse(e.GetString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var v)) return Math.Abs(v);
         return null;
+    }
+
+    /// <summary>Đọc số có dấu (số hoặc chuỗi số) từ JSON; không đọc được thì null.</summary>
+    private static decimal? ReadSigned(JsonElement parent, string name)
+    {
+        if (!parent.TryGetProperty(name, out var e)) return null;
+        if (e.ValueKind == JsonValueKind.Number) return e.TryGetDecimal(out var d) ? d : null;
+        if (e.ValueKind == JsonValueKind.String && decimal.TryParse(e.GetString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var v)) return v;
+        return null;
+    }
+
+    /// <summary>
+    /// Các món model trả (name, quantity, unitPrice, discounts[], vatRate, lineTotal). Giảm giá món lấy độ lớn dương; món không tên bị bỏ.
+    /// Dữ liệu cũ chỉ có name/quantity/unitPrice vẫn đọc như trước.
+    /// </summary>
+    internal static List<OcrLineItem> ParseItems(JsonElement root)
+    {
+        var items = new List<OcrLineItem>();
+        if (!root.TryGetProperty("items", out var its) || its.ValueKind != JsonValueKind.Array) return items;
+        foreach (var it in its.EnumerateArray())
+        {
+            if (it.ValueKind != JsonValueKind.Object) continue;
+            var name = it.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+            if (string.IsNullOrWhiteSpace(name)) continue;
+            var qty = it.TryGetProperty("quantity", out var q) && q.ValueKind == JsonValueKind.Number
+                ? (q.TryGetInt32(out var qi) ? qi : (int)Math.Clamp(Math.Round(q.GetDouble()), 1, int.MaxValue)) : 1;
+            if (qty < 1) qty = 1;
+            var price = it.TryGetProperty("unitPrice", out var up) && up.ValueKind == JsonValueKind.Number ? up.GetDecimal() : 0;
+            List<InvoiceItemDiscount>? discounts = null;
+            if (it.TryGetProperty("discounts", out var ds) && ds.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var d in ds.EnumerateArray())
+                {
+                    if (d.ValueKind != JsonValueKind.Object) continue;
+                    var amt = ReadMoney(d, "amount");
+                    if (amt is not > 0) continue;
+                    var label = d.TryGetProperty("label", out var dl) && dl.ValueKind == JsonValueKind.String ? Truncate(dl.GetString()?.Trim(), 100) : null;
+                    (discounts ??= new()).Add(new InvoiceItemDiscount(string.IsNullOrWhiteSpace(label) ? null : label, amt.Value));
+                }
+            }
+            var vat = ReadMoney(it, "vatRate");
+            if (vat is > 100) vat = null;
+            var lineTotal = ReadMoney(it, "lineTotal");
+            items.Add(new OcrLineItem(name!, qty, price, discounts, vat, lineTotal));
+        }
+        return items;
+    }
+
+    /// <summary>
+    /// Mảng "adjustments" có thứ tự { kind, label, amount (có dấu), rate, included }. Model hay trả giảm giá là số dương nên dòng discount được đổi sang âm
+    /// (các loại khác giữ nguyên dấu, để luật kiểm tra báo). Thuế thiếu "included" coi là true (giá đã gồm VAT).
+    /// Null khi phản hồi không có trường "adjustments".
+    /// </summary>
+    internal static List<InvoiceAdjustment>? ParseAdjustments(JsonElement root)
+    {
+        if (!root.TryGetProperty("adjustments", out var arr) || arr.ValueKind != JsonValueKind.Array) return null;
+        var raw = new List<InvoiceAdjustment>();
+        foreach (var a in arr.EnumerateArray())
+        {
+            if (a.ValueKind != JsonValueKind.Object) continue;
+            var kind = AdjustmentKind.Normalize(a.TryGetProperty("kind", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() : null);
+            var amount = ReadSigned(a, "amount");
+            if (amount == null) continue;
+            if (kind == AdjustmentKind.Discount && amount > 0) amount = -amount;
+            var label = a.TryGetProperty("label", out var l) && l.ValueKind == JsonValueKind.String ? l.GetString() : null;
+            var rate = ReadMoney(a, "rate");
+            bool? included = a.TryGetProperty("included", out var inc) && inc.ValueKind is JsonValueKind.True or JsonValueKind.False ? inc.GetBoolean() : null;
+            raw.Add(new InvoiceAdjustment(kind, label, amount.Value, rate, included));
+        }
+        return InvoiceMath.Sanitize(raw);
     }
 
     private static int ReadConfidence(JsonElement root, string name, int fallback)
@@ -195,7 +268,7 @@ public class RouterAiService : IRouterAiService
                   "transactionDate": "YYYY-MM-DD or null",
                   "dateConfidence": 0-100,
                   "subtotal": number (positive integer in VND) or null,
-                  "discount": { "amount": number (positive integer in VND), "description": "string, e.g. Giảm 10%" } or null,
+                  "adjustments": [ { "kind": "discount" | "fee" | "tax" | "other", "label": "string, as printed", "amount": number (SIGNED integer in VND), "rate": number or null, "included": true | false | null } ],
                   "totalAmount": number (positive integer in VND) or null,
                   "amountConfidence": 0-100,
                   "suggestedDescription": "short Vietnamese summary",
@@ -206,12 +279,25 @@ public class RouterAiService : IRouterAiService
                   "taxCode": "string or null",
                   "invoiceSymbol": "string or null",
                   "transactionTime": "HH:mm or null",
-                  "items": [ { "name": "string", "quantity": integer, "unitPrice": number } ]
+                  "items": [ { "name": "string", "quantity": integer, "unitPrice": number, "discounts": [ { "label": "string", "amount": number (positive integer in VND) } ], "vatRate": number or null, "lineTotal": number or null } ]
                 }
                 "totalAmount" is the FINAL amount the customer actually paid, after all discounts, promotions and vouchers
                 (the line such as "Tổng thanh toán", "Khách phải trả", "Thành tiền sau giảm"). It is NOT the pre-discount goods total.
-                "subtotal" is the total BEFORE discount ("Tiền hàng", "Tạm tính", "Cộng tiền hàng"); use null if the receipt has no such line.
-                "discount" is the total discount / promotion amount as a positive number with a short description (e.g. "Giảm 10%", "Khuyến mãi"); use null when the receipt has no discount.
+                "subtotal" is the goods total BEFORE invoice-level adjustments ("Tiền hàng", "Tạm tính", "Cộng tiền hàng"); use null if the receipt has no such line.
+                "adjustments" is the ORDERED list of every line that changes the payable total besides the goods themselves, in the order printed. Use [] when there are none.
+                  - "amount" is SIGNED by its effect on the total: kind "discount" is NEGATIVE, "fee" and "tax" are POSITIVE, "other" may be either sign.
+                  - kind "discount": every voucher / promotion / coupon / "Giảm giá" / "Chiết khấu" at INVOICE level, one entry per line. A Shopee/Lazada/Grab order can have several
+                    (e.g. voucher của shop -30000, voucher của sàn -50000, giảm giá phí vận chuyển / freeship -15000): list each separately.
+                  - kind "fee": service charge ("Phí dịch vụ 5%", rate 5), shipping ("Phí vận chuyển" +30000), packaging, platform fee, tip ("Tiền tip / boa").
+                  - kind "tax": VAT ("Thuế GTGT", "VAT 8%", rate 8). Set "included": false when VAT is printed as a SEPARATE line that is ADDED to the total
+                    (e.g. Tiền hàng 1.000.000 + VAT 8% 80.000 = 1.080.000). Set "included": true when the printed prices already include VAT and the line is only informational
+                    (e.g. "Giá đã bao gồm VAT 8%"); then amount is the VAT part contained in the total and it is NOT added again. When you cannot tell, use true.
+                  - kind "other": anything else that changes the total, e.g. rounding ("Làm tròn", usually small, either sign) or a deposit; copy the printed label.
+                  - "rate" is the percentage printed on the line (5 for 5%) or null.
+                  Do NOT put a line in "adjustments" if it is merely a per-item discount: those go in that item's "discounts".
+                Per item: "discounts" lists discounts that apply to THAT line only (positive amounts, e.g. "Giảm 10.000"); "vatRate" is the VAT percent printed for that line (8, 10) or null;
+                "lineTotal" is the amount printed for that line AFTER its own discounts ("Thành tiền") or null when the receipt prints none. unitPrice is the price of ONE unit before discounts.
+                Consistency: sum of lineTotal (or quantity x unitPrice - discounts) + sum of adjustments that are not "included" VAT = totalAmount. Re-check your numbers against this before answering.
                 "taxCode" is the seller's tax code ("Mã số thuế" / MST of the seller, digits only, optionally with a branch suffix); null when absent.
                 "invoiceSymbol" is the invoice series / symbol ("Ký hiệu hóa đơn" / "Ký hiệu", e.g. 1C24TAA); null when absent.
                 Do not include markdown code fences.
@@ -293,37 +379,36 @@ public class RouterAiService : IRouterAiService
             string? taxCode = root.TryGetProperty("taxCode", out var tc) && tc.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(tc.GetString()) ? tc.GetString()!.Trim() : null;
             string? invoiceSymbol = root.TryGetProperty("invoiceSymbol", out var isy) && isy.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(isy.GetString()) ? isy.GetString()!.Trim() : null;
             string? txTime = root.TryGetProperty("transactionTime", out var tt) && tt.ValueKind == JsonValueKind.String ? tt.GetString() : null;
-            decimal? subtotal = ReadMoney(root, "subtotal");
-            decimal? discountAmount = null;
-            string? discountNote = null;
-            if (root.TryGetProperty("discount", out var disc))
+            decimal? printedSubtotal = ReadMoney(root, "subtotal");
+            var items = ParseItems(root);
+            var adjustments = ParseAdjustments(root);
+            // Model cũ chỉ trả "discount" (tổng giảm giá): đổi thành một dòng điều chỉnh loại giảm giá.
+            if ((adjustments == null || adjustments.Count == 0) && root.TryGetProperty("discount", out var disc))
             {
+                decimal? legacyAmount = null;
+                string? legacyNote = null;
                 if (disc.ValueKind == JsonValueKind.Object)
                 {
-                    discountAmount = ReadMoney(disc, "amount");
-                    discountNote = disc.TryGetProperty("description", out var dn) && dn.ValueKind == JsonValueKind.String ? dn.GetString() : null;
+                    legacyAmount = ReadMoney(disc, "amount");
+                    legacyNote = disc.TryGetProperty("description", out var dn) && dn.ValueKind == JsonValueKind.String ? dn.GetString() : null;
                 }
                 else if (disc.ValueKind == JsonValueKind.Number)
                 {
-                    discountAmount = Math.Abs(disc.GetDecimal());
+                    legacyAmount = Math.Abs(disc.GetDecimal());
                 }
-                if (discountAmount is <= 0) discountAmount = null;
-                if (discountNote != null && discountNote.Length > 200) discountNote = discountNote[..200];
+                if (legacyAmount is > 0)
+                    adjustments = InvoiceMath.Sanitize(InvoiceMath.FromLegacyDiscount(legacyAmount, legacyNote));
             }
-            var items = new List<OcrLineItem>();
-            if (root.TryGetProperty("items", out var its) && its.ValueKind == JsonValueKind.Array)
+            // Code cũ đọc subtotal / discount: subtotal = tạm tính in trên hóa đơn, thiếu thì tổng thành tiền các món; discount = −Σ dòng giảm giá.
+            var wigoItems = items.Select(i => new WigoExpenseItem(i.Name, i.Quantity, i.UnitPrice, i.Discounts, i.VatRate, i.LineTotal)).ToList();
+            decimal? subtotal = printedSubtotal;
+            if (subtotal is not > 0 && wigoItems.Any(i => i.UnitPrice != 0 || i.LineTotal.HasValue))
             {
-                foreach (var it in its.EnumerateArray())
-                {
-                    var name = it.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
-                    if (string.IsNullOrWhiteSpace(name)) continue;
-                    var qty = it.TryGetProperty("quantity", out var q) && q.ValueKind == JsonValueKind.Number
-                        ? (q.TryGetInt32(out var qi) ? qi : (int)Math.Clamp(Math.Round(q.GetDouble()), 1, int.MaxValue)) : 1;
-                    if (qty < 1) qty = 1;
-                    var price = it.TryGetProperty("unitPrice", out var up) && up.ValueKind == JsonValueKind.Number ? up.GetDecimal() : 0;
-                    items.Add(new OcrLineItem(name!, qty, price));
-                }
+                var itemsSum = InvoiceMath.ItemsSubtotal(wigoItems);
+                subtotal = itemsSum > 0 ? itemsSum : null;
             }
+            decimal? discountAmount = InvoiceMath.LegacyDiscount(adjustments);
+            string? discountNote = InvoiceMath.LegacyDiscountNote(adjustments);
 
             bool needsReview = mConf < 85 || dConf < 85 || aConf < 85 || sConf < 85 || amount == null;
             string statusMsg = needsReview
@@ -356,6 +441,7 @@ public class RouterAiService : IRouterAiService
                 DiscountNote: discountNote,
                 TaxCode: taxCode,
                 InvoiceSymbol: invoiceSymbol,
+                Adjustments: adjustments,
                 ModelKey: model.ModelKey, ModelId: model.ModelId, ElapsedMs: stopwatch.ElapsedMilliseconds,
                 InputTokens: inputTokens, OutputTokens: outputTokens, EstimatedCostUsd: estimatedCostUsd
             );

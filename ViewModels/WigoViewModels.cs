@@ -61,7 +61,13 @@ public class WigoProject
     public string Initials => string.Concat(Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
 }
 
-public record WigoExpenseItem(string Name, int Quantity, decimal UnitPrice)
+/// <summary>
+/// Một món trên hóa đơn. 1w29: <see cref="Discounts"/> là giảm giá riêng của món (số dương, trừ khỏi thành tiền), <see cref="VatRate"/> là % VAT
+/// (thông tin), <see cref="LineTotal"/> là thành tiền in trên hóa đơn sau giảm giá (null = tự tính số lượng × đơn giá − giảm giá, xem <c>InvoiceMath</c>).
+/// <see cref="Total"/> vẫn là số lượng × đơn giá (trước giảm giá) cho các màn hình cũ.
+/// </summary>
+public record WigoExpenseItem(string Name, int Quantity, decimal UnitPrice,
+    IReadOnlyList<Wigo.Models.InvoiceItemDiscount>? Discounts = null, decimal? VatRate = null, decimal? LineTotal = null)
 {
     public decimal Total => Quantity * UnitPrice;
 }
@@ -82,6 +88,10 @@ public class WigoInvoice
     public decimal? Subtotal { get; set; }
     public decimal? DiscountAmount { get; set; }
     public string? DiscountNote { get; set; }
+    /// <summary>Các dòng điều chỉnh có dấu (1w29, nguồn sự thật); hóa đơn cũ chỉ có cột giảm giá được quy đổi thành một dòng giảm giá khi đọc.</summary>
+    public List<Wigo.Models.InvoiceAdjustment> Adjustments { get; set; } = new();
+    /// <summary>Lý do người nộp ghi khi số tiền nộp khác số tiền AI đọc.</summary>
+    public string? AmountEditReason { get; set; }
     public decimal Amount { get; set; }
     public Wigo.Services.Rules.OcrData? Ocr { get; set; }
 }
@@ -185,6 +195,7 @@ public class WigoExpense
             {
                 Vendor = Blank(Vendor) ? null : Vendor, InvoiceNumber = Blank(InvoiceNumber) ? null : InvoiceNumber, InvoiceDate = TransactionDate,
                 Items = Items, Subtotal = Subtotal, DiscountAmount = DiscountAmount, DiscountNote = DiscountNote, Amount = Amount, Ocr = Ocr,
+                Adjustments = Wigo.Services.Rules.InvoiceMath.FromLegacyDiscount(DiscountAmount, DiscountNote),
             }
         };
     }
@@ -428,6 +439,10 @@ public class WigoSubmitInput
     public string? Subtotal { get; set; }
     public string? DiscountAmount { get; set; }
     public string? DiscountNote { get; set; }
+    /// <summary>1w29: JSON mảng { kind, label, amount, rate?, included? } cho luồng một hóa đơn (không dùng <see cref="InvoicesJson"/>); rỗng + có <see cref="DiscountAmount"/> thì quy đổi thành một dòng giảm giá.</summary>
+    public string? AdjustmentsJson { get; set; }
+    /// <summary>1w29: lý do khi số tiền nộp khác số tiền AI đọc (luồng một hóa đơn).</summary>
+    public string? AmountEditReason { get; set; }
     public List<IFormFile>? TransferFiles { get; set; }
     public List<IFormFile>? InvoiceFiles { get; set; }
     /// <summary>Ai nhận tiền.</summary>
@@ -463,6 +478,9 @@ public class WigoInvoiceInput
     public decimal? Subtotal { get; set; }
     public decimal? DiscountAmount { get; set; }
     public string? DiscountNote { get; set; }
+    /// <summary>1w29: các dòng điều chỉnh có dấu; rỗng thì <see cref="DiscountAmount"/>/<see cref="DiscountNote"/> được quy đổi thành một dòng giảm giá.</summary>
+    public List<Wigo.Models.InvoiceAdjustment>? Adjustments { get; set; }
+    public string? AmountEditReason { get; set; }
     public List<WigoInvoiceItemInput>? Items { get; set; }
     public List<string>? EditedFields { get; set; }
 }
@@ -472,4 +490,8 @@ public class WigoInvoiceItemInput
     public string? Name { get; set; }
     public decimal? Quantity { get; set; }
     public decimal? UnitPrice { get; set; }
+    /// <summary>1w29: giảm giá riêng của món (số dương).</summary>
+    public List<Wigo.Models.InvoiceItemDiscount>? Discounts { get; set; }
+    public decimal? VatRate { get; set; }
+    public decimal? LineTotal { get; set; }
 }

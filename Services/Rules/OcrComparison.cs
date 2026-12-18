@@ -8,11 +8,12 @@ namespace Wigo.Services.Rules;
 /// <summary>Một file chứng từ trong <see cref="OcrData"/>: kết quả AI đọc (nếu bộ đệm có) theo SHA-256 do SERVER tính.</summary>
 public record OcrFileEntry(string Sha256, string Kind, string? FileName, string? ModelKey, bool Found,
     decimal? Amount = null, string? Date = null, string? Vendor = null, string? InvoiceNumber = null, int? Confidence = null,
-    decimal? Subtotal = null, decimal? DiscountAmount = null, string? DiscountNote = null);
+    decimal? Subtotal = null, decimal? DiscountAmount = null, string? DiscountNote = null,
+    decimal? AdjustmentsTotal = null);
 
 /// <summary>Giá trị AI đọc, gộp từ các file (chứng từ hóa đơn trước, rồi chứng từ chuyển khoản; lấy giá trị không rỗng đầu tiên).</summary>
 public record OcrAiValues(decimal? Amount = null, string? Date = null, string? Vendor = null, string? InvoiceNumber = null,
-    decimal? Subtotal = null, decimal? DiscountAmount = null);
+    decimal? Subtotal = null, decimal? DiscountAmount = null, decimal? AdjustmentsTotal = null);
 
 /// <summary>Một dòng đối chiếu. <c>Match</c> null = không đủ dữ liệu để so.</summary>
 public record OcrComparisonRow(string Field, string? Ai, string? Submitted, bool? Match);
@@ -20,8 +21,8 @@ public record OcrComparisonRow(string Field, string? Ai, string? Submitted, bool
 /// <summary>Nội dung cột <c>Expense.OcrData</c> (JSON, camelCase). Mô tả ở docs/co-so-du-lieu.md.</summary>
 public class OcrData
 {
-    /// <summary>1 = bản đầu (1w8); 2 = thêm tạm tính / giảm giá (1w21). Parse vẫn nhận bản 1.</summary>
-    public int Version { get; set; } = 2;
+    /// <summary>1 = bản đầu (1w8); 2 = thêm tạm tính / giảm giá (1w21); 3 = thêm tổng điều chỉnh (1w29). Parse vẫn nhận bản 1 và 2.</summary>
+    public int Version { get; set; } = 3;
     public DateTime CapturedAt { get; set; }
     public List<OcrFileEntry> Files { get; set; } = new();
     public OcrAiValues Ai { get; set; } = new();
@@ -42,7 +43,7 @@ public class OcrData
 /// </summary>
 public static class OcrComparison
 {
-    public static readonly string[] Fields = { "amount", "date", "vendor", "invoiceNumber", "discount" };
+    public static readonly string[] Fields = { "amount", "date", "vendor", "invoiceNumber", "discount", "subtotal", "adjustmentsTotal" };
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -81,7 +82,7 @@ public static class OcrComparison
     /// <summary>Dựng <see cref="OcrData"/>; trả null khi không có file nào (giao dịch nhập tay).</summary>
     public static OcrData? Build(IReadOnlyList<OcrFileEntry> files, decimal? submittedAmount, DateTime? submittedDate,
         string? submittedVendor, string? submittedInvoice, IEnumerable<string>? editedFields, DateTime nowUtc,
-        decimal? submittedDiscount = null)
+        decimal? submittedDiscount = null, decimal? submittedSubtotal = null, decimal? submittedAdjustmentsTotal = null)
     {
         if (files.Count == 0) return null;
         var data = new OcrData { CapturedAt = nowUtc, Files = files.ToList() };
@@ -92,7 +93,8 @@ public static class OcrComparison
         string? First(Func<OcrFileEntry, string?> pick) => found.Select(pick).FirstOrDefault(s => !string.IsNullOrWhiteSpace(s))?.Trim();
         var amounts = found.Where(f => f.Amount is > 0).Select(f => f.Amount!.Value).ToList();
         data.Ai = new OcrAiValues(amounts.Count > 0 ? amounts[0] : null, First(f => f.Date), First(f => f.Vendor), First(f => f.InvoiceNumber),
-            found.Select(f => f.Subtotal).FirstOrDefault(v => v is > 0), found.Select(f => f.DiscountAmount).FirstOrDefault(v => v is > 0));
+            found.Select(f => f.Subtotal).FirstOrDefault(v => v is > 0), found.Select(f => f.DiscountAmount).FirstOrDefault(v => v is > 0),
+            found.Select(f => f.AdjustmentsTotal).FirstOrDefault(v => v != null));
 
         // amount
         bool? amountMatch = amounts.Count == 0 || submittedAmount is not > 0 ? null : amounts.Contains(submittedAmount.Value);
@@ -117,6 +119,13 @@ public static class OcrComparison
         var subDiscount = submittedDiscount is > 0 ? submittedDiscount : null;
         data.Comparison.Add(new("discount", data.Ai.DiscountAmount?.ToString(CultureInfo.InvariantCulture), subDiscount?.ToString(CultureInfo.InvariantCulture),
             data.Ai.DiscountAmount == null || subDiscount == null ? null : data.Ai.DiscountAmount == subDiscount));
+        // subtotal: tạm tính in trên hóa đơn (so đúng, null khi một bên thiếu)
+        var subSubtotal = submittedSubtotal is > 0 ? submittedSubtotal : null;
+        data.Comparison.Add(new("subtotal", data.Ai.Subtotal?.ToString(CultureInfo.InvariantCulture), subSubtotal?.ToString(CultureInfo.InvariantCulture),
+            data.Ai.Subtotal == null || subSubtotal == null ? null : data.Ai.Subtotal == subSubtotal));
+        // adjustmentsTotal: tổng các dòng điều chỉnh có dấu (giảm giá, phí, thuế cộng thêm…); so đúng, null khi một bên không có dữ liệu
+        data.Comparison.Add(new("adjustmentsTotal", data.Ai.AdjustmentsTotal?.ToString(CultureInfo.InvariantCulture), submittedAdjustmentsTotal?.ToString(CultureInfo.InvariantCulture),
+            data.Ai.AdjustmentsTotal == null || submittedAdjustmentsTotal == null ? null : data.Ai.AdjustmentsTotal == submittedAdjustmentsTotal));
         return data;
     }
 

@@ -9,10 +9,10 @@
                 <tbody>
                     @foreach (var row in ocr.Comparison)
                     {
-                        var label = row.Field switch { "amount" => "Số tiền", "date" => "Ngày giao dịch", "vendor" => "Đơn vị bán", "discount" => "Giảm giá", _ => "Số hóa đơn" };
+                        var label = row.Field switch { "amount" => "Số tiền", "date" => "Ngày giao dịch", "vendor" => "Đơn vị bán", "discount" => "Giảm giá", "subtotal" => "Tạm tính", "adjustmentsTotal" => "Tổng điều chỉnh", _ => "Số hóa đơn" };
                         string Show(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : row.Field switch
                         {
-                            "amount" or "discount" => decimal.TryParse(v, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var amt) ? WigoUi.Money(amt) : v,
+                            "amount" or "discount" or "subtotal" or "adjustmentsTotal" => decimal.TryParse(v, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var amt) ? WigoUi.Money(amt) : v,
                             "date" => Wigo.Services.Rules.OcrComparison.ParseDate(v)?.ToString("dd/MM/yyyy") ?? v,
                             _ => v,
                         };

@@ -152,12 +152,12 @@ Mỗi dòng là một giao dịch Thu hoặc Chi (hiển thị là "khoản thu"
 **Dạng JSON của `Expense.OcrData`** (camelCase, `Services/Rules/OcrComparison.cs`): server tự băm SHA-256 từng file chứng từ rồi tra `OcrCacheEntries` (bản MỚI NHẤT, bất kể model), không bao giờ lấy số liệu AI từ trình duyệt.
 
 ```json
-{ "version": 2, "capturedAt": "2026-12-16T03:00:00Z",
+{ "version": 3, "capturedAt": "2026-12-16T03:00:00Z",
   "files": [ { "sha256": "...", "kind": "invoice|transfer", "fileName": "...", "modelKey": "...", "found": true,
                "amount": 307000, "date": "2026-12-01", "vendor": "...", "invoiceNumber": "...", "confidence": 85,
-               "subtotal": 341000, "discountAmount": 34000, "discountNote": "Giảm 10%" } ],
-  "ai": { "amount": 307000, "date": "2026-12-01", "vendor": "...", "invoiceNumber": "...", "subtotal": 341000, "discountAmount": 34000 },
-  "comparison": [ { "field": "amount|date|vendor|invoiceNumber|discount", "ai": "307000", "submitted": "307000", "match": true } ],
+               "subtotal": 341000, "discountAmount": 34000, "discountNote": "Giảm 10%", "adjustmentsTotal": -34000 } ],
+  "ai": { "amount": 307000, "date": "2026-12-01", "vendor": "...", "invoiceNumber": "...", "subtotal": 341000, "discountAmount": 34000, "adjustmentsTotal": -34000 },
+  "comparison": [ { "field": "amount|date|vendor|invoiceNumber|discount|subtotal|adjustmentsTotal", "ai": "307000", "submitted": "307000", "match": true } ],
   "userEditedFields": [ "amount" ] }
 ```
 
@@ -165,6 +165,7 @@ Mỗi dòng là một giao dịch Thu hoặc Chi (hiển thị là "khoản thu"
 - `confidence` là độ tin cậy của số tiền. `ai.*` là giá trị không rỗng đầu tiên theo thứ tự file hóa đơn trước, file chuyển khoản sau.
 - `match`: `true`/`false`/`null` (null = thiếu dữ liệu một phía). Quy tắc ở [luong-nghiep-vu.md](luong-nghiep-vu.md#đối-chiếu-với-ai).
 - `version` 2 (1w21) thêm `subtotal`, `discountAmount`, `discountNote` ở mỗi file, `ai.subtotal`, `ai.discountAmount` và dòng so sánh `discount`; bản 1 vẫn đọc được (các trường mới rỗng, không có dòng `discount`).
+- `version` 3 (1w29) thêm `adjustmentsTotal` ở mỗi file và ở `ai` (tổng có dấu các dòng điều chỉnh AI đọc, trừ VAT đã gồm trong giá) cùng hai dòng so sánh `subtotal` (tạm tính in trên hóa đơn, thiếu thì tổng thành tiền các món) và `adjustmentsTotal` (so đúng với tổng các dòng điều chỉnh người nộp ghi); bản 1, 2 vẫn đọc được. `discount` vẫn được giữ cho dữ liệu cũ.
 - `userEditedFields`: trường AI đã điền mà người nộp sửa lại (do JS ở form gửi lên), chỉ để hiển thị, không tạo cảnh báo.
 
 ### ExpenseInvoices (`ExpenseInvoice`)
@@ -184,11 +185,32 @@ Hóa đơn của một giao dịch (1w23). FK `ExpenseId` tới `Expenses` (casc
 | `InvoiceSymbol` | nvarchar(20) | có | Ký hiệu hóa đơn. |
 | `InvoiceNumber` | nvarchar(100) | có | Số hóa đơn. |
 | `InvoiceDate` | datetime2 | có | Ngày trên hóa đơn, giờ Việt Nam. |
-| `ItemsJson` | nvarchar(max) | có | Cùng dạng `Expenses.ItemsJson`. |
-| `Subtotal`, `DiscountAmount` | decimal(18,2) | có | Tạm tính, giảm giá (dương). |
-| `DiscountNote` | nvarchar(200) | có | Mô tả giảm giá. |
+| `ItemsJson` | nvarchar(max) | có | Cùng dạng `Expenses.ItemsJson`; từ 1w29 mỗi món có thêm `discounts`, `vatRate`, `lineTotal` (xem dưới bảng). |
+| `Subtotal` | decimal(18,2) | có | Tạm tính in trên hóa đơn (dương). |
+| `DiscountAmount`, `DiscountNote` | decimal(18,2), nvarchar(200) | có | Giảm giá kiểu cũ (dương). Từ 1w29 chỉ để màn hình cũ hiển thị: server vẫn ghi (= −Σ các dòng `discount` trong `AdjustmentsJson`) nhưng nguồn sự thật là `AdjustmentsJson`; sẽ bị xóa ở đợt sau. |
+| `AdjustmentsJson` | nvarchar(max) | có | 1w29: các dòng điều chỉnh tổng tiền (voucher, phí, VAT cộng thêm, làm tròn…), JSON mảng có thứ tự (xem dưới bảng). |
+| `AmountEditReason` | nvarchar(300) | có | 1w29: lý do người nộp ghi khi số tiền nộp khác số tiền AI đọc (form điền ở đợt sau); luật `ocr_mismatch` đưa lý do này vào cảnh báo. |
 | `Amount` | decimal(18,2) | | Tổng tiền đã trả của hóa đơn (dương). |
 | `OcrData` | nvarchar(max) | có | JSON đối chiếu cùng dạng `Expenses.OcrData`, chỉ dựng từ tệp của hóa đơn này. |
+
+**Dạng JSON hóa đơn tổng quát (1w29)** (camelCase, `Services/Rules/InvoiceMath.cs`, kiểu `Models/InvoiceAdjustment.cs`):
+
+```json
+// ItemsJson: mảng món; discounts / vatRate / lineTotal đều tùy chọn (JSON cũ chỉ { name, quantity, unitPrice } vẫn hợp lệ)
+[ { "name": "Áo", "quantity": 2, "unitPrice": 100000,
+    "discounts": [ { "label": "Giảm 10.000", "amount": 10000 } ], "vatRate": 8, "lineTotal": 190000 } ]
+// AdjustmentsJson: mảng có thứ tự
+[ { "kind": "discount", "label": "Voucher của shop", "amount": -30000 },
+  { "kind": "fee",      "label": "Phí dịch vụ 5%",    "amount": 50000, "rate": 5 },
+  { "kind": "tax",      "label": "VAT 8%",            "amount": 84000, "rate": 8, "included": false },
+  { "kind": "other",    "label": "Làm tròn",          "amount": -200 } ]
+```
+
+- Món: `discounts[].amount` là độ lớn DƯƠNG, trừ khỏi món. `lineTotal` là thành tiền in trên hóa đơn sau giảm giá của món; thiếu thì tự tính = số lượng × đơn giá − Σ giảm giá. `vatRate` (phần trăm) chỉ để thông tin.
+- `kind` lưu chữ thường: `discount` | `fee` | `tax` | `other` (loại lạ → `other`). `amount` CÓ DẤU theo ảnh hưởng lên tổng: giảm giá ≤ 0, phí ≥ 0, thuế ≥ 0, `other` tùy ý; server KHÔNG tự đổi dấu mà để luật `items_mismatch` báo sai dấu. `rate` là phần trăm in trên dòng (5 = 5%).
+- `included` chỉ có nghĩa với `tax`: `true` = VAT đã nằm trong giá, dòng chỉ để thông tin và KHÔNG cộng vào tổng; `false` = VAT in riêng và được cộng thêm. Thiếu coi là `true` (mặc định: giá đã gồm VAT trừ khi hóa đơn ghi VAT cộng thêm).
+- Công thức: tổng dự kiến = Σ thành tiền các món + Σ `amount` các dòng (trừ `tax` có `included` ≠ false). Server làm sạch dòng nhận vào (`InvoiceMath.Sanitize`): nhãn cắt 100 ký tự, số tiền làm tròn đồng, bỏ dòng 0 (trừ thuế đã gồm), tối đa 30 dòng.
+- Tương thích: hóa đơn chưa có `AdjustmentsJson` mà có `DiscountAmount` > 0 được đọc như một dòng `discount` (nhãn = `DiscountNote` hoặc "Giảm giá", số âm); lần gửi chỉ có giảm giá kiểu cũ cũng được quy đổi như vậy.
 
 ### ExpenseTransfers (`ExpenseTransfer`)
 
@@ -357,6 +379,7 @@ Cấu hình khác: `Projects.Organization` có default `Nhóm Nắng Ấm`, `Pro
 | `20261117180306_AddWigoUiFields` | Các cột của giao diện WIGO trên `Projects` và `Expenses`; tạo `BudgetCategories`, `FundingSources`. |
 | `20261117184928_AddTraceAccessAlerts` | `Projects.ApprovalThreshold`, các cột truy vết trên `Expenses` (`NoEvidence`, `RecipientName`, `ReviewedAt`, `SubmitterIp`, ...); tạo `AuditLogs`, `LeadNotifications`, `OrganizationProfiles`, `ProjectMembers`. |
 | `20261216181403_AddExpenseInvoices` | 1w23: tạo `ExpenseInvoices`, `ExpenseTransfers`; thêm `Expenses.DateFrom/DateTo` và index `(ProjectId, DateTo)`. Chuyển dữ liệu: mỗi giao dịch KHÔNG thuộc dạng (`NoEvidence`=1 và không có `EvidenceUrls`) thành đúng một hóa đơn `SortOrder` 0 chép từ cột cũ (`Amount` = giá trị tuyệt đối, `InvoiceDate` = `TransactionDate`, `FileUrl` null vì không biết tệp cũ thuộc hóa đơn nào; tệp cũ vẫn ở `EvidenceUrls` và hiện ở mục "Chứng từ gốc"); không tạo dòng chuyển khoản; `DateFrom` = `DateTo` = `TransactionDate`, thiếu thì ngày nộp cộng 7 giờ. `Down` xóa bảng/cột/index mới, cột cũ còn nguyên nên không mất dữ liệu. |
+| `20261218115300_GeneralInvoiceAdjustments` | 1w29: thêm `ExpenseInvoices.AdjustmentsJson` (nvarchar(max)) và `AmountEditReason` (nvarchar(300)), cả hai cho phép null. Chuyển dữ liệu: mỗi hóa đơn có `DiscountAmount` > 0 và `AdjustmentsJson` null được ghi một dòng `discount` (nhãn = `DiscountNote` đã cắt khoảng trắng hoặc "Giảm giá", `STRING_ESCAPE` cho JSON, số tiền âm). Các cột giảm giá cũ giữ nguyên. `Down` xóa hai cột mới. |
 
 Thêm migration mới và lệnh áp dụng thủ công xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#migration).
 

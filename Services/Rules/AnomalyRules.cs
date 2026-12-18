@@ -97,14 +97,18 @@ public static class AnomalyRules
                     $"Chứng từ trùng file với giao dịch {string.Join(", ", sameFile.Take(3).Select(o => o.Code))}{(sameFile.Count > 3 ? $" và {sameFile.Count - 3} giao dịch khác" : "")}.", "high"));
         }
 
-        // 2c. Số tiền người nộp ghi khác số tiền AI đọc từ chứng từ, theo từng hóa đơn (ngày/đơn vị/số hóa đơn lệch chỉ tô đậm ở trang chi tiết)
+        // 2c. Số tiền người nộp ghi khác số tiền AI đọc từ chứng từ, theo từng hóa đơn, kèm lý do sửa người nộp ghi (1w29)
+        // (ngày/đơn vị/số hóa đơn lệch chỉ tô đậm ở trang chi tiết)
         for (var i = 0; i < invoices.Count; i++)
         {
             var amountRow = invoices[i].Ocr?.Row("amount");
             if (amountRow is { Match: false } && decimal.TryParse(amountRow.Ai, NumberStyles.Number, CultureInfo.InvariantCulture, out var aiAmount)
                 && decimal.TryParse(amountRow.Submitted, NumberStyles.Number, CultureInfo.InvariantCulture, out var submittedAmount))
+            {
+                var reason = string.IsNullOrWhiteSpace(invoices[i].AmountEditReason) ? "không ghi lý do" : invoices[i].AmountEditReason!.Trim();
                 flags.Add(new("ocr_mismatch", "Số tiền khác AI đọc",
-                    $"{Pre(i)}Người nộp ghi {M(submittedAmount)}, AI đọc {M(aiAmount)} trên chứng từ.", "high"));
+                    $"{Pre(i)}Người nộp ghi {M(submittedAmount)}, AI đọc {M(aiAmount)} trên chứng từ. Lý do sửa: “{reason}”.", "high"));
+            }
         }
 
         // 2c-bis. Tổng ảnh chuyển khoản ≠ số tiền giao dịch (chỉ cảnh báo, không chặn). Chỉ so khi có ảnh chuyển khoản và MỌI ảnh đã đọc được số tiền.
@@ -122,24 +126,14 @@ public static class AnomalyRules
         else if (target.Invoices.Count == 0 && OcrComparison.EvidenceAmountConflict(target.Ocr) is { } conflict)
             flags.Add(new("evidence_amount_mismatch", "Chứng từ lệch số tiền nhau", conflict, "medium"));
 
-        // 2d. Tổng các món trừ giảm giá không khớp số tiền hóa đơn (so đúng, không dung sai), theo từng hóa đơn
+        // 2d. Số liệu hóa đơn không khớp (1w29): món (kể cả giảm giá riêng từng món), tạm tính, các dòng điều chỉnh (giảm giá, phí, VAT cộng thêm, làm tròn…)
+        // và số tiền hóa đơn; chi tiết phép tính ở InvoiceMath.Check. Mỗi hóa đơn tối đa một cảnh báo, ghép các phát hiện.
         for (var i = 0; i < invoices.Count; i++)
         {
             var inv = invoices[i];
-            var discount = inv.DiscountAmount ?? 0;
-            // Nhánh món: đơn giá ở form là thành tiền làm tròn / số lượng, nên cho dung sai 1₫ mỗi đơn vị (tối đa 1.000₫);
-            // bỏ qua khi mọi món đều đơn giá 0 (chỉ nhập tên món, không có giá).
-            if (inv.Items.Count > 0 && inv.Items.Any(x => x.UnitPrice != 0))
-            {
-                var itemsSum = inv.Items.Sum(x => x.Total);
-                var tolerance = Math.Min(1000m, inv.Items.Sum(x => (decimal)Math.Abs(x.Quantity)));
-                if (Math.Abs(itemsSum - discount - inv.Amount) > tolerance)
-                    flags.Add(new("items_mismatch", "Tổng món không khớp",
-                        $"{Pre(i)}Tổng các món {M(itemsSum)}{(discount > 0 ? $" trừ giảm giá {M(discount)}" : "")} = {M(itemsSum - discount)}, nhưng số tiền ghi là {M(inv.Amount)} (lệch {M(Math.Abs(itemsSum - discount - inv.Amount))}).", "medium"));
-            }
-            else if (inv.Items.Count == 0 && inv.Subtotal is > 0 && inv.Subtotal.Value - discount != inv.Amount)
-                flags.Add(new("items_mismatch", "Tổng món không khớp",
-                    $"{Pre(i)}Tạm tính {M(inv.Subtotal.Value)}{(discount > 0 ? $" trừ giảm giá {M(discount)}" : "")} = {M(inv.Subtotal.Value - discount)}, nhưng số tiền ghi là {M(inv.Amount)} (lệch {M(Math.Abs(inv.Subtotal.Value - discount - inv.Amount))}).", "medium"));
+            var findings = InvoiceMath.Check(inv.Items, inv.Adjustments, inv.Subtotal, inv.Amount);
+            if (findings.Count > 0)
+                flags.Add(new("items_mismatch", "Tổng món không khớp", Pre(i) + string.Join(" ", findings.Select(f => f.Message)), "medium"));
         }
 
         if (!target.IsIncome)
