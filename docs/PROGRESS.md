@@ -2,7 +2,7 @@
 
 ## Bàn giao (đọc đầu tiên — cập nhật cuối MỖI phiên, tối đa khoảng 25 dòng)
 
-**Cập nhật lần cuối:** 17/12/2026 (xong 1w23: giao dịch nhiều hóa đơn, cả 3 đợt).
+**Cập nhật lần cuối:** 18/12/2026 (xong 1w29 đợt 2: form nộp hóa đơn tổng quát).
 
 **Đang ở đâu**
 - Mã nguồn ở repo `quynhtruong3001/wigo` (nhánh `master`), push `master` tự deploy. Nhánh `dev` đã merge vào `master` và deploy production ngày 18/12 (commit 9775671); từ đây merge = deploy, phải hỏi người dùng.
@@ -13,12 +13,12 @@
 - Tài liệu dự án: `docs/*.md`, mục lục ở [notes/README.md](notes/README.md); ghi chú quyền riêng tư AI ở [notes/quyen-rieng-tu-ai-ocr.md](notes/quyen-rieng-tu-ai-ocr.md).
 
 **Việc kế tiếp**
-- 1w29 (hóa đơn tổng quát) đang làm trên `dev`, CHỈ LOCAL, người dùng dặn KHÔNG merge `master` tới khi họ bảo. Đợt 1 xong 18/12 (server: `ExpenseInvoice.AdjustmentsJson` + `AmountEditReason`, migration `GeneralInvoiceAdjustments`, `Services/Rules/InvoiceMath.cs`, OCR đọc điều chỉnh/giảm món/VAT, `ocr_mismatch` kèm lý do sửa). Đợt kế: (2) form nộp: cột đơn giá, giảm món, danh sách điều chỉnh, dòng vàng "Khác số đọc từ ảnh" + nút dùng lại, bắt nhập lý do khi tổng khác OCR; (3) trang duyệt, Excel/PDF, cổng, chatbot hiện điều chỉnh, rồi xóa cột `Subtotal`/`DiscountAmount`/`DiscountNote` trên `ExpenseInvoices`; (4) bộ ảnh mẫu tự tạo + chấm điểm trong `/OcrLab`. Người làm: Sonnet 5.5.
+- 1w29 (hóa đơn tổng quát) đang làm trên `dev`, CHỈ LOCAL, người dùng dặn KHÔNG merge `master` tới khi họ bảo. Đợt 1 (server) và đợt 2 (form nộp: bảng món đủ cột, danh sách điều chỉnh, tóm tắt phép tính, dòng vàng "Khác số đọc từ ảnh" + "Dùng lại", ô lý do sửa CHỈ cảnh báo) xong 18/12. Đợt kế: (3) trang duyệt, Excel/PDF, cổng, chatbot hiện điều chỉnh, rồi xóa cột `Subtotal`/`DiscountAmount`/`DiscountNote` trên `ExpenseInvoices`; (4) bộ ảnh mẫu tự tạo + chấm điểm trong `/OcrLab`. Người làm: Sonnet 5.5.
 - Thứ tự sau 1w29 (đã chốt hết, xem BACKLOG): 1w1 tài khoản + thành viên dự án + 2 loại link nộp → 1w31 cổng minh bạch + quy trình che → 1w30 hoàn tiền VietQR → 1w32 nhà tài trợ.
 - **Người dùng:** thử trên site thật: giao dịch cũ hiển thị đúng, nộp giao dịch nhiều hóa đơn, `/OcrLab`; chọn model OCR mặc định.
 - Production chưa có khóa AI (OCR chạy chế độ nhập tay): điền `RouterAi:*` vào `appsettings.Production.json` (khóa Gemini của project CÓ billing nếu dùng dữ liệu thật), cập nhật secret `APPSETTINGS_PRODUCTION`, chạy lại workflow deploy.
 - **Đợt code kế tiếp do người dùng chọn:** 1w18 (chốt hướng gói) rồi 1w1, hoặc 1w14; 1w25 khi cần. Xem [BACKLOG.md](BACKLOG.md).
-- Dữ liệu thử trong `WigoDev`: giao dịch 10–13 (13 = 2 hóa đơn + 1 chuyển khoản, 300.000, đã duyệt).
+- Dữ liệu thử trong `WigoDev`: giao dịch 10–13 (13 = 2 hóa đơn + 1 chuyển khoản, 300.000, đã duyệt); UII-1013 (1w29 đợt 2: 2 món, giảm món, voucher, phí, VAT riêng, làm tròn, có lý do sửa, chờ duyệt). Thành viên thử local: SĐT `0901234567`.
 - Nhập bằng giọng nói đang tạm ẩn; cách bật lại ở [kien-truc.md](kien-truc.md#wigo-voicejs).
 
 **Việc chặn trước một mốc**

@@ -303,7 +303,7 @@
         extra = extra || {};
         return '<div class="space-y-1.5' + (extra.wide ? ' sm:col-span-2 lg:col-span-1' : '') + '" data-cfield="' + key + '"><div class="flex items-center justify-between gap-2"><label class="label">' + text +
             '</label><span data-cconf class="text-[10px] font-semibold"></span></div><input data-cf="' + key + '" class="input' + (extra.bold ? ' font-semibold' : '') + '"' +
-            (extra.ph ? ' placeholder="' + extra.ph + '"' : '') + (extra.mode ? ' inputmode="' + extra.mode + '"' : '') + (extra.max ? ' maxlength="' + extra.max + '"' : '') + ' /></div>';
+            (extra.ph ? ' placeholder="' + extra.ph + '"' : '') + (extra.mode ? ' inputmode="' + extra.mode + '"' : '') + (extra.max ? ' maxlength="' + extra.max + '"' : '') + ' /><div data-diff class="hidden"></div></div>';
     }
     function actBtn(act, icon, text, cls) {
         return '<button type="button" data-act="' + act + '" class="btn btn-ghost btn-sm ' + (cls || '') + '"><i data-lucide="' + icon + '"></i> <span>' + text + '</span></button>';
@@ -327,23 +327,14 @@
                 fieldHtml('invoiceNumber', 'Số hóa đơn') + fieldHtml('date', 'Ngày hóa đơn', { ph: 'dd/mm/yyyy' }) + fieldHtml('amount', 'Tổng tiền', { bold: true, ph: '690.000₫', mode: 'numeric' }) +
             '</div>' +
             '<div data-dup class="mt-3 hidden items-start justify-between gap-3 rounded-xl bg-warning-soft p-3 text-[11px] leading-5 text-warning" role="alert"><span data-dup-text class="min-w-0 [overflow-wrap:anywhere]"></span><button type="button" data-act="dupdel" class="btn btn-outline btn-sm shrink-0"><i data-lucide="trash-2"></i> <span>Xóa thẻ thứ hai</span></button></div>' +
-            '<div data-details class="mt-4 hidden border-t pt-4">' +
-                '<div class="flex items-end justify-between"><div><label class="label">Chi tiết sản phẩm</label><p class="mt-1 text-[11px] text-muted-foreground">Bạn có thể sửa tên hoặc số lượng nếu chưa chính xác.</p></div><button type="button" data-act="additem" class="btn btn-ghost btn-sm"><i data-lucide="plus"></i> Thêm dòng</button></div>' +
-                '<div class="mt-3 overflow-hidden rounded-lg border"><div class="ui-table-wrap"><table class="ui-table"><thead class="bg-[#faf9f7]"><tr><th class="px-4">Sản phẩm</th><th class="text-right">SL</th><th class="px-4 text-right">Thành tiền</th></tr></thead><tbody data-items></tbody></table></div></div>' +
-                '<div class="mt-4 grid gap-3 sm:grid-cols-3">' +
-                    '<div class="space-y-1.5"><label class="label">Tạm tính (trước giảm giá)</label><input data-cf="subtotal" class="input" inputmode="numeric" placeholder="Không có" /></div>' +
-                    '<div class="space-y-1.5"><label class="label">Giảm giá</label><input data-cf="discount" class="input" inputmode="numeric" placeholder="Không có" /></div>' +
-                    '<div class="space-y-1.5"><label class="label">Ghi chú giảm giá</label><input data-cf="discountNote" maxlength="200" class="input" placeholder="Ví dụ: Giảm 10%" /></div>' +
-                '</div>' +
-                '<p class="mt-2 text-[11px] leading-5 text-muted-foreground">“Tổng tiền” ở trên là số cuối cùng đã trả, sau khi trừ giảm giá.</p>' +
-                '<div data-mismatch role="alert" class="mt-3 hidden items-start gap-2 rounded-xl bg-warning-soft p-3 text-[11px] leading-5 text-warning"><i data-lucide="triangle-alert" class="mt-0.5 size-[15px] shrink-0"></i><span class="min-w-0 [overflow-wrap:anywhere]"></span></div>' +
-            '</div>';
+            summaryHtml() +
+            '<div data-details class="mt-4 hidden border-t pt-4">' + itemsHtml() + adjustmentsHtml() + '</div>';
         card.el = art;
         art.querySelector('[data-name]').textContent = short(card.file.name);
         art.querySelector('[data-name]').title = card.file.name;
         fillThumb(card);
         $('invoiceCards').appendChild(art);
-        addItemRow(card, { name: '', quantity: 1, unitPrice: 0 });
+        addItemRow(card, {});
         return art;
     }
     function fillThumb(it) {
@@ -431,14 +422,16 @@
         }
     }
     function setPlain(card, key, value) { var i = cardInput(card, key); if (i) i.value = value || ''; }
+    function markAi(card, key, value) { var i = cardInput(card, key); if (i && value) i.dataset.aiValue = String(value).trim(); } // giá trị AI đọc được (dù độ tin cậy thấp) để so với số người nộp sửa
 
     function resetCardFields(card) {
-        card.el.querySelectorAll('input[data-cf]').forEach(function (i) { i.value = ''; i.dataset.aiValue = ''; i.classList.remove('border-[#dcb55f]'); });
+        card.el.querySelectorAll('input[data-cf], textarea[data-cf]').forEach(function (i) { i.value = ''; i.dataset.aiValue = ''; i.classList.remove('border-[#dcb55f]'); });
         card.el.querySelectorAll('[data-cconfirm]').forEach(function (x) { x.remove(); });
         card.el.querySelectorAll('[data-cconf]').forEach(function (x) { x.textContent = ''; });
         card.confirmed = {}; card.ai = {}; card.desc = '';
-        card.el.querySelector('[data-items]').innerHTML = '';
-        addItemRow(card, { name: '', quantity: 1, unitPrice: 0 });
+        card.printedSubtotal = 0; card.ocrTotal = 0; card.aiAdjTotal = 0;
+        fillItems(card, []); fillAdjs(card, []);
+        refreshDetails(card);
     }
     function applyCardOcr(card, r, ok) {
         resetCardFields(card);
@@ -447,47 +440,269 @@
         setCardField(card, 'amount', r.totalAmount ? money(r.totalAmount) : '', ok ? (r.amountConfidence || 0) : 0);
         setCardField(card, 'invoiceNumber', r.invoiceNumber || '', ok ? (r.invoiceConfidence || 0) : 0);
         setPlain(card, 'taxCode', r.taxCode); setPlain(card, 'invoiceSymbol', r.invoiceSymbol);
+        markAi(card, 'vendor', r.merchantName); markAi(card, 'invoiceNumber', r.invoiceNumber); markAi(card, 'taxCode', r.taxCode); markAi(card, 'invoiceSymbol', r.invoiceSymbol);
+        if (r.totalAmount) markAi(card, 'amount', money(r.totalAmount));
+        card.ocrTotal = ok && r.totalAmount ? Number(r.totalAmount) : 0;
         card.desc = r.suggestedDescription || '';
-        var tbody = card.el.querySelector('[data-items]');
-        if ((r.items || []).length) { tbody.innerHTML = ''; r.items.forEach(function (it) { addItemRow(card, it); }); }
-        setPlain(card, 'subtotal', r.subtotal ? money(r.subtotal) : '');
-        setPlain(card, 'discount', r.discountAmount ? money(r.discountAmount) : '');
-        setPlain(card, 'discountNote', r.discountAmount ? (r.discountNote || '') : '');
-        cardInput(card, 'discount').dataset.aiValue = cardInput(card, 'discount').value;
-        refreshCardMismatch(card);
+        var items = (r.items || []).map(function (it) {
+            return { name: it.name, quantity: it.quantity, unitPrice: Number(it.unitPrice) || 0, discounts: it.discounts || [], vatRate: it.vatRate, printed: it.lineTotal };
+        });
+        var adjs = Array.isArray(r.adjustments) ? r.adjustments : legacyDiscountAdj(Number(r.discountAmount) || 0, r.discountNote);
+        if (items.length) fillItems(card, items);
+        fillAdjs(card, adjs);
+        card.printedSubtotal = r.subtotal > 0 ? Number(r.subtotal) : 0;
+        card.aiAdjTotal = adjTotal(readAdjs(card));
+        if (adjs.length || items.some(function (it) { return it.discounts.length || it.vatRate; })) openDetails(card, true);
+        refreshDetails(card);
+    }
+    function openDetails(card, open) {
+        card.open = open;
+        card.el.querySelector('[data-details]').classList.toggle('hidden', !open);
     }
 
-    function addItemRow(card, item) {
+    // ------------------------------------------------------------------ chi tiết hóa đơn: món, điều chỉnh, tóm tắt (dùng chung cho thẻ và ô cấp giao dịch cũ)
+    // Một "phạm vi" (scope) là thẻ hóa đơn hoặc `legacy` (form cũ không có thẻ). Quy tắc số khớp Services/Rules/InvoiceMath:
+    //   thành tiền món = SL × đơn giá − Σ giảm giá món; tổng dự kiến = Σ thành tiền món + Σ điều chỉnh có ảnh hưởng tổng (thuế "đã gồm" không cộng).
+    var MAX_ADJUSTMENTS = 30, MAX_ITEM_DISCOUNTS = 10;
+    var KIND_NAMES = { discount: 'Giảm giá / voucher', fee: 'Phí', tax: 'Thuế', other: 'Khác' };
+    var legacy = { legacy: true, el: null, printedSubtotal: 0, ocrTotal: 0, aiAdjTotal: 0 };
+    var CTL = 'rounded-md border border-input bg-card px-1.5 py-1 text-xs outline-none focus-visible:border-ring ';
+
+    function itemsHtml() {
+        return '<div class="flex items-end justify-between gap-2"><div><label class="label">Chi tiết sản phẩm</label><p class="mt-1 text-[11px] text-muted-foreground">Đơn giá đã gồm VAT (nếu hóa đơn không ghi khác). Thành tiền = SL × đơn giá − giảm giá món.</p></div><button type="button" data-act="additem" class="btn btn-ghost btn-sm shrink-0"><i data-lucide="plus"></i> Thêm dòng</button></div>' +
+            '<div class="mt-3 overflow-hidden rounded-lg border"><div class="ui-table-wrap"><table class="ui-table" style="min-width:680px"><thead class="bg-[#faf9f7]"><tr><th class="px-2">Tên món</th><th class="text-right">SL</th><th class="text-right">Đơn giá</th><th>Giảm giá món</th><th class="text-right">VAT %</th><th class="px-2 text-right">Thành tiền</th><th></th></tr></thead><tbody data-items></tbody></table></div></div>';
+    }
+    function adjustmentsHtml() {
+        return '<div class="mt-5"><div class="flex items-end justify-between gap-2"><div><label class="label">Điều chỉnh</label><p class="mt-1 text-[11px] text-muted-foreground">Voucher, phí dịch vụ, vận chuyển, VAT… theo thứ tự in trên hóa đơn.</p></div><button type="button" data-act="addadj" class="btn btn-ghost btn-sm shrink-0"><i data-lucide="plus"></i> Thêm điều chỉnh</button></div>' +
+            '<div data-adjs class="mt-2 space-y-2"></div></div>';
+    }
+    function summaryHtml() {
+        return '<div data-summary class="mt-4 hidden rounded-xl border border-primary/12 bg-brand-lavender/40 p-3 text-xs"></div>' +
+            '<div data-reasonbox class="mt-3 hidden rounded-xl bg-warning-soft p-3 text-[11px] leading-5 text-warning"><p data-reason-msg class="[overflow-wrap:anywhere]"></p>' +
+            '<label class="label mt-2 block">Lý do sửa số tiền</label><textarea data-cf="amountEditReason" maxlength="300" class="textarea mt-1 min-h-16 bg-card text-brand-ink" placeholder="Ví dụ: ảnh bị mờ, tôi đã đối chiếu với bản giấy"></textarea></div>';
+    }
+    function numText(v) { return typeof v === 'number' ? (v ? plainMoney(v) : '') : (v == null ? '' : String(v)); }
+    function parseRate(v) { var n = parseFloat(String(v || '').replace(',', '.')); return isFinite(n) && n >= 0 ? n : null; }
+
+    function addDiscLine(tr, d) {
+        var wrap = tr.querySelector('[data-discs]');
+        if (wrap.children.length >= MAX_ITEM_DISCOUNTS) return;
+        var div = document.createElement('div');
+        div.setAttribute('data-disc', '');
+        div.className = 'flex items-center gap-1';
+        div.innerHTML = '<input data-d="label" maxlength="100" placeholder="Nhãn" class="' + CTL + 'w-16" /><input data-d="amount" inputmode="numeric" placeholder="Số tiền" class="' + CTL + 'w-20 text-right" />' +
+            '<button type="button" data-act="deldisc" class="px-1 text-sm text-destructive" aria-label="Xóa giảm giá">×</button>';
+        div.querySelector('[data-d=label]').value = d && d.label ? d.label : '';
+        div.querySelector('[data-d=amount]').value = numText(d ? Math.abs(Number(d.amount) || 0) : '');
+        wrap.appendChild(div);
+    }
+    // item: { name, quantity, unitPrice, discounts:[{label,amount}], vatRate, printed (thành tiền in trên ảnh), edited }
+    function addItemRow(s, item) {
+        item = item || {};
         var tr = document.createElement('tr');
-        tr.innerHTML = '<td class="px-4 text-xs font-medium"><input class="w-full bg-transparent outline-none" data-item="name"></td><td class="text-right text-xs"><input class="w-12 bg-transparent text-right outline-none" data-item="quantity" inputmode="numeric"></td><td class="money px-4 text-right text-xs font-semibold"><input class="w-28 bg-transparent text-right font-semibold outline-none" data-item="total"></td>';
+        tr.innerHTML = '<td class="px-2"><input data-item="name" maxlength="200" class="' + CTL + 'w-40" /></td>' +
+            '<td><input data-item="quantity" inputmode="numeric" class="' + CTL + 'w-12 text-right" /></td>' +
+            '<td><input data-item="unitPrice" inputmode="numeric" class="' + CTL + 'w-24 text-right" /></td>' +
+            '<td class="align-top"><div data-discs class="space-y-1"></div><button type="button" data-act="adddisc" class="mt-1 text-[11px] font-semibold text-primary">+ Giảm giá</button></td>' +
+            '<td><input data-item="vatRate" inputmode="decimal" placeholder="—" class="' + CTL + 'w-14 text-right" /></td>' +
+            '<td class="px-2 text-right"><span data-line class="money text-xs font-semibold"></span><span data-printed class="block text-[10px] font-normal text-warning"></span></td>' +
+            '<td><button type="button" data-act="delitem" class="px-1 text-base text-destructive" aria-label="Xóa dòng">×</button></td>';
         tr.querySelector('[data-item=name]').value = item.name || '';
-        tr.querySelector('[data-item=quantity]').value = item.quantity || 1;
-        tr.querySelector('[data-item=total]').value = item.total !== undefined ? item.total : money((item.quantity || 1) * (item.unitPrice || 0));
-        card.el.querySelector('[data-items]').appendChild(tr);
+        tr.querySelector('[data-item=quantity]').value = numText(item.quantity == null || item.quantity === '' ? 1 : item.quantity);
+        tr.querySelector('[data-item=unitPrice]').value = numText(item.unitPrice);
+        tr.querySelector('[data-item=vatRate]').value = item.vatRate == null || item.vatRate === '' ? '' : String(item.vatRate).replace('.', ',');
+        (item.discounts || []).forEach(function (d) { addDiscLine(tr, d); });
+        tr.dataset.printed = item.printed ? String(item.printed) : '';
+        tr.dataset.edited = item.edited ? '1' : '';
+        s.el.querySelector('[data-items]').appendChild(tr);
+        updateRow(tr);
         return tr;
     }
-    function cardItems(card) {
-        var items = [];
-        card.el.querySelectorAll('[data-items] tr').forEach(function (tr) {
-            var name = tr.querySelector('[data-item=name]').value.trim();
-            var qty = Math.max(1, parseMoney(tr.querySelector('[data-item=quantity]').value));
-            var total = parseMoney(tr.querySelector('[data-item=total]').value);
-            if (name) items.push({ name: name, quantity: qty, unitPrice: Math.round(total / qty) });
+    function rowDiscounts(tr) {
+        var list = [];
+        tr.querySelectorAll('[data-disc]').forEach(function (d) {
+            var amt = parseMoney(d.querySelector('[data-d=amount]').value);
+            if (amt > 0) list.push({ label: d.querySelector('[data-d=label]').value.trim(), amount: amt });
         });
-        return items;
+        return list;
     }
-    // Cảnh báo (không chặn gửi): tổng các món trừ giảm giá lệch tổng tiền của thẻ.
-    function refreshCardMismatch(card) {
-        var box = card.el.querySelector('[data-mismatch]');
-        var sum = 0, count = 0;
-        card.el.querySelectorAll('[data-items] tr').forEach(function (tr) {
-            if (!tr.querySelector('[data-item=name]').value.trim()) return;
-            count++; sum += parseMoney(tr.querySelector('[data-item=total]').value);
+    function rowModel(tr) {
+        var qty = Math.max(1, parseMoney(tr.querySelector('[data-item=quantity]').value));
+        var price = parseMoney(tr.querySelector('[data-item=unitPrice]').value);
+        var discounts = rowDiscounts(tr);
+        var computed = qty * price - discounts.reduce(function (a, d) { return a + d.amount; }, 0);
+        var printed = tr.dataset.printed ? Number(tr.dataset.printed) : null;
+        var sendPrinted = printed != null && !tr.dataset.edited;
+        return { name: tr.querySelector('[data-item=name]').value.trim(), quantity: qty, unitPrice: price, discounts: discounts,
+            vatRate: parseRate(tr.querySelector('[data-item=vatRate]').value), lineTotal: sendPrinted ? printed : null, computed: computed, line: sendPrinted ? printed : computed };
+    }
+    function updateRow(tr) {
+        var m = rowModel(tr);
+        tr.querySelector('[data-line]').textContent = money(m.computed);
+        var hint = tr.querySelector('[data-printed]');
+        hint.textContent = m.lineTotal != null && m.lineTotal !== m.computed ? 'ảnh in ' + money(m.lineTotal) : '';
+    }
+    function readItems(s) { // chỉ các dòng có tên (giống server: dòng không tên bị bỏ)
+        var list = [];
+        s.el.querySelectorAll('[data-items] tr').forEach(function (tr) { var m = rowModel(tr); if (m.name) list.push(m); });
+        return list;
+    }
+    function itemsToJson(items) {
+        return items.map(function (m) { return { name: m.name, quantity: m.quantity, unitPrice: m.unitPrice, discounts: m.discounts, vatRate: m.vatRate, lineTotal: m.lineTotal }; });
+    }
+    function snapItems(s) {
+        var list = [];
+        s.el.querySelectorAll('[data-items] tr').forEach(function (tr) {
+            list.push({ name: tr.querySelector('[data-item=name]').value, quantity: tr.querySelector('[data-item=quantity]').value, unitPrice: tr.querySelector('[data-item=unitPrice]').value,
+                discounts: rowDiscounts(tr), vatRate: tr.querySelector('[data-item=vatRate]').value, printed: tr.dataset.printed ? Number(tr.dataset.printed) : 0, edited: !!tr.dataset.edited });
         });
-        var discount = parseMoney(cardVal(card, 'discount')), total = cardAmount(card);
-        var bad = count > 0 && total > 0 && sum - discount !== total;
-        box.classList.toggle('hidden', !bad); box.classList.toggle('flex', bad);
-        if (bad) box.querySelector('span').textContent = 'Tổng các món ' + money(sum) + (discount ? ' trừ giảm giá ' + money(discount) : '') + ' = ' + money(sum - discount) + ', khác tổng tiền ' + money(total) + '. Hãy kiểm tra lại món, giảm giá hoặc tổng tiền; vẫn có thể gửi, người phụ trách sẽ thấy cảnh báo.';
+        return list;
+    }
+    // Bản nháp cũ chỉ có { name, quantity, total }: đơn giá = thành tiền / SL.
+    function itemFromSnap(it) {
+        if (it.unitPrice !== undefined) return it;
+        var qty = Math.max(1, parseMoney(it.quantity));
+        return { name: it.name, quantity: qty, unitPrice: Math.round(parseMoney(it.total) / qty) };
+    }
+    function fillItems(s, list) {
+        s.el.querySelector('[data-items]').innerHTML = '';
+        (list || []).forEach(function (it) { addItemRow(s, itemFromSnap(it)); });
+        if (!s.el.querySelector('[data-items] tr')) addItemRow(s, {});
+    }
+
+    // adj: { kind, label, amount (có dấu), rate, included }
+    function addAdjRow(s, a) {
+        var wrap = s.el.querySelector('[data-adjs]');
+        if (wrap.children.length >= MAX_ADJUSTMENTS) { toast('Quá số dòng cho phép', 'Mỗi hóa đơn tối đa ' + MAX_ADJUSTMENTS + ' dòng điều chỉnh.'); return null; }
+        a = a || { kind: 'discount' };
+        var kind = KIND_NAMES[a.kind] ? a.kind : 'other';
+        var div = document.createElement('div');
+        div.setAttribute('data-adj', '');
+        div.className = 'flex flex-wrap items-center gap-2 rounded-xl border border-primary/10 bg-card p-2';
+        div.innerHTML = '<select data-a="kind" class="' + CTL + 'h-8">' + Object.keys(KIND_NAMES).map(function (k) { return '<option value="' + k + '">' + KIND_NAMES[k] + '</option>'; }).join('') + '</select>' +
+            '<input data-a="label" maxlength="100" placeholder="Tên (ví dụ: Voucher 20K)" class="' + CTL + 'min-w-[8rem] flex-1" />' +
+            '<select data-a="sign" class="' + CTL + 'hidden h-8" aria-label="Dấu"><option value="+">+ (cộng)</option><option value="-">− (trừ)</option></select>' +
+            '<input data-a="amount" inputmode="numeric" placeholder="Số tiền" class="' + CTL + 'w-28 text-right" />' +
+            '<span data-a-tax class="hidden items-center gap-2"><input data-a="rate" inputmode="decimal" placeholder="% thuế" class="' + CTL + 'w-16 text-right" />' +
+                '<label class="flex items-center gap-1 text-[11px] text-brand-ink"><input type="checkbox" data-a="included" class="accent-primary" /> Đã gồm trong giá</label></span>' +
+            '<button type="button" data-act="deladj" class="px-1 text-base text-destructive" aria-label="Xóa điều chỉnh">×</button>';
+        div.querySelector('[data-a=kind]').value = kind;
+        div.querySelector('[data-a=label]').value = a.label || '';
+        div.querySelector('[data-a=sign]').value = (a.amount || 0) < 0 ? '-' : '+';
+        div.querySelector('[data-a=amount]').value = numText(Math.abs(Number(a.amount) || 0));
+        div.querySelector('[data-a=rate]').value = a.rate == null ? '' : String(a.rate).replace('.', ',');
+        div.querySelector('[data-a=included]').checked = a.included !== false;
+        wrap.appendChild(div);
+        syncAdjRow(div);
+        return div;
+    }
+    function syncAdjRow(div) {
+        var kind = div.querySelector('[data-a=kind]').value;
+        var tax = div.querySelector('[data-a-tax]'), sign = div.querySelector('[data-a=sign]');
+        tax.classList.toggle('hidden', kind !== 'tax'); tax.classList.toggle('flex', kind === 'tax');
+        sign.classList.toggle('hidden', kind !== 'other');
+    }
+    function adjModel(div) {
+        var kind = div.querySelector('[data-a=kind]').value;
+        var abs = parseMoney(div.querySelector('[data-a=amount]').value);
+        var amount = kind === 'discount' ? -abs : kind === 'other' && div.querySelector('[data-a=sign]').value === '-' ? -abs : abs;
+        var m = { kind: kind, label: div.querySelector('[data-a=label]').value.trim() || null, amount: amount };
+        if (kind === 'tax') { m.rate = parseRate(div.querySelector('[data-a=rate]').value); m.included = div.querySelector('[data-a=included]').checked; }
+        return m;
+    }
+    function readAdjs(s) { // dòng số tiền 0 bị bỏ
+        var list = [];
+        s.el.querySelectorAll('[data-adj]').forEach(function (div) { var m = adjModel(div); if (m.amount !== 0) list.push(m); });
+        return list;
+    }
+    function adjAffects(a) { return !(a.kind === 'tax' && a.included !== false); }
+    function adjTotal(list) { return list.filter(adjAffects).reduce(function (t, a) { return t + a.amount; }, 0); }
+    function fillAdjs(s, list) {
+        s.el.querySelector('[data-adjs]').innerHTML = '';
+        (list || []).forEach(function (a) { addAdjRow(s, a); });
+    }
+    function legacyDiscountAdj(amount, note) { return amount > 0 ? [{ kind: 'discount', label: note || 'Giảm giá', amount: -amount }] : []; }
+
+    function scopeAmount(s) { return s.legacy ? parseMoney(form.Amount.value) : cardAmount(s); }
+    function scopeOcrTotal(s) { return s.legacy ? parseMoney(form.Amount.dataset.aiValue) : (s.ocrTotal || 0); }
+    function reasonText(s) {
+        var box = s.el.querySelector('[data-reasonbox]');
+        return box.classList.contains('hidden') ? '' : s.el.querySelector('[data-cf=amountEditReason]').value.trim();
+    }
+
+    // Tóm tắt phép tính, cảnh báo lệch tổng, ô lý do sửa số tiền (chỉ cảnh báo, không chặn gửi), dòng "khác số đọc từ ảnh".
+    function refreshDetails(s) {
+        if (!s.el) return;
+        s.el.querySelectorAll('[data-items] tr').forEach(updateRow);
+        var items = readItems(s), adjs = readAdjs(s), amount = scopeAmount(s);
+        var box = s.el.querySelector('[data-summary]');
+        var base = items.length ? items.reduce(function (t, m) { return t + m.line; }, 0) : (s.printedSubtotal || 0);
+        var show = items.length > 0 || adjs.length > 0 || (s.printedSubtotal || 0) > 0;
+        box.classList.toggle('hidden', !show);
+        if (show) {
+            var expected = base + adjTotal(adjs);
+            var rows = '<div class="flex justify-between gap-3"><span class="text-muted-foreground">' + (items.length ? 'Tạm tính (tổng các món)' : 'Tạm tính in trên hóa đơn') + '</span><span class="money font-semibold">' + money(base) + '</span></div>';
+            adjs.forEach(function (a) {
+                var name = a.label || KIND_NAMES[a.kind];
+                var info = !adjAffects(a);
+                rows += '<div class="flex justify-between gap-3' + (info ? ' text-muted-foreground' : '') + '"><span class="min-w-0 [overflow-wrap:anywhere]">' + esc(name) + (a.kind === 'tax' && a.rate != null ? ' ' + esc(String(a.rate).replace('.', ',')) + '%' : '') + (info ? ' (đã gồm trong giá, không cộng)' : '') +
+                    '</span><span class="money shrink-0">' + (a.amount < 0 ? '−' : '+') + money(Math.abs(a.amount)) + '</span></div>';
+            });
+            rows += '<div class="mt-1 flex justify-between gap-3 border-t border-primary/10 pt-1 font-semibold text-brand-ink"><span>Tổng theo hóa đơn</span><span class="money">' + money(expected) + '</span></div>';
+            if (amount > 0) {
+                if (amount !== expected) rows += '<p class="mt-2 rounded-lg bg-warning-soft p-2 text-[11px] leading-5 text-warning" role="alert">Tổng tiền đã nhập ' + money(amount) + ' khác tổng theo hóa đơn ' + money(expected) + ' (lệch ' + money(Math.abs(amount - expected)) + '). Hãy kiểm tra món, giảm giá, điều chỉnh hoặc tổng tiền; vẫn có thể gửi, người phụ trách sẽ thấy cảnh báo.</p>';
+                else rows += '<p class="mt-2 text-[11px] font-semibold text-success">✓ Khớp tổng tiền đã nhập</p>';
+            }
+            box.innerHTML = rows;
+        }
+        // Lý do sửa số tiền: chỉ khi tổng tiền khác số AI đọc từ ảnh.
+        var ocr = scopeOcrTotal(s), differs = ocr > 0 && amount > 0 && amount !== ocr;
+        var rbox = s.el.querySelector('[data-reasonbox]');
+        rbox.classList.toggle('hidden', !differs);
+        if (differs) rbox.querySelector('[data-reason-msg]').textContent = 'Tổng tiền ' + money(amount) + ' khác số đọc từ ảnh (' + money(ocr) + '). Nên ghi lý do sửa để người duyệt hiểu; có thể bỏ trống.';
+        refreshDiffs(s);
+    }
+    function isEdited(input, key) {
+        var ai = (input.dataset.aiValue || '').trim();
+        if (!ai) return false;
+        return key === 'amount' ? parseMoney(input.value) !== parseMoney(ai) : input.value.trim() !== ai;
+    }
+    function refreshDiffs(s) {
+        if (s.legacy) return;
+        ['vendor', 'taxCode', 'invoiceSymbol', 'invoiceNumber', 'date', 'amount'].forEach(function (k) {
+            var wrap = s.el.querySelector('[data-cfield="' + k + '"]'), input = wrap && wrap.querySelector('[data-cf]');
+            var line = wrap && wrap.querySelector('[data-diff]');
+            if (!line) return;
+            var edited = isEdited(input, k);
+            line.className = edited ? 'mt-1 flex items-center justify-between gap-2 rounded-lg bg-warning-soft px-2 py-1 text-[11px] text-warning' : 'hidden';
+            if (edited) line.innerHTML = '<span class="min-w-0 [overflow-wrap:anywhere]">Khác số đọc từ ảnh: <strong>' + esc(input.dataset.aiValue) + '</strong></span><button type="button" data-act="restore" data-key="' + k + '" class="shrink-0 font-bold underline">Dùng lại</button>';
+            else line.innerHTML = '';
+        });
+    }
+    // Xử lý nút trong phần chi tiết; trả true nếu đã xử lý.
+    function detailAct(s, act, btn) {
+        if (act === 'additem') { var tr = addItemRow(s, {}); var n = tr.querySelector('[data-item=name]'); if (n) n.focus(); }
+        else if (act === 'delitem') { var row = btn.closest('tr'); row.remove(); if (!s.el.querySelector('[data-items] tr')) addItemRow(s, {}); }
+        else if (act === 'adddisc') { var r2 = btn.closest('tr'); addDiscLine(r2, null); r2.dataset.edited = '1'; var inp = r2.querySelector('[data-disc]:last-child [data-d=amount]'); if (inp) inp.focus(); }
+        else if (act === 'deldisc') { var r3 = btn.closest('tr'); btn.closest('[data-disc]').remove(); r3.dataset.edited = '1'; }
+        else if (act === 'addadj') { var d = addAdjRow(s, { kind: 'discount' }); if (d) d.querySelector('[data-a=label]').focus(); }
+        else if (act === 'deladj') btn.closest('[data-adj]').remove();
+        else if (act === 'restore' && !s.legacy) {
+            var input = cardInput(s, btn.getAttribute('data-key'));
+            if (input) { input.value = input.dataset.aiValue || ''; input.dispatchEvent(new Event('input', { bubbles: true })); }
+            return true;
+        } else return false;
+        refreshDetails(s);
+        if (s.legacy) refreshConfirm(); else refreshTotals();
+        if (autosaveOn) scheduleSave();
+        return true;
+    }
+    // Sửa trong phần chi tiết: đánh dấu dòng đã sửa (không gửi thành tiền in trên ảnh nữa), đổi loại điều chỉnh thì bật/tắt ô thuế và dấu.
+    function onDetailInput(t) {
+        var tr = t.closest('tr');
+        if (tr && (t.matches('[data-item=quantity], [data-item=unitPrice]') || t.closest('[data-discs]'))) tr.dataset.edited = '1';
+        var adj = t.closest('[data-adj]');
+        if (adj && t.matches('[data-a=kind]')) syncAdjRow(adj);
     }
 
     // Hai thẻ cùng số hóa đơn (và cùng MST + ký hiệu khi cả hai thẻ đều có): cảnh báo trên cả hai, kèm nút xóa thẻ thứ hai.
@@ -531,6 +746,7 @@
         $('legacyFields').classList.toggle('hidden', multi);
         $('multiSummary').classList.toggle('hidden', !multi);
         if (!multi && !manualMode && reviewShown && !legacyInit) initLegacy();
+        if (!multi) refreshDetails(legacy);
         var total = 0, dates = [];
         cards.forEach(function (c) { total += cardAmount(c); var d = parseVnDate(cardVal(c, 'date')); if (d) dates.push(d); });
         if (multi) {
@@ -658,7 +874,7 @@
         else if (act === 'toggle') {
             it.open = !it.open;
             it.el.querySelector('[data-details]').classList.toggle('hidden', !it.open);
-        } else if (act === 'additem') { addItemRow(it, { name: '', quantity: 1, unitPrice: 0 }); }
+        } else if (detailAct(it, act, btn)) { /* món, giảm giá món, điều chỉnh, "Dùng lại" */ }
         else if (act === 'dupdel') {
             var target = cards.find(function (x) { return x.id === it.dupTarget; });
             if (target) removeItem(target);
@@ -676,7 +892,8 @@
             if (cb) cb.checked = false;
         }
         if (key === 'invoiceNumber' || key === 'taxCode' || key === 'invoiceSymbol') refreshDuplicates();
-        refreshCardMismatch(card);
+        onDetailInput(t);
+        refreshDetails(card);
         refreshTotals();
     });
 
@@ -743,39 +960,21 @@
     }
 
     // ---- ô cấp giao dịch cũ (không có thẻ hóa đơn: chỉ ảnh chuyển khoản hoặc nhập tay) ----
-    function itemRow(item) {
-        var tr = document.createElement('tr');
-        tr.innerHTML = '<td class="px-4 text-xs font-medium"><input class="w-full bg-transparent outline-none" data-item="name"></td><td class="text-right text-xs"><input class="w-12 bg-transparent text-right outline-none" data-item="quantity" inputmode="numeric"></td><td class="money px-4 text-right text-xs font-semibold"><input class="w-28 bg-transparent text-right font-semibold outline-none" data-item="total"></td>';
-        tr.querySelector('[data-item=name]').value = item.name || '';
-        tr.querySelector('[data-item=quantity]').value = item.quantity || 1;
-        tr.querySelector('[data-item=total]').value = money((item.quantity || 1) * (item.unitPrice || 0));
-        $('itemRows').appendChild(tr);
-    }
-    function addItem() { itemRow({ name: '', quantity: 1, unitPrice: 0 }); }
-    function collectItems() {
-        var items = [];
-        document.querySelectorAll('#itemRows tr').forEach(function (tr) {
-            var name = tr.querySelector('[data-item=name]').value.trim();
-            var qty = Math.max(1, parseMoney(tr.querySelector('[data-item=quantity]').value));
-            var total = parseMoney(tr.querySelector('[data-item=total]').value);
-            if (name) items.push({ name: name, quantity: qty, unitPrice: Math.round(total / qty) });
+    function addItem() { addItemRow(legacy, {}); refreshDetails(legacy); }
+    function legacyRows() { return legacy.el.querySelectorAll('[data-items] tr'); }
+    function setupLegacy() {
+        legacy.el = $('legacyDetails');
+        legacy.el.innerHTML = itemsHtml() + adjustmentsHtml() + summaryHtml();
+        legacy.el.querySelector('[data-reasonbox] textarea').setAttribute('maxlength', '300');
+        addItemRow(legacy, {});
+        legacy.el.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-act]');
+            if (btn && detailAct(legacy, btn.getAttribute('data-act'), btn)) icons();
         });
-        return JSON.stringify(items);
+        legacy.el.addEventListener('input', function (e) { onDetailInput(e.target); refreshDetails(legacy); });
+        icons();
     }
-    function refreshMismatch() {
-        var box = $('itemsMismatchWarning');
-        var sum = 0, count = 0;
-        document.querySelectorAll('#itemRows tr').forEach(function (tr) {
-            if (!tr.querySelector('[data-item=name]').value.trim()) return;
-            count++; sum += parseMoney(tr.querySelector('[data-item=total]').value);
-        });
-        var discount = parseMoney(form.DiscountAmount.value), total = parseMoney(form.Amount.value);
-        var bad = count > 0 && total > 0 && sum - discount !== total;
-        box.classList.toggle('hidden', !bad); box.classList.toggle('flex', bad);
-        if (bad) box.querySelector('span').textContent = 'Tổng các món ' + money(sum) + (discount ? ' trừ giảm giá ' + money(discount) : '') + ' = ' + money(sum - discount) + ', khác tổng tiền ' + money(total) + '. Hãy kiểm tra lại món, giảm giá hoặc tổng tiền; vẫn có thể gửi, người phụ trách sẽ thấy cảnh báo.';
-    }
-    $('itemRows').addEventListener('input', refreshMismatch);
-    form.DiscountAmount.addEventListener('input', refreshMismatch);
+    setupLegacy();
 
     // Điền ô cấp giao dịch cũ từ ảnh chuyển khoản (chỉ số tiền + ngày); người nộp tự nhập nơi bán, số hóa đơn nếu cần.
     function initLegacy() {
@@ -791,8 +990,8 @@
         setField('time', '', 0);
         setField('amount', sum ? money(sum) : '', allKnown ? minConf : 0);
         setField('invoice', '', 0);
-        if (!document.querySelectorAll('#itemRows tr').length) addItem();
-        refreshMismatch();
+        if (!legacyRows().length) addItem();
+        refreshDetails(legacy);
     }
     function initReview() {
         reviewInit = true;
@@ -860,7 +1059,7 @@
         form.querySelectorAll('[data-conf]').forEach(function (x) { x.textContent = ''; });
         form.querySelectorAll('[data-field] input').forEach(function (x) { x.classList.remove('border-[#dcb55f]'); });
         if (!form.TransactionDate.value) form.TransactionDate.value = todayVn();
-        if (!document.querySelectorAll('#itemRows tr').length) addItem();
+        if (!legacyRows().length) addItem();
         var sup = $('voiceSupport');
         sup.textContent = window.wigoVoice && wigoVoice.supported ? 'Giọng nói: sẵn sàng' : 'Trình duyệt chưa hỗ trợ giọng nói';
         refreshManual();
@@ -934,7 +1133,7 @@
     form.Vendor.addEventListener('input', function () { if (!recipientTouched && type() === 'chi' && !useCards()) form.RecipientName.value = form.Vendor.value; });
     $('noEvidenceReason').addEventListener('input', refreshManual);
     $('purpose').addEventListener('input', function () { if (manualMode) refreshManual(); });
-    form.Amount.addEventListener('input', function () { refreshConfirm(); refreshMismatch(); refreshTotals(); });
+    form.Amount.addEventListener('input', function () { refreshConfirm(); refreshDetails(legacy); refreshTotals(); });
     form.Category.addEventListener('input', function () { if (manualMode) refreshManual(); else refreshBudget(); });
 
     function help(force) {
@@ -948,17 +1147,18 @@
     function buildInvoicesJson() {
         return JSON.stringify(cards.map(function (c) {
             var edited = [];
-            [['amount', 'amount'], ['date', 'date'], ['vendor', 'vendor'], ['invoiceNumber', 'invoiceNumber'], ['discount', 'discount']].forEach(function (p) {
+            [['amount', 'amount'], ['date', 'date'], ['vendor', 'vendor'], ['invoiceNumber', 'invoiceNumber']].forEach(function (p) {
                 var el = cardInput(c, p[0]);
-                if (el && el.dataset.aiValue && el.value.trim() !== el.dataset.aiValue.trim()) edited.push(p[1]);
+                if (el && isEdited(el, p[0])) edited.push(p[1]);
             });
+            var adjs = readAdjs(c);
+            if (c.ocrTotal > 0 && adjTotal(adjs) !== (c.aiAdjTotal || 0)) edited.push('adjustmentsTotal');
             var dt = parseVnDate(cardVal(c, 'date'));
-            var sub = parseMoney(cardVal(c, 'subtotal')), disc = parseMoney(cardVal(c, 'discount'));
             return {
                 sha256: c.hash, vendor: cardVal(c, 'vendor'), taxCode: cardVal(c, 'taxCode'), invoiceSymbol: cardVal(c, 'invoiceSymbol'),
                 invoiceNumber: cardVal(c, 'invoiceNumber'), invoiceDate: dt ? isoDate(dt) : '', amount: cardAmount(c),
-                subtotal: sub || null, discountAmount: disc || null, discountNote: cardVal(c, 'discountNote'),
-                items: cardItems(c), editedFields: edited
+                subtotal: c.printedSubtotal || null, // chỉ số tạm tính AI đọc từ ảnh, giữ nguyên để server đối chiếu
+                items: itemsToJson(readItems(c)), adjustments: adjs, amountEditReason: reasonText(c), editedFields: edited
             };
         }));
     }
@@ -982,14 +1182,17 @@
             if (ld && isFuture(ld)) { e.preventDefault(); toast('Chưa gửi được', 'Ngày giao dịch không được ở tương lai.'); return; }
         }
         autosaveOn = false; clearTimeout(saveTimer); // server chuyển ảnh nháp thành chứng từ rồi xóa nháp; không lưu thêm nữa
-        $('itemsJson').value = useCards() ? '' : collectItems();
+        var legAdjs = readAdjs(legacy);
+        $('itemsJson').value = useCards() ? '' : JSON.stringify(itemsToJson(readItems(legacy)));
+        $('adjustmentsJson').value = useCards() || !legAdjs.length ? '' : JSON.stringify(legAdjs); // rỗng = server coi như không có điều chỉnh
+        $('amountEditReason').value = useCards() ? '' : reasonText(legacy);
         $('invoicesJson').value = manualMode ? '' : buildInvoicesJson();
         // 'none' = form không còn ảnh chuyển khoản nào (chuỗi rỗng sẽ bị model binding đổi thành null, server hiểu là "form cũ, giữ hết ảnh nháp").
         $('transferHashes').value = manualMode ? '' : (transfers.length ? transfers.map(function (t) { return t.hash; }).join(',') : 'none');
         // Chỉ để hiển thị cho người duyệt (đường cũ không có thẻ): trường AI đã điền rồi bị người nộp sửa lại.
         var edited = [];
-        [['amount', 'amount'], ['date', 'date'], ['vendor', 'vendor'], ['invoice', 'invoiceNumber'], ['discount', 'discount']].forEach(function (p) {
-            var el = p[0] === 'discount' ? form.DiscountAmount : form.querySelector('[data-field="' + p[0] + '"] input');
+        [['amount', 'amount'], ['date', 'date'], ['vendor', 'vendor'], ['invoice', 'invoiceNumber']].forEach(function (p) {
+            var el = form.querySelector('[data-field="' + p[0] + '"] input');
             if (el && el.dataset.aiValue && el.value.trim() !== el.dataset.aiValue.trim()) edited.push(p[1]);
         });
         $('ocrEditedFields').value = manualMode || useCards() ? '' : edited.join(',');
@@ -997,7 +1200,7 @@
     });
 
     // ------------------------------------------------------------------ nháp trên server
-    var FIELD_NAMES = ['SubmitterName', 'PayerName', 'Activity', 'Purpose', 'Vendor', 'TransactionDate', 'TransactionTime', 'Amount', 'InvoiceNumber', 'Category', 'FundingSource', 'RecipientName', 'NoEvidenceReason', 'Subtotal', 'DiscountAmount', 'DiscountNote'];
+    var FIELD_NAMES = ['SubmitterName', 'PayerName', 'Activity', 'Purpose', 'Vendor', 'TransactionDate', 'TransactionTime', 'Amount', 'InvoiceNumber', 'Category', 'FundingSource', 'RecipientName', 'NoEvidenceReason'];
     var REVIEW_FIELDS = { vendor: 'Vendor', date: 'TransactionDate', time: 'TransactionTime', amount: 'Amount', invoice: 'InvoiceNumber', category: 'Category', funding: 'FundingSource' };
 
     function setStatus(text, isError) {
@@ -1009,27 +1212,21 @@
     }
     function snapshotCard(c) {
         var fields = {}, ai = {};
-        ['vendor', 'taxCode', 'invoiceSymbol', 'invoiceNumber', 'date', 'amount', 'subtotal', 'discount', 'discountNote'].forEach(function (k) {
+        ['vendor', 'taxCode', 'invoiceSymbol', 'invoiceNumber', 'date', 'amount'].forEach(function (k) {
             var i = cardInput(c, k); fields[k] = i ? i.value : ''; ai[k] = i ? (i.dataset.aiValue || '') : '';
         });
-        var items = [];
-        c.el.querySelectorAll('[data-items] tr').forEach(function (tr) {
-            items.push({ name: tr.querySelector('[data-item=name]').value, quantity: tr.querySelector('[data-item=quantity]').value, total: tr.querySelector('[data-item=total]').value });
-        });
-        return { hash: c.hash, state: c.state === 'done' || c.state === 'error' ? c.state : 'pending', msg: c.msg, fields: fields, ai: ai, confs: c.ai, confirmed: c.confirmed, items: items, open: !!c.open, desc: c.desc };
+        return { hash: c.hash, state: c.state === 'done' || c.state === 'error' ? c.state : 'pending', msg: c.msg, fields: fields, ai: ai, confs: c.ai, confirmed: c.confirmed,
+            items: snapItems(c), adjs: readAdjs(c), reason: cardVal(c, 'amountEditReason'), printedSubtotal: c.printedSubtotal || 0, ocrTotal: c.ocrTotal || 0, aiAdjTotal: c.aiAdjTotal || 0,
+            open: !!c.open, desc: c.desc };
     }
     function snapshot() {
         var fields = {};
         FIELD_NAMES.forEach(function (n) { fields[n] = form.elements[n] ? form.elements[n].value : ''; });
-        var items = [];
-        document.querySelectorAll('#itemRows tr').forEach(function (tr) {
-            items.push({ name: tr.querySelector('[data-item=name]').value, quantity: tr.querySelector('[data-item=quantity]').value, total: tr.querySelector('[data-item=total]').value });
-        });
         return {
             v: 2, type: type(), manual: manualMode,
             step: $('stepReview').classList.contains('hidden') ? 'submit' : 'review',
             fields: fields, commitment: $('commitment').checked,
-            items: items, discountAiValue: form.DiscountAmount.dataset.aiValue || '', confs: confs, confirmed: confirmed, recipientTouched: recipientTouched,
+            items: snapItems(legacy), legacyAdjs: readAdjs(legacy), legacyReason: legacy.el.querySelector('[data-cf=amountEditReason]').value, confs: confs, confirmed: confirmed, recipientTouched: recipientTouched,
             reviewInit: reviewInit, legacyInit: legacyInit,
             cards: cards.map(snapshotCard),
             transfers: transfers.map(function (t) { return { hash: t.hash, state: t.state === 'done' || t.state === 'error' ? t.state : 'pending', amount: t.amount, date: t.date, conf: t.conf }; })
@@ -1106,18 +1303,19 @@
                 if (lbl) lbl.remove();
             }
         });
-        ['taxCode', 'invoiceSymbol', 'subtotal', 'discount', 'discountNote'].forEach(function (k) { setPlain(card, k, f[k]); });
-        cardInput(card, 'discount').dataset.aiValue = ai.discount || '';
-        var tbody = card.el.querySelector('[data-items]');
-        tbody.innerHTML = '';
-        (s.items || []).forEach(function (it) { addItemRow(card, { name: it.name, quantity: it.quantity, total: it.total }); });
-        if (!tbody.children.length) addItemRow(card, { name: '', quantity: 1, unitPrice: 0 });
+        ['taxCode', 'invoiceSymbol'].forEach(function (k) { setPlain(card, k, f[k]); cardInput(card, k).dataset.aiValue = ai[k] || ''; });
+        fillItems(card, s.items);
+        // Bản nháp cũ (chưa có danh sách điều chỉnh): giảm giá cũ thành một dòng giảm giá; tạm tính cũ thành số tạm tính AI.
+        fillAdjs(card, Array.isArray(s.adjs) ? s.adjs : legacyDiscountAdj(parseMoney(f.discount), f.discountNote));
+        card.printedSubtotal = s.printedSubtotal !== undefined ? Number(s.printedSubtotal) || 0 : parseMoney(f.subtotal);
+        card.ocrTotal = s.ocrTotal !== undefined ? Number(s.ocrTotal) || 0 : parseMoney(ai.amount);
+        card.aiAdjTotal = Array.isArray(s.adjs) ? Number(s.aiAdjTotal) || 0 : -parseMoney(ai.discount);
+        setPlain(card, 'amountEditReason', s.reason);
         card.desc = s.desc || '';
-        card.open = !!s.open;
-        card.el.querySelector('[data-details]').classList.toggle('hidden', !card.open);
+        openDetails(card, !!s.open);
         card.state = s.state === 'error' ? 'error' : 'done';
         card.msg = s.state === 'error' ? (s.msg || '') : '';
-        refreshCardMismatch(card);
+        refreshDetails(card);
     }
 
     async function restore() {
@@ -1174,17 +1372,15 @@
             transfers.forEach(function (t) { $('transferList').appendChild(t.el); });
 
             var saved = st.confirmed || {};
-            $('itemRows').innerHTML = '';
-            (st.items || []).forEach(function (it) {
-                itemRow({ name: it.name, quantity: 1, unitPrice: 0 });
-                var tr = document.querySelector('#itemRows tr:last-child');
-                tr.querySelector('[data-item=quantity]').value = it.quantity; tr.querySelector('[data-item=total]').value = it.total;
-            });
+            fillItems(legacy, st.items);
+            // Bản nháp cũ lưu giảm giá ở ô DiscountAmount / DiscountNote: đổi thành một dòng điều chỉnh giảm giá.
+            fillAdjs(legacy, Array.isArray(st.legacyAdjs) ? st.legacyAdjs : legacyDiscountAdj(parseMoney(fields.DiscountAmount), fields.DiscountNote));
+            legacy.el.querySelector('[data-cf=amountEditReason]').value = st.legacyReason || '';
             reviewInit = !!st.reviewInit || st.step === 'review';
             if (st.step === 'review') {
                 if (st.manual) {
                     setMode(true);
-                    if (!document.querySelectorAll('#itemRows tr').length) addItem();
+                    if (!legacyRows().length) addItem();
                     refreshManual();
                     showReview();
                 } else {
@@ -1195,14 +1391,13 @@
                         var box = form.querySelector('[data-field="' + k + '"] [data-confirm] input');
                         if (box) box.checked = !!saved[k];
                     });
-                    if (!document.querySelectorAll('#itemRows tr').length) addItem();
+                    if (!legacyRows().length) addItem();
                     setMode(false);
                     afterListChange();
                     showReview();
                 }
             }
-            form.DiscountAmount.dataset.aiValue = st.discountAiValue || '';
-            refreshMismatch();
+            refreshDetails(legacy);
             afterListChange();
             icons();
             autosaveOn = true;
