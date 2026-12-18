@@ -173,11 +173,45 @@ public static class LedgerQuery
             return new LedgerAnswer($"{source.Name} tài trợ {M(fs.Amount)}; đã sử dụng {M(g.Total)} qua {g.Count} khoản, còn {M(fs.Amount - g.Total)}.{scopeNote}", new[] { g }, suggestions);
         }
 
+        // Nhãn điều chỉnh (1w29 đợt 3), sau các thực thể có tên (số HĐ, người bán, nguồn, hạng mục). key = nhãn bỏ số, %, dấu câu.
+        // Khớp khi: câu hỏi chứa nguyên key (từ 3 ký tự), hoặc một đoạn ≥2 từ liên tiếp không phải từ dừng của câu hỏi nằm trong key,
+        // hoặc một từ không phải từ dừng dài ≥5 ký tự của câu hỏi bằng một từ của key ("voucher").
+        var qSeq = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        static string AdjHintLabel(Wigo.Models.InvoiceAdjustment a) => Regex.Replace(Regex.Replace(AdjLabel(a), @"\b\d+([.,]\d+)?\s*%", " "), @"\s+", " ").Trim();
+        static string AdjKey(Wigo.Models.InvoiceAdjustment a) => Regex.Replace(Regex.Replace(Normalize(AdjLabel(a)), @"[0-9%]", " "), @"\s+", " ").Trim();
+        // Số từ của đoạn khớp (0 = không khớp): nguyên key = số từ của key, đoạn 2 từ = 2, một từ dài = 1. Dùng để so với hạng mục (khớp dài hơn thắng).
+        int AdjWords(Wigo.Models.InvoiceAdjustment a)
+        {
+            var key = AdjKey(a);
+            if (key.Length < 3) return 0;
+            if (q.Contains(key)) return key.Split(' ').Length;
+            var kw = key.Split(' ');
+            var words = 0;
+            for (var i = 0; i < qSeq.Length; i++)
+            {
+                if (qSeq[i].Length >= 5 && !Stop.Contains(qSeq[i]) && kw.Contains(qSeq[i])) words = Math.Max(words, 1);
+                if (i + 1 < qSeq.Length && !Stop.Contains(qSeq[i]) && !Stop.Contains(qSeq[i + 1]) && (" " + key + " ").Contains(" " + qSeq[i] + " " + qSeq[i + 1] + " ")) words = Math.Max(words, 2);
+            }
+            return words;
+        }
+        bool AdjMatches(Wigo.Models.InvoiceAdjustment a) => AdjWords(a) > 0;
         var categoryNames = scope.Select(e => e.Category).Concat(project.Categories.Select(c => c.Name)).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToList();
         var matched = categoryNames
             .Select(c => (Name: c, Score: Score(q, c)))
             .Where(x => x.Score > 0).OrderByDescending(x => x.Score).ToList();
-        if (matched.Count > 0)
+        var catOk = matched.Count > 0;
+        // Số từ của khớp hạng mục tốt nhất (nguyên tên = số từ của tên, khớp từng từ = số từ khớp).
+        var bestCat = catOk ? matched.Where(x => x.Score == matched[0].Score).OrderByDescending(x => x.Score >= 100 ? Normalize(x.Name).Split(' ').Length : x.Score).First() : default;
+        var catWords = !catOk ? 0 : bestCat.Score >= 100 ? Normalize(bestCat.Name).Split(' ').Length : bestCat.Score;
+        var adjHits = scope.Where(e => e.EffectiveInvoices.Any(i => i.Adjustments.Any(AdjMatches))).ToList();
+        var adjOk = adjHits.Count > 0;
+        var adjBest = adjOk ? adjHits.SelectMany(e => e.EffectiveInvoices).SelectMany(i => i.Adjustments).Where(AdjMatches).OrderByDescending(AdjWords).First() : null;
+        var adjWords = adjOk ? AdjWords(adjBest!) : 0;
+        // Gợi ý trỏ sang kết quả còn lại: đặt lên đầu, giữ các gợi ý mặc định phía sau.
+        IReadOnlyList<string> WithHint(string hint) => new[] { hint }.Concat(suggestions).ToList();
+        // Khớp dài hơn (nhiều từ hơn) thắng; bằng nhau thì hạng mục thắng. Câu hỏi có "điều chỉnh" thì ưu tiên khoản điều chỉnh.
+        var preferAdj = adjOk && (Has("dieu chinh") || q.Contains("dieu chinh"));
+        if (catOk && !preferAdj && (!adjOk || catWords >= adjWords))
         {
             var best = matched[0].Score;
             var groups = matched.Where(x => x.Score == best).Select(x => Group(x.Name, scope.Where(e => e.Category == x.Name))).ToList();
@@ -186,28 +220,10 @@ public static class LedgerQuery
                 var cat = project.Categories.FirstOrDefault(c => c.Name == g.Label);
                 return cat == null || g.IsIncome ? Line(g) : $"{Line(g)} (ngân sách {M(cat.Total)}, còn {M(Math.Max(0, cat.Total - g.Items.Where(i => i.StatusLabel == WigoUi.StatusLabel(ExpenseStatus.Recorded)).Sum(i => i.Amount)))})";
             });
-            return new LedgerAnswer(string.Join("\n", lines) + "." + scopeNote, groups, suggestions);
+            return new LedgerAnswer(string.Join("\n", lines) + "." + scopeNote, groups, adjOk ? WithHint("điều chỉnh " + AdjHintLabel(adjBest!)) : suggestions);
         }
 
-        // Nhãn điều chỉnh (1w29 đợt 3), sau các thực thể có tên (số HĐ, người bán, nguồn, hạng mục). key = nhãn bỏ số, %, dấu câu.
-        // Khớp khi: câu hỏi chứa nguyên key (từ 3 ký tự), hoặc một đoạn ≥2 từ liên tiếp không phải từ dừng của câu hỏi nằm trong key,
-        // hoặc một từ không phải từ dừng dài ≥5 ký tự của câu hỏi bằng một từ của key ("voucher").
-        var qSeq = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        bool AdjMatches(Wigo.Models.InvoiceAdjustment a)
-        {
-            var key = Regex.Replace(Regex.Replace(Normalize(AdjLabel(a)), @"[0-9%]", " "), @"\s+", " ").Trim();
-            if (key.Length < 3) return false;
-            if (q.Contains(key)) return true;
-            var kw = key.Split(' ');
-            for (var i = 0; i < qSeq.Length; i++)
-            {
-                if (qSeq[i].Length >= 5 && !Stop.Contains(qSeq[i]) && kw.Contains(qSeq[i])) return true;
-                if (i + 1 < qSeq.Length && !Stop.Contains(qSeq[i]) && !Stop.Contains(qSeq[i + 1]) && (" " + key + " ").Contains(" " + qSeq[i] + " " + qSeq[i + 1] + " ")) return true;
-            }
-            return false;
-        }
-        var adjHits = scope.Where(e => e.EffectiveInvoices.Any(i => i.Adjustments.Any(AdjMatches))).ToList();
-        if (adjHits.Count > 0)
+        if (adjOk)
         {
             var g = Group($"Khớp điều chỉnh “{question!.Trim()}”", adjHits);
             string Fmt(Wigo.Models.InvoiceAdjustment a) => $"{AdjLabel(a)} {(a.Amount < 0 ? "−" : "+")}{M(Math.Abs(a.Amount))}";
@@ -219,7 +235,7 @@ public static class LedgerQuery
             }).ToList();
             g = g with { Items = withLines };
             var matchedAdj = adjHits.SelectMany(e => e.EffectiveInvoices).SelectMany(i => i.Adjustments).Where(AdjMatches).Take(3).Select(Fmt);
-            return new LedgerAnswer($"{Line(g)}, có khoản điều chỉnh khớp: {string.Join("; ", matchedAdj)}.{scopeNote}", new[] { g }, suggestions);
+            return new LedgerAnswer($"{Line(g)}, có khoản điều chỉnh khớp: {string.Join("; ", matchedAdj)}.{scopeNote}", new[] { g }, catOk ? WithHint("hạng mục " + bestCat.Name) : suggestions);
         }
 
         // ---------- transaction titles / item names ("bánh trung thu", "poster") ----------

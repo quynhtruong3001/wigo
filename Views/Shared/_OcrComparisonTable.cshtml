@@ -1,6 +1,8 @@
 ﻿@model Wigo.Services.Rules.OcrData
 @{
     var ocr = Model;
+    // Dòng "Giảm giá" cũ bị thay bởi "Tổng điều chỉnh" khi cả hai cùng có trong dữ liệu đã lưu.
+    var hasAdjRow = ocr.Comparison.Any(r => r.Field == "adjustmentsTotal");
 }
     <div class="overflow-hidden rounded-lg border bg-card">
         <div class="ui-table-wrap">
@@ -9,6 +11,7 @@
                 <tbody>
                     @foreach (var row in ocr.Comparison)
                     {
+                        if (hasAdjRow && row.Field == "discount") { continue; }
                         var label = row.Field switch { "amount" => "Số tiền", "date" => "Ngày giao dịch", "vendor" => "Đơn vị bán", "discount" => "Giảm giá", "subtotal" => "Tạm tính", "adjustmentsTotal" => "Tổng điều chỉnh", _ => "Số hóa đơn" };
                         string Show(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : row.Field switch
                         {

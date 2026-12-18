@@ -115,10 +115,14 @@ public static class OcrComparison
         var ai = NormInvoice(data.Ai.InvoiceNumber); var si = NormInvoice(submittedInvoice);
         data.Comparison.Add(new("invoiceNumber", data.Ai.InvoiceNumber, NullIfBlank(submittedInvoice),
             ai.Length == 0 || si.Length == 0 ? null : ai == si));
-        // discount (so đúng, null khi một bên thiếu)
-        var subDiscount = submittedDiscount is > 0 ? submittedDiscount : null;
-        data.Comparison.Add(new("discount", data.Ai.DiscountAmount?.ToString(CultureInfo.InvariantCulture), subDiscount?.ToString(CultureInfo.InvariantCulture),
-            data.Ai.DiscountAmount == null || subDiscount == null ? null : data.Ai.DiscountAmount == subDiscount));
+        // discount (so đúng, null khi một bên thiếu): chỉ cho dữ liệu kiểu cũ; có dữ liệu điều chỉnh (một trong hai bên) thì dòng adjustmentsTotal thay thế.
+        var hasAdjustmentData = data.Ai.AdjustmentsTotal != null || submittedAdjustmentsTotal != null;
+        if (!hasAdjustmentData)
+        {
+            var subDiscount = submittedDiscount is > 0 ? submittedDiscount : null;
+            data.Comparison.Add(new("discount", data.Ai.DiscountAmount?.ToString(CultureInfo.InvariantCulture), subDiscount?.ToString(CultureInfo.InvariantCulture),
+                data.Ai.DiscountAmount == null || subDiscount == null ? null : data.Ai.DiscountAmount == subDiscount));
+        }
         // subtotal: tạm tính in trên hóa đơn (so đúng, null khi một bên thiếu)
         var subSubtotal = submittedSubtotal is > 0 ? submittedSubtotal : null;
         data.Comparison.Add(new("subtotal", data.Ai.Subtotal?.ToString(CultureInfo.InvariantCulture), subSubtotal?.ToString(CultureInfo.InvariantCulture),
