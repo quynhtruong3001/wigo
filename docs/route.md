@@ -33,8 +33,10 @@ Action không có attribute HTTP method nhận mọi method; cột "Method" ghi 
 | `Login` | GET | `/Account/Login` | Công khai | Form đăng nhập quản lý (email, mật khẩu). Đã đăng nhập là `FinanceLead`/`Admin` thì chuyển sang `/Projects`. |
 | `Login` | POST | `/Account/Login` | Công khai | Đăng nhập bằng `PasswordSignInAsync`; thành công thì về `returnUrl` cục bộ hoặc `/Projects`. |
 | `Logout` | Mọi | `/Account/Logout` | Công khai | Đăng xuất rồi về trang chủ. Attribute route `Account/Logout`. |
-| `Register` | GET | `/Account/Register` | Công khai | Form đăng ký tài khoản quản lý. |
-| `Register` | POST | `/Account/Register` | Công khai | Tạo tài khoản, gán role, đăng nhập luôn. |
+| `Register` | GET | `/Account/Register` | Công khai | Form đăng ký với radio chọn Trưởng tài chính / Thành viên / Nhà tài trợ. |
+| `Register` | POST | `/Account/Register` | Công khai | Chỉ nhận `Role` thuộc `FinanceLead`/`Member`/`Sponsor` (giá trị khác bị từ chối, không tạo role mới); tạo tài khoản, đăng nhập luôn, chuyển về `/Projects`, `/Expenses/Create` hoặc `/Account/SponsorWelcome` theo role. |
+| `SponsorWelcome` | GET | `/Account/SponsorWelcome` | Đã đăng nhập | Trang chờ cho nhà tài trợ (khu nhà tài trợ chưa có). |
+| `ChangePassword` | GET, POST | `/Account/ChangePassword` | Đã đăng nhập | Đổi mật khẩu (hiện tại, mới, nhập lại); bắt buộc với tài khoản `MustChangePassword`. |
 | `MemberLogin` | GET | `/Account/MemberLogin` | Công khai | Form đăng nhập bằng số điện thoại cho thành viên. Đã có role `Member` thì chuyển thẳng đến `returnUrl`. |
 | `MemberLogin` | POST | `/Account/MemberLogin` | Công khai | Chuẩn hóa số điện thoại, tạo tài khoản nếu là số mới (hỏi thêm họ tên), đăng nhập và gán role `Member`. |
 
@@ -131,9 +133,21 @@ Controller đặt `[Authorize(Roles = "FinanceLead,Admin")]`. Nhóm này là b�
 
 | Action | Method | URL | Truy cập | Mục đích |
 |---|---|---|---|---|
-| `Index` | GET | `/Reports?projectId=` | FinanceLead, Admin | Trang "Báo cáo & xuất đối soát" với nút tải Excel và PDF. |
-| `ExportExcel` | GET | `/Reports/ExportExcel?projectId=&status=&type=` | FinanceLead, Admin | Bảng kê Excel; `status` là `ExpenseStatus` (1 đến 4), `type` là `thu` hoặc `chi`. |
-| `ExportPdf` | GET | `/Reports/ExportPdf?projectId=` | FinanceLead, Admin | Sao kê PDF của dự án, gồm mọi trạng thái. |
+| `Index` | GET | `/Reports?projectId=` | FinanceLead, Admin (và có quyền với dự án) | Trang "Báo cáo & xuất đối soát" với nút tải Excel và PDF. |
+| `ExportExcel` | GET | `/Reports/ExportExcel?projectId=&status=&type=` | FinanceLead, Admin (có quyền với dự án; thiếu `projectId` chỉ Admin) | Bảng kê Excel; `status` là `ExpenseStatus` (1 đến 4), `type` là `thu` hoặc `chi`. |
+| `ExportPdf` | GET | `/Reports/ExportPdf?projectId=` | FinanceLead, Admin (có quyền với dự án; thiếu `projectId` chỉ Admin) | Sao kê PDF của dự án, gồm mọi trạng thái. |
+
+## UsersController
+
+Controller đặt `[Authorize(Roles = "Admin,SuperAdmin")]`; quy tắc chi tiết (Admin không thao tác lên Admin/SuperAdmin, không tự thao tác, luôn còn một SuperAdmin) ở `UserAdminService`, xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#quản-lý-người-dùng-users). Mọi POST kiểm token chống CSRF.
+
+| Action | Method | Route | Quyền | Tác dụng |
+|---|---|---|---|---|
+| `Index` | GET | `/Users?q=&page=` | Admin, SuperAdmin | Danh sách tài khoản (tìm, phân trang), form tạo tài khoản, 50 dòng nhật ký gần nhất. |
+| `Create` | POST | `/Users/Create` | Admin, SuperAdmin | Tạo tài khoản với mật khẩu tạm do quản trị viên nhập; `MustChangePassword = true`. |
+| `SetLocked` | POST | `/Users/SetLocked` | Admin, SuperAdmin | `id`, `locked`: khóa hoặc mở khóa. |
+| `SetPassword` | POST | `/Users/SetPassword` | Admin, SuperAdmin | `id`, `password`: đặt mật khẩu tạm mới, `MustChangePassword = true`. |
+| `ChangeRole` | POST | `/Users/ChangeRole` | Admin, SuperAdmin | `id`, `role`: đổi role hệ thống. |
 
 ## OcrLabController
 

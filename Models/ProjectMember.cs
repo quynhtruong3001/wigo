@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations;
 
 /// <summary>
 /// "Phân quyền truy cập" — per-project access, available on Free and Pro as well as Business.
-/// A project without any member rows stays open to every finance lead (behaviour before access control).
+/// Mỗi dự án luôn có ít nhất một Trưởng dự án (owner); không còn quy tắc "dự án chưa có thành viên thì mọi FinanceLead là owner" (từ 1w1).
 /// </summary>
 public class ProjectMember
 {

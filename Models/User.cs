@@ -10,6 +10,9 @@ public class User : IdentityUser
     public override string? UserName { get; set; } = string.Empty;
     [StringLength(100)]
     public string? FullName { get; set; }
+
+    /// <summary>Tài khoản do quản trị viên tạo hoặc đặt lại mật khẩu tạm: bắt buộc đổi mật khẩu ở lần đăng nhập kế tiếp.</summary>
+    public bool MustChangePassword { get; set; }
     [Required]
     [EmailAddress]
     public override string? Email { get; set; } = string.Empty;

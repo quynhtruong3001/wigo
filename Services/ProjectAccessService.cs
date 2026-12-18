@@ -11,7 +11,8 @@ namespace Wigo.Services;
 ///   owner    → everything (settings, budget, sharing, access)
 ///   approver → view + approve / request more / reject
 ///   viewer   → read only
-/// A project with no member rows behaves as before access control: every finance lead is its owner.
+/// Quyền chỉ đến từ dòng ProjectMembers (hoặc người tạo dự án); vai trò hệ thống FinanceLead KHÔNG tự cho quyền vào dự án.
+/// Admin / SuperAdmin xem được mọi dự án.
 /// </summary>
 public interface IProjectAccessService
 {
@@ -45,16 +46,15 @@ public class ProjectAccessService : IProjectAccessService
         return (await _ctx.Users.AsNoTracking().Where(u => u.Id == id).Select(u => u.Email).FirstOrDefaultAsync())?.Trim().ToLowerInvariant();
     }
 
-    private static bool IsLead(ClaimsPrincipal user) => user.IsInRole("FinanceLead") || user.IsInRole("Admin");
+    private static bool IsAdmin(ClaimsPrincipal user) => user.IsInRole("Admin") || user.IsInRole("SuperAdmin");
 
     public async Task<string?> RoleAsync(ClaimsPrincipal user, int projectId)
     {
         if (user.Identity?.IsAuthenticated != true) return null;
-        if (user.IsInRole("Admin")) return "admin";
+        if (IsAdmin(user)) return "admin";
         var project = await _ctx.Projects.AsNoTracking().Where(p => p.Id == projectId).Select(p => new { p.CreatedByUserId }).FirstOrDefaultAsync();
         if (project == null) return null;
         var members = await _ctx.ProjectMembers.AsNoTracking().Where(m => m.ProjectId == projectId).ToListAsync();
-        if (members.Count == 0) return IsLead(user) ? WigoRoles.Owner : null;
         var email = await EmailAsync(user);
         var mine = members.FirstOrDefault(m => m.Email == email);
         if (mine != null) return mine.Role;
@@ -63,15 +63,14 @@ public class ProjectAccessService : IProjectAccessService
 
     public async Task<HashSet<int>?> VisibleProjectIdsAsync(ClaimsPrincipal user)
     {
-        if (user.IsInRole("Admin")) return null;
+        if (IsAdmin(user)) return null;
         if (user.Identity?.IsAuthenticated != true) return new HashSet<int>();
         var email = await EmailAsync(user);
         var id = UserId(user);
-        var lead = IsLead(user);
         var rows = await _ctx.Projects.AsNoTracking()
-            .Select(p => new { p.Id, p.CreatedByUserId, Count = p.Members.Count, Mine = p.Members.Any(m => m.Email == email) })
+            .Select(p => new { p.Id, p.CreatedByUserId, Mine = p.Members.Any(m => m.Email == email) })
             .ToListAsync();
-        return rows.Where(r => r.Mine || (r.Count == 0 && lead) || (id != null && r.CreatedByUserId == id)).Select(r => r.Id).ToHashSet();
+        return rows.Where(r => r.Mine || (id != null && r.CreatedByUserId == id)).Select(r => r.Id).ToHashSet();
     }
 
     public async Task<List<WigoMember>> MembersAsync(int projectId) =>

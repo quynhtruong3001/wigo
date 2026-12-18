@@ -29,6 +29,12 @@
         <a href="@reportHref" class="@navBase @(onReports ? navActive : navIdle)">
             <span class="[&_svg]:h-[17px] [&_svg]:w-[17px]"><i data-lucide="chart-column"></i></span><span class="flex-1 font-medium">Báo cáo</span>
         </a>
+        @if (User.IsInRole("Admin") || User.IsInRole("SuperAdmin"))
+        {
+            <a asp-controller="Users" asp-action="Index" class="@navBase @(Model.Controller == "Users" ? navActive : navIdle)">
+                <span class="[&_svg]:h-[17px] [&_svg]:w-[17px]"><i data-lucide="users"></i></span><span class="flex-1 font-medium">Người dùng</span>
+            </a>
+        }
         @if (User.IsInRole("Admin"))
         {
             <a asp-controller="OcrLab" asp-action="Index" class="@navBase @(Model.Controller == "OcrLab" ? navActive : navIdle)">

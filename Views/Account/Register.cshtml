@@ -8,7 +8,7 @@
     <div class="text-center">
         <span class="brand-gradient mx-auto grid h-12 w-12 place-items-center rounded-2xl text-white shadow-[0_12px_26px_rgb(91_45_170/22%)]"><i data-lucide="user-plus"></i></span>
         <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink sm:text-[28px]">Tạo tài khoản WIGO</h1>
-        <p class="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">Tạo không gian quản lý cho tổ chức của bạn.</p>
+        <p class="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">Chọn vai trò của bạn để bắt đầu. Tài khoản quản trị do quản trị viên cấp.</p>
     </div>
 
     <button type="button" class="btn btn-outline btn-lg mt-7 w-full bg-white hover:bg-white" onclick="wigoToast('Chưa bật đăng ký Google', 'Hãy dùng email và mật khẩu, hoặc nhờ quản trị viên cấu hình Google.', 'neutral')"><partial name="~/Views/Account/_GoogleMark.cshtml" /> Đăng ký bằng Google</button>
@@ -20,7 +20,24 @@
         <div class="space-y-2"><label class="label" for="email">Email</label><div class="relative"><i data-lucide="mail" class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"></i><input id="email" name="Email" type="email" autocomplete="email" value="@Model.Email" placeholder="tenban@email.com" class="input pl-10" required /></div></div>
         <div class="space-y-2"><div class="flex items-center justify-between gap-3"><label class="label" for="password">Mật khẩu</label></div><div class="relative"><i data-lucide="lock-keyhole" class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"></i><input id="password" name="Password" type="password" autocomplete="new-password" placeholder="Tối thiểu 8 ký tự" class="input pl-10" minlength="8" required /></div></div>
         <input type="hidden" name="ConfirmPassword" />
-        <input type="hidden" name="Role" value="FinanceLead" />
+        <fieldset class="space-y-2">
+            <legend class="label">Bạn tham gia với vai trò</legend>
+            @{
+                var roleOptions = new[]
+                {
+                    ("FinanceLead", "Trưởng tài chính", "Tạo và quản lý dự án, duyệt thu chi."),
+                    ("Member", "Thành viên", "Nộp chứng từ chi tiêu và theo dõi giao dịch của mình."),
+                    ("Sponsor", "Nhà tài trợ", "Theo dõi dự án mà Trưởng dự án mời bạn tham gia."),
+                };
+            }
+            @foreach (var (value, label, hint) in roleOptions)
+            {
+                <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                    <input type="radio" name="Role" value="@value" checked="@(Model.Role == value)" class="mt-1" required />
+                    <span><span class="block font-medium text-brand-ink">@label</span><span class="block text-xs text-muted-foreground">@hint</span></span>
+                </label>
+            }
+        </fieldset>
     </div>
 
     <button type="submit" class="btn btn-primary btn-lg mt-6 w-full"><i data-lucide="user-plus"></i> Tạo tài khoản</button>

@@ -269,7 +269,7 @@ Nhật ký thao tác, chỉ thêm, không sửa.
 | Cột | Kiểu | Null | Ý nghĩa |
 |---|---|---|---|
 | `Id` | bigint, PK | | |
-| `ProjectId` | int | có | Dự án liên quan (không FK). Thao tác lưu logo/con dấu ghi `null`. |
+| `ProjectId` | int | có | Dự án liên quan (không FK). Thao tác lưu logo/con dấu và các thao tác tài khoản của trang Người dùng (`Action` bắt đầu bằng `account_`) ghi `null`. |
 | `ExpenseId` | int | có | Giao dịch liên quan (không FK). |
 | `Action` | nvarchar(40) | | Mã hành động. |
 | `ActorName` | nvarchar(150) | có | Tên người thực hiện. |
@@ -319,7 +319,7 @@ Bảng có trong schema (`Name`, `Format`, `GeneratedDate`, `GeneratedByUserId`,
 
 ### AspNetUsers (`User`)
 
-`User` kế thừa `IdentityUser` và thêm `FullName` (nvarchar(100), có thể null). Các cột `UserName`, `Email`, `NormalizedUserName`, `NormalizedEmail` được khai báo `[Required]` (nvarchar(256), không null). `PasswordHash`, `SecurityStamp`, `ConcurrencyStamp` cho phép null từ migration `AddFullNameAndDocumentType`; tài khoản tạo bằng số điện thoại không có mật khẩu. Các bảng `AspNetRoles`, `AspNetUserRoles`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, `AspNetRoleClaims` là bảng chuẩn của Identity.
+`User` kế thừa `IdentityUser` và thêm `FullName` (nvarchar(100), có thể null) và `MustChangePassword` (bit, mặc định 0; bật khi quản trị viên tạo tài khoản hoặc đặt mật khẩu tạm, tắt sau khi người dùng đổi mật khẩu). Các cột `UserName`, `Email`, `NormalizedUserName`, `NormalizedEmail` được khai báo `[Required]` (nvarchar(256), không null). `PasswordHash`, `SecurityStamp`, `ConcurrencyStamp` cho phép null từ migration `AddFullNameAndDocumentType`; tài khoản tạo bằng số điện thoại không có mật khẩu. Các bảng `AspNetRoles`, `AspNetUserRoles`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, `AspNetRoleClaims` là bảng chuẩn của Identity.
 
 ### ExpenseDrafts (`ExpenseDraft`)
 
@@ -380,6 +380,7 @@ Cấu hình khác: `Projects.Organization` có default `Nhóm Nắng Ấm`, `Pro
 | `20261216181403_AddExpenseInvoices` | 1w23: tạo `ExpenseInvoices`, `ExpenseTransfers`; thêm `Expenses.DateFrom/DateTo` và index `(ProjectId, DateTo)`. Chuyển dữ liệu: mỗi giao dịch KHÔNG thuộc dạng (`NoEvidence`=1 và không có `EvidenceUrls`) thành đúng một hóa đơn `SortOrder` 0 chép từ cột cũ (`Amount` = giá trị tuyệt đối, `InvoiceDate` = `TransactionDate`, `FileUrl` null vì không biết tệp cũ thuộc hóa đơn nào; tệp cũ vẫn ở `EvidenceUrls` và hiện ở mục "Chứng từ gốc"); không tạo dòng chuyển khoản; `DateFrom` = `DateTo` = `TransactionDate`, thiếu thì ngày nộp cộng 7 giờ. `Down` xóa bảng/cột/index mới, cột cũ còn nguyên nên không mất dữ liệu. |
 | `20261218115300_GeneralInvoiceAdjustments` | 1w29: thêm `ExpenseInvoices.AdjustmentsJson` (nvarchar(max)) và `AmountEditReason` (nvarchar(300)), cả hai cho phép null. Chuyển dữ liệu: mỗi hóa đơn có `DiscountAmount` > 0 và `AdjustmentsJson` null được ghi một dòng `discount` (nhãn = `DiscountNote` đã cắt khoảng trắng hoặc "Giảm giá", `STRING_ESCAPE` cho JSON, số tiền âm). Các cột giảm giá cũ giữ nguyên. `Down` xóa hai cột mới. |
 | `20261218130424_DropInvoiceDiscountColumns` | 1w29 đợt 3: xóa `ExpenseInvoices.DiscountAmount` và `DiscountNote`. Trước khi xóa, hóa đơn có `DiscountAmount` > 0 mà `AdjustmentsJson` null/rỗng được ghi một dòng `discount` (nhãn = `DiscountNote` hoặc "Giảm giá", `STRING_ESCAPE` cho JSON, số tiền âm). `Subtotal` giữ nguyên (tạm tính in trên hóa đơn). `Down` thêm lại hai cột (null, không chuyển ngược dữ liệu). |
+| `20261218142509_AccountAdmin1w1A` | 1w1 batch A: thêm `AspNetUsers.MustChangePassword`; SQL chuyển đổi gán owner (người tạo, nếu không có thì `lead@wigo.vn`, `AddedBy = "Chuyển đổi 1w1"`) cho dự án chưa có dòng `ProjectMembers` nào. |
 
 Thêm migration mới và lệnh áp dụng thủ công xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#migration).
 

@@ -28,7 +28,7 @@ public class AccountController : Controller
     [AllowAnonymous]
     public IActionResult Login(string returnUrl = "/")
     {
-        if (User.Identity?.IsAuthenticated == true && (User.IsInRole("FinanceLead") || User.IsInRole("Admin")))
+        if (User.Identity?.IsAuthenticated == true && (User.IsInRole("FinanceLead") || User.IsInRole("Admin") || User.IsInRole("SuperAdmin")))
             return RedirectToAction("Index", "Projects");
         ViewData["ReturnUrl"] = returnUrl;
         return View(new LoginViewModel { ReturnUrl = returnUrl });
@@ -48,10 +48,15 @@ public class AccountController : Controller
         if (result.Succeeded)
         {
             var signedIn = await _userManager.FindByEmailAsync(model.Email);
+            if (signedIn?.MustChangePassword == true)
+            {
+                this.Toast("Hãy đổi mật khẩu", "Bạn đang dùng mật khẩu tạm do quản trị viên đặt; đổi mật khẩu để tiếp tục.", "warning");
+                return RedirectToAction(nameof(ChangePassword));
+            }
             this.Toast("Đăng nhập thành công", $"Chào mừng {(string.IsNullOrWhiteSpace(signedIn?.FullName) ? model.Email : signedIn!.FullName)} quay lại Nhóm Nắng Ấm.");
             if (!string.IsNullOrEmpty(model.ReturnUrl) && model.ReturnUrl != "/" && Url.IsLocalUrl(model.ReturnUrl))
                 return Redirect(model.ReturnUrl);
-            return RedirectToAction("Index", "Projects");
+            return await HomeAfterSignInAsync(signedIn);
         }
 
         if (result.IsNotAllowed)
@@ -60,7 +65,7 @@ public class AccountController : Controller
         }
         else if (result.IsLockedOut)
         {
-            ModelState.AddModelError(string.Empty, "Tài khoản của bạn tạm thời bị khóa.");
+            ModelState.AddModelError(string.Empty, "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên để được mở khóa.");
         }
         else
         {
@@ -90,6 +95,9 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Register(RegisterViewModel model)
     {
+        // Allow-list: the public form may only create these roles; never trust (or create) a role from the request body.
+        if (!SystemRoles.PublicRegistration.Contains(model.Role))
+            ModelState.AddModelError(nameof(model.Role), "Vui lòng chọn một trong các vai trò: Trưởng tài chính, Thành viên hoặc Nhà tài trợ.");
         if (!ModelState.IsValid)
             return View(model);
 
@@ -104,21 +112,69 @@ public class AccountController : Controller
         var result = await _userManager.CreateAsync(user, model.Password);
         if (result.Succeeded)
         {
-            if (!await _roleManager.RoleExistsAsync(model.Role))
+            // The three roles are seeded by DbInitializer; a missing role is a configuration error, not something to create from input.
+            var roleResult = await _userManager.AddToRoleAsync(user, model.Role);
+            if (!roleResult.Succeeded)
             {
-                await _roleManager.CreateAsync(new IdentityRole(model.Role));
+                await _userManager.DeleteAsync(user);
+                foreach (var error in roleResult.Errors)
+                    ModelState.AddModelError(string.Empty, error.Description);
+                return View(model);
             }
-
-            await _userManager.AddToRoleAsync(user, model.Role);
             await _signInManager.SignInAsync(user, isPersistent: false);
-            this.Toast("Đăng ký thành công", "Tổ chức của bạn đã được tạo.");
-            return model.Role == "Member" ? RedirectToAction("Create", "Expenses") : RedirectToAction("Index", "Projects");
+            this.Toast("Đăng ký thành công", "Tài khoản của bạn đã được tạo.");
+            return await HomeAfterSignInAsync(user);
         }
 
         foreach (var error in result.Errors)
             ModelState.AddModelError(string.Empty, error.Description);
 
         return View(model);
+    }
+
+    /// <summary>Where a freshly signed-in user lands: managers → projects, members → submit page, sponsors → welcome page.</summary>
+    private async Task<IActionResult> HomeAfterSignInAsync(User? user)
+    {
+        var roles = user == null ? new List<string>() : (await _userManager.GetRolesAsync(user)).ToList();
+        if (SystemRoles.IsManager(roles)) return RedirectToAction("Index", "Projects");
+        if (roles.Contains(SystemRoles.Member)) return RedirectToAction("Create", "Expenses");
+        if (roles.Contains(SystemRoles.Sponsor)) return RedirectToAction(nameof(SponsorWelcome));
+        return RedirectToAction("Index", "Projects");
+    }
+
+    [HttpGet]
+    [Authorize]
+    public IActionResult SponsorWelcome() => View();
+
+    [HttpGet]
+    [Authorize]
+    public IActionResult ChangePassword() => View(new ChangePasswordViewModel());
+
+    [HttpPost]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
+    {
+        if (!ModelState.IsValid) return View(model);
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return RedirectToAction(nameof(Login));
+
+        var result = await _userManager.ChangePasswordAsync(user, model.CurrentPassword, model.NewPassword);
+        if (!result.Succeeded)
+        {
+            foreach (var error in result.Errors)
+                ModelState.AddModelError(string.Empty, error.Code == "PasswordMismatch" ? "Mật khẩu hiện tại không đúng." : error.Description);
+            return View(model);
+        }
+
+        if (user.MustChangePassword)
+        {
+            user.MustChangePassword = false;
+            await _userManager.UpdateAsync(user);
+        }
+        await _signInManager.RefreshSignInAsync(user);   // new cookie without the "must change password" claim
+        this.Toast("Đã đổi mật khẩu", "Mật khẩu mới đã được lưu.");
+        return await HomeAfterSignInAsync(user);
     }
 
     // ---------------------------------------------------------------- member sign-in: phone number → name (first time) → submit page
@@ -164,6 +220,20 @@ public class AccountController : Controller
         var user = await FindByPhoneAsync(phone);
         if (user != null)
         {
+            // Management rights never come with a phone number: managers sign in with email + password.
+            if (SystemRoles.IsManager(await _userManager.GetRolesAsync(user)))
+            {
+                ModelState.AddModelError(string.Empty, "Tài khoản quản lý đăng nhập bằng email và mật khẩu.");
+                ViewData["ManagerLogin"] = true;
+                model.IsNewUser = false;
+                return View(model);
+            }
+            if (await _userManager.IsLockedOutAsync(user))
+            {
+                ModelState.AddModelError(string.Empty, "Tài khoản này đã bị khóa. Vui lòng liên hệ quản trị viên.");
+                model.IsNewUser = false;
+                return View(model);
+            }
             if (string.IsNullOrWhiteSpace(user.FullName) && !string.IsNullOrWhiteSpace(model.FullName))
             {
                 user.FullName = model.FullName.Trim();
@@ -208,7 +278,7 @@ public class AccountController : Controller
 
     private async Task<IActionResult> SignInMemberAsync(User user, string? returnUrl)
     {
-        // Every phone sign-in carries the Member role (a manager who logs in with a phone number keeps their own roles too).
+        // Every phone sign-in carries the Member role (managers are refused earlier in MemberLogin).
         if (!await _userManager.IsInRoleAsync(user, "Member"))
             await _userManager.AddToRoleAsync(user, "Member");
         await _signInManager.SignOutAsync();          // replaces any manager session in this browser

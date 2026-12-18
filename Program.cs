@@ -62,7 +62,11 @@ builder.Services.AddIdentity<User, IdentityRole>(options =>
     options.Password.RequireLowercase = false;
 })
 .AddEntityFrameworkStores<WigoDbContext>()
+.AddClaimsPrincipalFactory<WigoClaimsPrincipalFactory>()
 .AddDefaultTokenProviders();
+
+// Role changes, locks and password resets call UpdateSecurityStampAsync; the cookie is re-validated every minute so they take effect fast.
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
@@ -94,6 +98,7 @@ builder.Services.AddScoped<IOcrModelCatalog, OcrModelCatalog>();
 builder.Services.AddScoped<IOcrLabService, OcrLabService>();
 builder.Services.AddScoped<IWigoUiService, WigoUiService>();
 builder.Services.AddScoped<IProjectAccessService, ProjectAccessService>();
+builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 
 // Member sign-in by phone + SMS OTP. "Sms:Provider": "Esms" | "Twilio" | "Log" (default: no SMS, code in the log /
 // on screen in Development).
@@ -138,6 +143,7 @@ if (!app.Environment.IsDevelopment())
 if (forceHttps) app.UseHttpsRedirection();
 app.UseRouting();
 app.UseAuthentication();
+app.UseMiddleware<MustChangePasswordMiddleware>();
 app.UseAuthorization();
 app.UseRateLimiter();
 

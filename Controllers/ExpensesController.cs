@@ -54,6 +54,13 @@ public class ExpensesController : Controller
         return projectId == null ? RedirectToAction("Index", "Projects") : RedirectToAction("Details", "Projects", new { id = projectId });
     }
 
+    /// <summary>Old-generation endpoints (Edit / Delete / Review) must still respect the per-project role of the expense's project.</summary>
+    private async Task<string?> ExpenseProjectRoleAsync(int expenseId)
+    {
+        var page = await _ui.GetExpenseAsync(expenseId);
+        return page == null ? null : await _access.RoleAsync(User, page.Project.Id);
+    }
+
     // ---------------------------------------------------------------- admin: ExpensesList / ExpenseReview
 
     [HttpGet]
@@ -344,6 +351,8 @@ public class ExpensesController : Controller
     [Authorize(Roles = "FinanceLead,Admin")]
     public async Task<IActionResult> Edit(int? id)
     {
+        if (id == null) return NotFound();
+        if (!WigoRoles.CanApprove(await ExpenseProjectRoleAsync(id.Value))) return NoAccess();
         var result = await _expenseService.GetExpenseForEditAsync(id);
         if (result == null) return NotFound();
         (ExpenseEditViewModel vm, List<object> projects)? tuple = result;
@@ -361,6 +370,8 @@ public class ExpensesController : Controller
     public async Task<IActionResult> Edit(int id, ExpenseEditViewModel model)
     {
         if (id != model.Id) return NotFound();
+        // both the current project and the project it is being moved to
+        if (!WigoRoles.CanApprove(await ExpenseProjectRoleAsync(id)) || !WigoRoles.CanApprove(await _access.RoleAsync(User, model.ProjectId))) return NoAccess();
         if (!ModelState.IsValid)
         {
             ViewData["Projects"] = await _expenseService.GetProjectsForDropdownAsync();
@@ -375,6 +386,7 @@ public class ExpensesController : Controller
     [Authorize(Roles = "FinanceLead,Admin")]
     public async Task<IActionResult> Delete(int id)
     {
+        if (!WigoRoles.CanManage(await ExpenseProjectRoleAsync(id))) return NoAccess();
         if (await _expenseService.DeleteExpenseAsync(id)) return RedirectToAction(nameof(Index));
         return NotFound();
     }
@@ -388,6 +400,7 @@ public class ExpensesController : Controller
     public async Task<IActionResult> Review(int id, ExpenseReviewViewModel model)
     {
         if (id != model.Id) return NotFound();
+        if (!WigoRoles.CanApprove(await ExpenseProjectRoleAsync(id))) return NoAccess();
         if (!ModelState.IsValid) return View(model);
         if (await _expenseService.UpdateExpenseStatusAsync(id, model)) return RedirectToAction(nameof(Index));
         return View(model);

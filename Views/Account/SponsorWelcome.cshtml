@@ -1,0 +1,13 @@
+@{
+    ViewData["Title"] = "Nhà tài trợ";
+    Layout = "_AuthLayout";
+}
+<section class="rounded-[28px] border border-primary/10 bg-card/92 p-5 text-center shadow-[0_28px_80px_rgb(55_27_92/13%)] backdrop-blur-xl sm:p-8">
+    <span class="brand-gradient mx-auto grid h-12 w-12 place-items-center rounded-2xl text-white shadow-[0_12px_26px_rgb(91_45_170/22%)]"><i data-lucide="heart-handshake"></i></span>
+    <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink sm:text-[28px]">Cảm ơn bạn đã đồng hành cùng WIGO</h1>
+    <p class="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">Khu vực dành cho nhà tài trợ đang được hoàn thiện. Khi sẵn sàng, Trưởng dự án sẽ mời bạn vào dự án để bạn theo dõi nguồn thu, chi tiêu và báo cáo minh bạch.</p>
+    <div class="mt-6 flex flex-wrap justify-center gap-3">
+        <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Về trang chủ</a>
+        <a asp-controller="Account" asp-action="Logout" class="btn btn-outline">Đăng xuất</a>
+    </div>
+</section>

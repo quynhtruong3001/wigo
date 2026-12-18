@@ -23,6 +23,7 @@ public class RegisterViewModel
     [Compare("Password", ErrorMessage = "Mật khẩu và xác nhận mật khẩu không khớp.")]
     public string ConfirmPassword { get; set; } = string.Empty;
 
+    /// <summary>Chỉ nhận FinanceLead | Member | Sponsor (kiểm lại ở AccountController.Register).</summary>
     [Display(Name = "Vai trò")]
     public string Role { get; set; } = "FinanceLead";
 }

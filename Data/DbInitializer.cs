@@ -19,7 +19,7 @@ public static class DbInitializer
 
         await context.Database.MigrateAsync();
 
-        string[] roles = ["FinanceLead", "Member", "Admin", "Sponsor"];
+        string[] roles = ["FinanceLead", "Member", "Admin", "Sponsor", "SuperAdmin"];
         foreach (var role in roles)
         {
             if (!await roleManager.RoleExistsAsync(role))
@@ -64,6 +64,55 @@ public static class DbInitializer
         }
 
         await SeedWigoDemoAsync(context);
+        await EnsureSuperAdminAsync(userManager, leadEmail, logger);
+        await EnsureProjectOwnersAsync(context, leadEmail);
+    }
+
+    /// <summary>
+    /// SuperAdmin luôn đồng thời là Admin (mọi [Authorize(Roles = "Admin")] vẫn đúng). Nếu chưa có SuperAdmin nào thì
+    /// lead@wigo.vn là SuperAdmin đầu tiên. Chạy lại mỗi lần khởi động nên phải idempotent.
+    /// </summary>
+    private static async Task EnsureSuperAdminAsync(UserManager<User> userManager, string leadEmail, ILogger logger)
+    {
+        var supers = await userManager.GetUsersInRoleAsync("SuperAdmin");
+        if (supers.Count == 0)
+        {
+            var lead = await userManager.FindByEmailAsync(leadEmail);
+            if (lead == null)
+            {
+                logger.LogWarning("No SuperAdmin exists and {Email} was not found, so none was promoted.", leadEmail);
+                return;
+            }
+            await userManager.AddToRoleAsync(lead, "SuperAdmin");
+            supers = [lead];
+        }
+        foreach (var user in supers)
+            if (!await userManager.IsInRoleAsync(user, "Admin"))
+                await userManager.AddToRoleAsync(user, "Admin");
+    }
+
+    /// <summary>
+    /// Mỗi dự án phải có ít nhất một Trưởng dự án (quy tắc "FinanceLead là owner của dự án chưa có thành viên" đã bỏ).
+    /// Dự án chưa có dòng thành viên nào: người tạo làm owner, không có thì lead@wigo.vn, không có nữa thì bỏ qua (chỉ Admin thấy).
+    /// </summary>
+    private static async Task EnsureProjectOwnersAsync(WigoDbContext context, string leadEmail)
+    {
+        var orphans = await context.Projects.Where(p => !p.Members.Any()).Select(p => new { p.Id, p.CreatedByUserId }).ToListAsync();
+        if (orphans.Count == 0) return;
+        var lead = await context.Users.AsNoTracking().Where(u => u.NormalizedEmail == leadEmail.ToUpperInvariant()).Select(u => new { u.Email, u.FullName }).FirstOrDefaultAsync();
+        foreach (var project in orphans)
+        {
+            var owner = project.CreatedByUserId == null ? null
+                : await context.Users.AsNoTracking().Where(u => u.Id == project.CreatedByUserId && u.Email != null).Select(u => new { u.Email, u.FullName }).FirstOrDefaultAsync();
+            owner ??= lead;
+            if (owner?.Email == null) continue;
+            context.ProjectMembers.Add(new ProjectMember
+            {
+                ProjectId = project.Id, Email = owner.Email.Trim().ToLowerInvariant(), DisplayName = owner.FullName,
+                Role = "owner", CreatedAt = DateTime.UtcNow, AddedBy = "Chuyển đổi 1w1",
+            });
+        }
+        await context.SaveChangesAsync();
     }
 
     /// <summary>

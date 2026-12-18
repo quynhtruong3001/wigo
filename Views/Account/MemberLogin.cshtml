@@ -58,6 +58,10 @@
                 <p class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[12px] text-amber-700">Bạn đang đăng nhập tài khoản quản lý. Đăng nhập thành viên sẽ thoát tài khoản quản lý trên trình duyệt này.</p>
             }
             <div asp-validation-summary="ModelOnly" class="text-[12px] text-red-500 font-medium empty:hidden [&_ul]:list-none"></div>
+            @if (ViewData["ManagerLogin"] is true)
+            {
+                <a asp-action="Login" class="text-[12px] font-semibold text-primary hover:underline">Đến trang đăng nhập bằng email và mật khẩu</a>
+            }
 
             <div>
                 <label asp-for="PhoneNumber"
