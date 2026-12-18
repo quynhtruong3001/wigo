@@ -27,6 +27,15 @@ builder.Services.AddRateLimiter(options =>
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0
         }));
+    // 1w1 đợt E: các POST ẩn danh của link nộp cho người ngoài (nộp, đọc QR tài khoản) giới hạn theo địa chỉ IP; OCR của họ dùng thêm chính sách "ocr".
+    options.AddPolicy("guest", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        "g|" + (httpContext.Connection.RemoteIpAddress?.ToString() ?? "anon"),
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("Guest:RequestsPerMinute", 12),
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
     options.AddPolicy("ocrlab", httpContext => RateLimitPartition.GetFixedWindowLimiter(
         httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
             ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anon",
@@ -42,7 +51,7 @@ builder.Services.AddRateLimiter(options =>
         await context.HttpContext.Response.WriteAsJsonAsync(new
         {
             success = false,
-            message = "Bạn gửi đọc chứng từ quá nhiều lần, vui lòng thử lại sau một phút."
+            message = "Bạn gửi quá nhiều yêu cầu, vui lòng thử lại sau một phút."
         }, token);
     };
 });
@@ -99,6 +108,7 @@ builder.Services.AddScoped<IOcrLabService, OcrLabService>();
 builder.Services.AddScoped<IWigoUiService, WigoUiService>();
 builder.Services.AddScoped<IProjectAccessService, ProjectAccessService>();
 builder.Services.AddScoped<IProjectInviteService, ProjectInviteService>();
+builder.Services.AddScoped<ISubmitLinkService, SubmitLinkService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 
 // Member sign-in by phone + SMS OTP. "Sms:Provider": "Esms" | "Twilio" | "Log" (default: no SMS, code in the log /

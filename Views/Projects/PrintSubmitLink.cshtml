@@ -1,0 +1,40 @@
+@model Wigo.ViewModels.WigoSubmitLink
+@*
+    1w1 đợt E: trang in cho link nộp ngắn hạn của người ngoài (dán ở sự kiện, gửi qua Zalo). Chỉ người có quyền duyệt mở được.
+    Có mã QR (cùng bộ vẽ QR với trang Chia sẻ), đường dẫn, hạn dùng; nút "In" ẩn khi in.
+*@
+@{
+    ViewData["Title"] = "In link nộp chứng từ";
+    Layout = "_Layout";
+    var origin = $"{Context.Request.Scheme}://{Context.Request.Host}";
+    var url = $"{origin}/g/{Model.Token}";
+}
+<style>
+    @@media print {
+        .no-print { display: none !important; }
+        body { background: #fff !important; }
+        .print-sheet { box-shadow: none !important; border: 2px solid #452968 !important; margin: 0 auto !important; }
+    }
+</style>
+<main class="app-canvas min-h-screen px-4 py-8">
+    <div class="no-print mx-auto mb-5 flex max-w-xl items-center justify-between gap-3">
+        <a asp-action="Share" asp-route-id="@Model.ProjectId" class="btn btn-ghost btn-sm"><i data-lucide="arrow-left"></i> Về trang Chia sẻ</a>
+        <button type="button" class="btn btn-primary" onclick="window.print()"><i data-lucide="printer"></i> In trang này</button>
+    </div>
+    <section class="print-sheet soft-card mx-auto max-w-xl p-8 text-center">
+        <p class="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">@Model.ProjectName</p>
+        <h1 class="mt-3 text-3xl font-semibold tracking-[-0.04em] text-brand-ink">@Model.Label</h1>
+        <p class="mt-2 text-sm text-muted-foreground">Quét mã QR để gửi chứng từ chi tiêu và nhận hoàn tiền. Không cần tài khoản.</p>
+        <div class="mx-auto mt-6 grid w-fit place-items-center rounded-lg border bg-white p-4"><div data-qr="@url" data-qr-size="260" data-qr-color="#452968" class="h-[260px] w-[260px]"></div></div>
+        <p class="mt-5 break-all font-mono text-xs text-brand-ink">@url</p>
+        <p class="mt-4 text-sm font-semibold text-brand-ink">@Model.ExpiresText</p>
+        @foreach (var limit in Model.LimitTexts)
+        {
+            <p class="mt-1 text-xs text-muted-foreground">@limit</p>
+        }
+        @if (Model.State != "active")
+        {
+            <p class="no-print mt-4 rounded-lg bg-warning-soft p-3 text-xs text-warning">Link này hiện @Model.StateLabel.ToLowerInvariant(): người quét sẽ không nộp được.</p>
+        }
+    </section>
+</main>

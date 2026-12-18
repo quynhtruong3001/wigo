@@ -356,6 +356,26 @@ namespace Wigo.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<string>("RefundAccountName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("RefundAccountNumber")
+                        .HasMaxLength(25)
+                        .HasColumnType("nvarchar(25)");
+
+                    b.Property<string>("RefundBankBin")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("RefundBankName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("RefundQrUrl")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("ReviewNote")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -378,6 +398,9 @@ namespace Wigo.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("int");
 
+                    b.Property<int?>("SubmitLinkId")
+                        .HasColumnType("int");
+
                     b.Property<string>("SubmitterIp")
                         .HasMaxLength(45)
                         .HasColumnType("nvarchar(45)");
@@ -385,6 +408,10 @@ namespace Wigo.Migrations
                     b.Property<string>("SubmitterName")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SubmitterPhone")
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
 
                     b.Property<decimal?>("Subtotal")
                         .HasColumnType("decimal(18,2)");
@@ -401,6 +428,8 @@ namespace Wigo.Migrations
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("ProjectId", "DateTo");
+
+                    b.HasIndex("SubmitLinkId", "SubmitterPhone");
 
                     b.ToTable("Expenses");
 
@@ -1277,6 +1306,65 @@ namespace Wigo.Migrations
                     b.ToTable("ProjectMembers");
                 });
 
+            modelBuilder.Entity("Wigo.Models.ProjectSubmitLink", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AllowedCategoryIdsJson")
+                        .HasColumnType("nvarchar(MAX)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal?>("MaxAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("MaxPerPhone")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MaxSubmissions")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("UseCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.ToTable("ProjectSubmitLinks");
+                });
+
             modelBuilder.Entity("Wigo.Models.Report", b =>
                 {
                     b.Property<int>("Id")
@@ -1521,6 +1609,11 @@ namespace Wigo.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Wigo.Models.ProjectSubmitLink", null)
+                        .WithMany()
+                        .HasForeignKey("SubmitLinkId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("CreatedByUser");
 
                     b.Navigation("Project");
@@ -1652,6 +1745,17 @@ namespace Wigo.Migrations
                     b.Navigation("Project");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Wigo.Models.ProjectSubmitLink", b =>
+                {
+                    b.HasOne("Wigo.Models.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Project");
                 });
 
             modelBuilder.Entity("Wigo.Models.Report", b =>

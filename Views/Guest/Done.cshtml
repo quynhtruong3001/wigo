@@ -1,0 +1,28 @@
+@model Wigo.ViewModels.WigoExpense
+@* 1w1 đợt E: trang thành công của người ngoài sau khi nộp qua /g/{token}. Chỉ có đường dẫn theo dõi, không hiện số tài khoản hay số điện thoại. *@
+@{
+    var e = Model;
+    ViewData["Title"] = "Đã gửi đề nghị hoàn tiền";
+    Layout = "_Layout";
+    ViewData["Guest"] = "1";   // _MemberHeader ẩn liên kết "Giao dịch của tôi" và nút đăng xuất
+    var trackingUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/track/{e.TrackingToken}";
+}
+<main class="app-canvas min-h-screen">
+    <partial name="_MemberHeader" model="(string?)null" />
+    <div class="mx-auto max-w-xl px-5 py-12 sm:py-20">
+        <section class="soft-card p-6 text-center sm:p-8">
+            <span class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-success-soft text-success shadow-sm"><i data-lucide="circle-check" class="size-7"></i></span>
+            <h1 class="mt-5 text-3xl font-semibold tracking-[-0.05em] text-brand-ink">Đã gửi đề nghị hoàn tiền</h1>
+            <p class="mt-3 text-sm leading-6 text-muted-foreground">Người phụ trách sẽ kiểm tra chứng từ. Nếu được duyệt, tiền sẽ được chuyển vào tài khoản bạn đã khai.</p>
+            <div class="mt-7 rounded-2xl border border-primary/10 bg-brand-lavender/35 p-5 text-left">
+                <div class="flex items-start justify-between gap-4"><div><p class="text-[10px] font-semibold text-muted-foreground uppercase">Mã giao dịch</p><p class="mt-1 text-lg font-semibold text-primary">@e.Code</p></div><partial name="_ExpenseStatusBadge" model="Wigo.Models.Enums.ExpenseStatus.Pending" /></div>
+                <div class="mt-4 border-t border-primary/10 pt-4"><p class="text-sm font-semibold text-brand-ink">@e.Title</p><p class="money mt-1 text-xl font-semibold text-brand-ink">@WigoUi.Money(e.Amount)</p><p class="mt-1 text-xs text-muted-foreground">@e.ProjectName</p></div>
+            </div>
+            <div class="mt-5 rounded-2xl border border-primary/12 bg-secondary/55 p-4 text-left">
+                <div class="flex gap-3"><i data-lucide="link-2" class="mt-0.5 size-[18px] shrink-0 text-primary"></i><div><p class="text-sm font-semibold text-brand-ink">Đường dẫn theo dõi</p><p class="mt-1 text-xs leading-5 text-muted-foreground">Hãy lưu lại. Đây là cách duy nhất để xem trạng thái duyệt và hoàn tiền của bạn, vì bạn không có tài khoản.</p></div></div>
+                <div class="mt-3 flex"><input value="@trackingUrl" readonly class="input rounded-r-none font-mono text-xs md:text-sm" /><button type="button" class="btn btn-outline h-11 rounded-l-none border-l-0" data-url="@trackingUrl" onclick="try { navigator.clipboard.writeText(this.dataset.url); } catch (e) {} wigoToast('Đã sao chép đường dẫn theo dõi', 'Chỉ người có đường dẫn mới truy cập được.', 'success')"><i data-lucide="copy"></i> Sao chép</button></div>
+            </div>
+            <a href="@trackingUrl" class="btn btn-primary btn-lg mt-6 w-full">Xem trạng thái giao dịch <i data-lucide="arrow-right"></i></a>
+        </section>
+    </div>
+</main>

@@ -27,7 +27,16 @@
         </div>
         @if (!recorded && !string.IsNullOrWhiteSpace(e.Note))
         {
-            <div class="mt-5 rounded-2xl p-4 text-xs leading-5 @(e.Status == ExpenseStatus.NeedsMore ? "bg-warning-soft text-warning" : "bg-muted text-muted-foreground")"><strong class="block">Ghi chú từ người phụ trách</strong><p class="mt-1">@e.Note</p>@if (e.Status == ExpenseStatus.NeedsMore){<a asp-controller="Expenses" asp-action="Resubmit" asp-route-id="@e.Id" class="btn btn-primary btn-sm mt-3"><i data-lucide="image-plus"></i> Gửi lại ảnh</a>}</div>
+            <div class="mt-5 rounded-2xl p-4 text-xs leading-5 @(e.Status == ExpenseStatus.NeedsMore ? "bg-warning-soft text-warning" : "bg-muted text-muted-foreground")"><strong class="block">Ghi chú từ người phụ trách</strong><p class="mt-1">@e.Note</p>@if (e.Status == ExpenseStatus.NeedsMore && !e.IsGuest){<a asp-controller="Expenses" asp-action="Resubmit" asp-route-id="@e.Id" class="btn btn-primary btn-sm mt-3"><i data-lucide="image-plus"></i> Gửi lại ảnh</a>}@if (e.Status == ExpenseStatus.NeedsMore && e.IsGuest){<span class="mt-2 block">Hãy liên hệ người phụ trách dự án để bổ sung chứng từ.</span>}</div>
+        }
+        @* 1w1 đợt E: chỉ trang theo dõi (/track/{token}) của giao dịch người ngoài đặt ViewData["Refund"]; cổng công khai thì không bao giờ. Số tài khoản luôn che 4 số cuối, không có số điện thoại. *@
+        @if (ViewData["Refund"] is Wigo.ViewModels.WigoRefund refund)
+        {
+            <div class="mt-5 rounded-2xl border border-primary/12 bg-secondary/55 p-4 text-xs leading-5">
+                <p class="flex items-center gap-2 font-semibold text-brand-ink"><i data-lucide="landmark" class="size-4 text-primary"></i> Tài khoản nhận hoàn tiền</p>
+                <p class="mt-2 text-muted-foreground">@refund.BankName · <span class="font-mono text-brand-ink">@refund.AccountNumberMasked</span>@(refund.AccountName == null ? "" : " · " + refund.AccountName)</p>
+                <p class="mt-1 text-muted-foreground">@(e.Status == ExpenseStatus.Recorded ? "Giao dịch đã được duyệt. Người phụ trách sẽ chuyển tiền vào tài khoản này." : e.Status == ExpenseStatus.Rejected ? "Giao dịch bị từ chối, sẽ không hoàn tiền." : "Tiền chỉ được chuyển sau khi người phụ trách duyệt giao dịch.")</p>
+            </div>
         }
         <div class="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_340px]">
             <section>

@@ -25,6 +25,10 @@ public interface IProjectInviteService
     /// <summary>Tạo yêu cầu tham gia (inviteId null = không qua link mời). Chặn: bị vô hiệu hóa, đã là thành viên, đã có yêu cầu chờ, link hết hiệu lực.</summary>
     Task<(bool Ok, string Message)> RequestJoinAsync(int projectId, string userId, string role, int? inviteId, string? message);
     Task<(bool Ok, string Message)> RequestJoinByTokenAsync(string token, string userId, string? message);
+    /// <summary>1w1 đợt E: trạng thái của người đã đăng nhập mở link nộp dài hạn (/Expenses/Create?projectId=) mà chưa thuộc dự án: ready | pending | blocked | closed | invalid.</summary>
+    Task<WigoSubmitJoinVm> SubmitJoinPageAsync(int projectId, string userId);
+    /// <summary>Gửi yêu cầu tham gia với vai trò Thành viên nộp (không qua link mời) từ link nộp dài hạn; Trưởng dự án vẫn duyệt và chọn lại vai trò.</summary>
+    Task<(bool Ok, string Message)> RequestSubmitterJoinAsync(int projectId, string userId, string? message);
     Task<(bool Ok, string Message)> ApproveAsync(int projectId, int requestId, string role, ClaimsPrincipal by);
     Task<(bool Ok, string Message)> RejectAsync(int projectId, int requestId, string? reason, ClaimsPrincipal by);
 }
@@ -143,6 +147,28 @@ public class ProjectInviteService : IProjectInviteService
         var invite = string.IsNullOrWhiteSpace(token) || token.Length > 64 ? null : await _ctx.ProjectInvites.AsNoTracking().FirstOrDefaultAsync(i => i.Token == token);
         if (invite == null) return (false, "Link mời không hợp lệ hoặc đã bị thu hồi.");
         return await RequestJoinAsync(invite.ProjectId, userId, invite.Role, invite.Id, message);
+    }
+
+    public async Task<WigoSubmitJoinVm> SubmitJoinPageAsync(int projectId, string userId)
+    {
+        var vm = new WigoSubmitJoinVm { ProjectId = projectId };
+        var project = await _ctx.Projects.AsNoTracking().Where(p => p.Id == projectId).Select(p => new { p.Name, p.IsArchived, p.SubmissionsOpen }).FirstOrDefaultAsync();
+        if (project == null) return vm;   // invalid
+        var row = await _ctx.ProjectMembers.AsNoTracking().FirstOrDefaultAsync(m => m.ProjectId == projectId && m.UserId == userId);
+        if (row is { IsDisabled: true }) { vm.State = "blocked"; return vm; }   // không lộ tên dự án
+        vm.ProjectId = projectId;
+        if (project.IsArchived || !project.SubmissionsOpen) { vm.State = "closed"; return vm; }
+        vm.ProjectName = project.Name;
+        vm.State = await _ctx.ProjectJoinRequests.AnyAsync(r => r.ProjectId == projectId && r.UserId == userId && r.Status == ProjectJoinRequest.Pending) ? "pending" : "ready";
+        return vm;
+    }
+
+    public async Task<(bool Ok, string Message)> RequestSubmitterJoinAsync(int projectId, string userId, string? message)
+    {
+        var state = await SubmitJoinPageAsync(projectId, userId);
+        if (state.State == "closed") return (false, "Dự án đã dừng nhận chứng từ.");
+        if (state.State == "invalid") return (false, "Dự án không tồn tại.");
+        return await RequestJoinAsync(projectId, userId, WigoRoles.Submitter, null, message);
     }
 
     public async Task<(bool Ok, string Message)> RequestJoinAsync(int projectId, string userId, string role, int? inviteId, string? message)

@@ -24,6 +24,7 @@ public class WigoDbContext : IdentityDbContext<User>
     public DbSet<ProjectMember> ProjectMembers { get; set; } = null!;
     public DbSet<ProjectInvite> ProjectInvites { get; set; } = null!;
     public DbSet<ProjectJoinRequest> ProjectJoinRequests { get; set; } = null!;
+    public DbSet<ProjectSubmitLink> ProjectSubmitLinks { get; set; } = null!;
     public DbSet<OrganizationProfile> OrganizationProfiles { get; set; } = null!;
     public DbSet<AppSetting> AppSettings { get; set; } = null!;
     public DbSet<OcrTestSample> OcrTestSamples { get; set; } = null!;
@@ -144,6 +145,15 @@ public class WigoDbContext : IdentityDbContext<User>
             .HasOne(r => r.Invite).WithMany().HasForeignKey(r => r.InviteId).OnDelete(DeleteBehavior.NoAction);
         modelBuilder.Entity<ProjectJoinRequest>().HasIndex(r => new { r.ProjectId, r.Status });
         modelBuilder.Entity<ProjectJoinRequest>().HasIndex(r => new { r.ProjectId, r.UserId }).IsUnique().HasFilter("[Status] = 'pending'");
+        // 1w1 đợt E: link nộp chứng từ ngắn hạn cho người ngoài. Expense → link dùng NoAction (không SetNull): Project → Expense và Project → Link cùng cascade,
+        // SQL Server từ chối nhiều đường cascade; link chỉ bị xóa khi cả dự án (và các giao dịch của nó) bị xóa nên không mất ngữ nghĩa.
+        modelBuilder.Entity<ProjectSubmitLink>()
+            .HasOne(l => l.Project).WithMany().HasForeignKey(l => l.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ProjectSubmitLink>().HasIndex(l => l.Token).IsUnique();
+        modelBuilder.Entity<ProjectSubmitLink>().HasIndex(l => l.ProjectId);
+        modelBuilder.Entity<Expense>()
+            .HasOne<ProjectSubmitLink>().WithMany().HasForeignKey(e => e.SubmitLinkId).OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<Expense>().HasIndex(e => new { e.SubmitLinkId, e.SubmitterPhone });
         modelBuilder.Entity<AuditLog>().HasIndex(a => new { a.ProjectId, a.CreatedAt });
         modelBuilder.Entity<AuditLog>().HasIndex(a => a.ExpenseId);
         modelBuilder.Entity<LeadNotification>().HasIndex(n => new { n.ProjectId, n.ReadAt });

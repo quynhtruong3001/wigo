@@ -19,6 +19,8 @@
     var roles = WigoRoles.All.Select(r => (r, WigoRoles.Description(r))).ToArray();
     var myId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
     var tomorrow = WigoUi.NowLocal().ToString("yyyy-MM-dd");
+    var maxGuestDay = WigoUi.NowLocal().AddDays(Wigo.Models.ProjectSubmitLink.MaxDays).ToString("yyyy-MM-dd");
+    var canApprove = WigoRoles.CanApprove(Model.Role);
 }
 @Html.AntiForgeryToken()
 
@@ -32,7 +34,7 @@
 <div class="mt-7 grid gap-5 xl:grid-cols-2">
     <section class="soft-card flex min-h-[520px] flex-col p-5 sm:p-6">
         <div class="flex items-start justify-between gap-4">
-            <div><span class="grid h-10 w-10 place-items-center rounded-lg bg-secondary text-primary"><i data-lucide="link-2"></i></span><h2 class="mt-4 text-lg font-semibold text-brand-ink">Link nộp chứng từ</h2><p class="mt-1 text-sm leading-6 text-muted-foreground">Thành viên mở link hoặc quét QR để ghi nhận khoản Thu · Chi.</p></div>
+            <div><span class="grid h-10 w-10 place-items-center rounded-lg bg-secondary text-primary"><i data-lucide="link-2"></i></span><h2 class="mt-4 text-lg font-semibold text-brand-ink">Link nộp chứng từ</h2><p class="mt-1 text-sm leading-6 text-muted-foreground">Link dài hạn của dự án, chỉ dành cho thành viên đã được duyệt (đăng nhập bằng số điện thoại hoặc email). Ai chưa vào dự án sẽ được mời gửi yêu cầu tham gia để bạn duyệt. Cho người ngoài dự án, hãy tạo link ngắn hạn ở mục bên dưới.</p></div>
             <span id="submissionsBadge" class="badge badge-outline rounded-md @(p.SubmissionsOpen ? onBadge : offBadge)">@(p.SubmissionsOpen ? "Đang nhận" : "Đã đóng")</span>
         </div>
         <div class="mt-6 grid gap-5 sm:grid-cols-[148px_minmax(0,1fr)]">
@@ -289,6 +291,77 @@
                 <div class="mt-3 space-y-2"><label class="label" for="invite-max">Số yêu cầu tối đa (không bắt buộc)</label><input id="invite-max" name="maxUses" type="number" min="1" max="10000" class="input" placeholder="Không giới hạn" /></div>
                 <button type="submit" class="btn btn-primary mt-4 w-full"><i data-lucide="link-2"></i> Tạo link</button>
                 <p class="mt-2 text-[10px] leading-4 text-muted-foreground">Người dùng số điện thoại chỉ được duyệt làm Thành viên nộp hoặc Nhà tài trợ, dù link mời vai trò nào.</p>
+            </form>
+        </div>
+    </section>
+}
+
+@if (canApprove)
+{
+    <section class="soft-card mt-5 p-5 sm:p-6" id="guest-links">
+        <div class="flex gap-3">
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand-cream text-[#a85f0a]"><i data-lucide="ticket"></i></span>
+            <div><h2 class="text-lg font-semibold text-brand-ink">Link nộp cho người ngoài</h2><p class="mt-1 text-sm leading-6 text-muted-foreground">Cho người không thuộc dự án (khách mời, nhà cung cấp, tình nguyện viên thời vụ) gửi chứng từ chi tiêu mà không cần tài khoản. Họ khai họ tên, số điện thoại và tài khoản nhận hoàn tiền. Link có hạn tối đa @Wigo.Models.ProjectSubmitLink.MaxDays ngày, có thể giới hạn số lần, số tiền, hạng mục và thu hồi bất kỳ lúc nào.</p></div>
+        </div>
+        <div class="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,.6fr)]">
+            <div class="space-y-3">
+                @if (!Model.SubmitLinks.Any())
+                {
+                    <p class="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">Chưa có link nào cho người ngoài.</p>
+                }
+                @foreach (var gl in Model.SubmitLinks)
+                {
+                    var guestUrl = $"{origin}/g/{gl.Token}";
+                    var glActive = gl.State == "active";
+                    <div class="rounded-lg border bg-card p-4 @(glActive ? "" : "opacity-70")">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="badge badge-outline rounded-md @(glActive ? onBadge : offBadge)">@gl.StateLabel</span>
+                            <p class="min-w-0 flex-1 truncate text-sm font-semibold text-brand-ink">@gl.Label</p>
+                        </div>
+                        <p class="mt-1 text-[11px] text-muted-foreground">@gl.ExpiresText · @gl.UsesText@(gl.CreatedByName == null ? "" : " · tạo bởi " + gl.CreatedByName)</p>
+                        @if (gl.LimitTexts.Count > 0)
+                        {
+                            <p class="mt-1 text-[11px] text-muted-foreground">@string.Join(" · ", gl.LimitTexts)</p>
+                        }
+                        @if (glActive)
+                        {
+                            <div class="mt-3 grid gap-3 sm:grid-cols-[96px_minmax(0,1fr)]">
+                                <div class="grid place-items-center rounded-lg border bg-white p-2"><div data-qr="@guestUrl" data-qr-size="80" data-qr-color="#452968" class="h-[80px] w-[80px]"></div></div>
+                                <div class="min-w-0">
+                                    <div class="flex"><input value="@guestUrl" readonly class="input rounded-r-none font-mono text-xs" /><button type="button" class="btn btn-outline h-11 rounded-l-none border-l-0" data-url="@guestUrl" onclick="wigoCopy(this.dataset.url, 'link nộp cho người ngoài')"><i data-lucide="copy"></i> Sao chép</button></div>
+                                    <div class="mt-2 flex flex-wrap gap-2">
+                                        <button type="button" class="btn btn-outline h-9 px-3 text-xs" data-url="@guestUrl" onclick="wigoShare(this.dataset.url, 'Link nộp chứng từ cho người ngoài')"><i data-lucide="share-2"></i> Gửi qua Zalo</button>
+                                        <a asp-action="PrintSubmitLink" asp-route-id="@p.Id" asp-route-linkId="@gl.Id" target="_blank" class="btn btn-outline h-9 px-3 text-xs"><i data-lucide="printer"></i> QR / In</a>
+                                        <form asp-action="RevokeSubmitLink" asp-route-id="@p.Id" method="post" onsubmit="return confirm('Thu hồi link này? Link sẽ ngừng hoạt động ngay.')">
+                                            <input type="hidden" name="linkId" value="@gl.Id" />
+                                            <button type="submit" class="btn btn-outline h-9 px-3 text-xs text-destructive"><i data-lucide="link-2-off"></i> Thu hồi</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+            <form asp-action="CreateSubmitLink" asp-route-id="@p.Id" method="post" class="self-start rounded-lg border bg-[#faf8fc] p-4">
+                <p class="text-sm font-semibold text-brand-ink">Tạo link cho người ngoài</p>
+                <div class="mt-3 space-y-2"><label class="label" for="gl-label">Nhãn (bắt buộc)</label><input id="gl-label" name="label" maxlength="100" required class="input" placeholder="Ví dụ: Khách mời đêm hội" autocomplete="off" /></div>
+                <div class="mt-3 space-y-2"><label class="label" for="gl-expires">Hết hạn vào (bắt buộc, tối đa @Wigo.Models.ProjectSubmitLink.MaxDays ngày)</label><input id="gl-expires" name="expiresOn" type="date" required min="@tomorrow" max="@maxGuestDay" class="input" /></div>
+                <div class="mt-3 space-y-2"><label class="label" for="gl-max">Tổng số lần nộp tối đa (không bắt buộc)</label><input id="gl-max" name="maxSubmissions" type="number" min="1" max="10000" class="input" placeholder="Không giới hạn" /></div>
+                <div class="mt-3 space-y-2"><label class="label" for="gl-phone">Số lần nộp tối đa mỗi số điện thoại (không bắt buộc)</label><input id="gl-phone" name="maxPerPhone" type="number" min="1" max="1000" class="input" placeholder="Không giới hạn" /></div>
+                <div class="mt-3 space-y-2"><label class="label" for="gl-amount">Số tiền tối đa mỗi giao dịch, ₫ (không bắt buộc)</label><input id="gl-amount" name="maxAmount" type="number" min="1000" step="1000" class="input" placeholder="Không giới hạn" /></div>
+                @if (Model.Project.Categories.Count > 0)
+                {
+                    <fieldset class="mt-3 space-y-1.5">
+                        <legend class="label">Hạng mục được chọn (không chọn = tất cả)</legend>
+                        @foreach (var c in Model.Project.Categories)
+                        {
+                            <label class="flex items-center gap-2 text-xs"><input type="checkbox" name="categoryIds" value="@c.Id" /> @c.Name</label>
+                        }
+                    </fieldset>
+                }
+                <button type="submit" class="btn btn-primary mt-4 w-full"><i data-lucide="link-2"></i> Tạo link</button>
+                <p class="mt-2 text-[10px] leading-4 text-muted-foreground">Giao dịch nộp qua link vào danh sách chờ duyệt như bình thường và hiện nhãn "Qua link". Số tài khoản và số điện thoại của người ngoài chỉ người duyệt thấy đầy đủ.</p>
             </form>
         </div>
     </section>

@@ -22,6 +22,8 @@ public interface IWigoUiService
     Task<WigoProjectPageVm?> GetProjectPageAsync(int projectId);
     Task<WigoProject?> GetProjectAsync(int projectId);
     Task<WigoExpensePageVm?> GetExpenseAsync(int expenseId);
+    /// <summary>Thông tin nhận hoàn tiền của giao dịch người ngoài (null nếu không phải). full = true (chỉ cho người có quyền duyệt) kèm số tài khoản đầy đủ và số điện thoại; ngược lại che số tài khoản, không có số điện thoại.</summary>
+    Task<WigoRefund?> GetRefundAsync(int expenseId, bool full);
     Task<WigoExpense?> GetExpenseByTokenAsync(string token);
     Task<int?> DefaultProjectIdAsync();
     /// <summary>Dự án đang nhận chứng từ (chưa lưu trữ, đã mở nhận) trong tập được phép (null = tất cả).</summary>
@@ -35,7 +37,8 @@ public interface IWigoUiService
     Task<bool> AddCategoryAsync(int projectId, string name, decimal total, string? color);
     Task<bool> AddFundingSourceAsync(int projectId, string name, decimal amount);
     Task<WigoExpense?> DecideAsync(int expenseId, string decision, string? note);
-    Task<(bool Success, string? Error, int ExpenseId)> SubmitAsync(WigoSubmitInput input, string? userId);
+    /// <summary>guest != null: nộp của người ngoài qua link ngắn hạn (1w1 đợt E): userId = null, giới hạn của link được kiểm trước khi lưu file.</summary>
+    Task<(bool Success, string? Error, int ExpenseId)> SubmitAsync(WigoSubmitInput input, string? userId, GuestSubmitContext? guest = null);
     Task<bool> ResubmitAsync(int expenseId, List<IFormFile>? files);
     Task<WigoMemberBillsVm> GetMemberBillsAsync(string? userId, string? memberName, int? projectId, IReadOnlyCollection<string>? tokens = null);
     Task<bool> CanResubmitAsync(int expenseId, string? userId, bool isLead, IReadOnlyCollection<string> tokens);
@@ -203,6 +206,7 @@ public class WigoUiService : IWigoUiService
             Title = string.IsNullOrWhiteSpace(e.Description) ? "Giao dịch" : e.Description!,
             Submitter = e.SubmitterName ?? e.CreatedByUser?.FullName ?? "Thành viên dự án",
             CreatedByUserId = e.CreatedByUserId,
+            SubmitLinkId = e.SubmitLinkId,
             Payer = e.PayerName ?? e.SubmitterName ?? "—",
             Activity = e.Activity,
             Amount = Math.Abs(e.Amount),
@@ -359,6 +363,10 @@ public class WigoUiService : IWigoUiService
                 row.Submitter = fullName!;
             return row;
         }).ToList();
+        var linkLabels = await SubmitLinkLabelsAsync(projectId);
+        if (linkLabels.Count > 0)
+            foreach (var row in expenses.Where(x => x.SubmitLinkId != null && linkLabels.ContainsKey(x.SubmitLinkId.Value)))
+                row.SubmitLinkLabel = linkLabels[row.SubmitLinkId!.Value];
         var disabled = await DisabledMemberReasonsAsync(projectId);
         if (disabled.Count > 0)
             foreach (var row in expenses.Where(x => x.CreatedByUserId != null && disabled.ContainsKey(x.CreatedByUserId)))
@@ -384,11 +392,34 @@ public class WigoUiService : IWigoUiService
         if (e.SubmitterName == null && !string.IsNullOrWhiteSpace(e.CreatedByUser?.FullName)) row.Submitter = e.CreatedByUser!.FullName!;
         if (e.CreatedByUserId != null && (await DisabledMemberReasonsAsync(e.ProjectId)).TryGetValue(e.CreatedByUserId, out var disabledReason))
             row.SubmitterDisabledReason = disabledReason;
+        if (e.SubmitLinkId != null) row.SubmitLinkLabel = (await SubmitLinkLabelsAsync(e.ProjectId)).GetValueOrDefault(e.SubmitLinkId.Value);
         row.TrackingToken = await _ctx.TrackingTokens.Where(t => t.ExpenseId == e.Id).OrderByDescending(t => t.Id).Select(t => t.Token).FirstOrDefaultAsync();
         var all = (await _ctx.Expenses.AsNoTracking().Include(x => x.Invoices).Include(x => x.Transfers).AsSplitQuery().Where(x => x.ProjectId == e.ProjectId).ToListAsync()).Select(x => MapExpense(x, project.Name)).ToList();
         row.Flags = AnomalyRules.Evaluate(project, row, all);
         row.Trail = await TrailAsync(e, row);
         return new WigoExpensePageVm { Project = project, Expense = row };
+    }
+
+    private async Task<Dictionary<int, string>> SubmitLinkLabelsAsync(int projectId) =>
+        await _ctx.ProjectSubmitLinks.AsNoTracking().Where(l => l.ProjectId == projectId).ToDictionaryAsync(l => l.Id, l => l.Label);
+
+    public async Task<WigoRefund?> GetRefundAsync(int expenseId, bool full)
+    {
+        var e = await _ctx.Expenses.AsNoTracking().Where(x => x.Id == expenseId && x.SubmitLinkId != null)
+            .Select(x => new { x.SubmitLinkId, x.SubmitterName, x.SubmitterPhone, x.RefundBankBin, x.RefundBankName, x.RefundAccountNumber, x.RefundAccountName, x.RefundQrUrl }).FirstOrDefaultAsync();
+        if (e == null) return null;
+        return new WigoRefund
+        {
+            LinkLabel = await _ctx.ProjectSubmitLinks.AsNoTracking().Where(l => l.Id == e.SubmitLinkId).Select(l => l.Label).FirstOrDefaultAsync(),
+            Name = e.SubmitterName ?? "Người ngoài",
+            BankName = e.RefundBankName ?? VietQr.BankLabel(e.RefundBankBin),
+            BankBin = e.RefundBankBin,
+            AccountNumberMasked = VietQr.Mask(e.RefundAccountNumber),
+            AccountName = e.RefundAccountName,
+            HasQr = !string.IsNullOrEmpty(e.RefundQrUrl),
+            AccountNumberFull = full ? e.RefundAccountNumber : null,
+            Phone = full ? e.SubmitterPhone : null,
+        };
     }
 
     public async Task<WigoExpense?> GetExpenseByTokenAsync(string token)
@@ -648,7 +679,7 @@ public class WigoUiService : IWigoUiService
         return null;
     }
 
-    public async Task<(bool Success, string? Error, int ExpenseId)> SubmitAsync(WigoSubmitInput input, string? userId)
+    public async Task<(bool Success, string? Error, int ExpenseId)> SubmitAsync(WigoSubmitInput input, string? userId, GuestSubmitContext? guest = null)
     {
         var transfer = (input.TransferFiles ?? new()).Where(f => f.Length > 0).ToList();
         var invoice = (input.InvoiceFiles ?? new()).Where(f => f.Length > 0).ToList();
@@ -677,7 +708,7 @@ public class WigoUiService : IWigoUiService
             await AppendAsync(transfer, draftUploads.Transfer, wantedTransfer);
             await AppendAsync(invoice, draftUploads.Invoice, wantedInvoice);
         }
-        var result = await SubmitCoreAsync(input, userId, transfer, invoice, cards);
+        var result = await SubmitCoreAsync(input, userId, transfer, invoice, cards, guest);
         // Đóng các file nháp đang mở TRƯỚC khi xóa thư mục nháp (Windows không xóa được file còn mở).
         draftUploads?.Dispose();
         if (result.Success && draftUploads != null)
@@ -688,7 +719,7 @@ public class WigoUiService : IWigoUiService
     private const int MaxFilesPerKind = 20;
 
     private async Task<(bool Success, string? Error, int ExpenseId)> SubmitCoreAsync(WigoSubmitInput input, string? userId,
-        List<IFormFile> transfer, List<IFormFile> invoice, List<WigoInvoiceInput>? cards)
+        List<IFormFile> transfer, List<IFormFile> invoice, List<WigoInvoiceInput>? cards, GuestSubmitContext? guest = null)
     {
         var project = await _ctx.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == input.ProjectId);
         if (project == null) return (false, "Dự án không tồn tại.", 0);
@@ -740,6 +771,13 @@ public class WigoUiService : IWigoUiService
             if (amount <= 0) return (false, "Số tiền phải lớn hơn 0.", 0);
             if ((ParseDate(input.TransactionDate) ?? NowLocal().Date).Date > NowLocal().Date.AddDays(1))
                 return (false, "Ngày giao dịch không được ở tương lai.", 0);
+        }
+
+        // 1w1 đợt E: người ngoài — link kiểm số tiền, hạng mục, số lần theo số điện thoại rồi giữ một lượt (nơi gọi trả lượt nếu việc nộp không thành).
+        if (guest != null)
+        {
+            var limitError = await guest.Reserve(amount, input.Category);
+            if (limitError != null) return (false, limitError, 0);
         }
 
         var savedFiles = await SaveFilesDetailedAsync(transfer.Concat(invoice));
@@ -818,6 +856,16 @@ public class WigoUiService : IWigoUiService
             NoEvidenceReason = noEvidence ? input.NoEvidenceReason!.Trim() : null,
             RecipientName = string.IsNullOrWhiteSpace(input.RecipientName) ? null : input.RecipientName.Trim(),
         };
+        if (guest != null)
+        {
+            expense.SubmitLinkId = guest.LinkId;
+            expense.SubmitterPhone = guest.Phone;
+            expense.RefundBankBin = guest.BankBin;
+            expense.RefundBankName = guest.BankName;
+            expense.RefundAccountNumber = guest.AccountNumber;
+            expense.RefundAccountName = guest.AccountName;
+            expense.RefundQrUrl = guest.QrUrl;
+        }
 
         // 1w23: ghi bảng hóa đơn / ảnh chuyển khoản.
         // savedFiles = [ảnh chuyển khoản..., hóa đơn...] theo thứ tự tải lên.
@@ -913,13 +961,14 @@ public class WigoUiService : IWigoUiService
         _ctx.Expenses.Add(expense);
         await _ctx.SaveChangesAsync();
         AddLog(actor, "submitted", project.Id, expense.Id,
-            $"{(isIncome ? "+" : "−")}{WigoUi.Money(amount)} · {expense.Category ?? "—"} · " + (noEvidence ? $"không có chứng từ ({expense.NoEvidenceReason})" : $"{urls.Count} chứng từ"));
+            $"{(isIncome ? "+" : "−")}{WigoUi.Money(amount)} · {expense.Category ?? "—"} · " + (noEvidence ? $"không có chứng từ ({expense.NoEvidenceReason})" : $"{urls.Count} chứng từ")
+            + (guest == null ? "" : $" · người ngoài, link \"{guest.LinkLabel}\" · tài khoản {VietQr.Mask(guest.AccountNumber)}"));
         await _ctx.SaveChangesAsync();
         await CheckAndNotifyAsync(expense.Id, "submitted");
 
         _ctx.TrackingTokens.Add(new TrackingToken
         {
-            Token = "tk_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(4)),
+            Token = "tk_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(guest == null ? 4 : 8)),   // người ngoài không có tài khoản: mã dài hơn vì là cách duy nhất để xem giao dịch
             ExpenseId = expense.Id,
             UserId = userId,
             ExpiresAt = DateTime.UtcNow.AddYears(1),

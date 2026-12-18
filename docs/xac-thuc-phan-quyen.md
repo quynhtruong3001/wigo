@@ -184,3 +184,10 @@ Mã đóng vai trò đường dẫn riêng của giao dịch:
 | `wigo_tracks` | `RememberTracking` | Tối đa 50 mã theo dõi, nối bằng dấu chấm, mới nhất đứng đầu | `HttpOnly`, `SameSite=Lax`, `IsEssential`, hết hạn sau 365 ngày. Khi đọc chỉ nhận giá trị bắt đầu bằng `tk_` và dài tối đa 40 ký tự. |
 
 Ngoài ra framework tự đặt các cookie chống giả mạo form (antiforgery) và `TempData` (toast thông báo ở trang kế tiếp); ứng dụng không cấu hình riêng cho chúng.
+
+## Link nộp cho người ngoài (1w1 đợt E)
+
+- `GuestController` là `[AllowAnonymous]`; **mọi request** (xem trang, nộp, OCR, đọc QR) gọi lại `ISubmitLinkService.ResolveAsync(token)`: link phải còn hiệu lực (không thu hồi, chưa hết hạn, chưa hết lượt) và dự án còn nhận chứng từ. Chỉ link còn hiệu lực mới lộ tên dự án, nhãn, hạng mục.
+- Tạo/thu hồi/in link: `WigoRoles.CanApprove` (Trưởng dự án, Người duyệt; Người xem và Thành viên nộp không). Xem số tài khoản đầy đủ + số điện thoại + ảnh QR: `CanApprove`.
+- POST ẩn danh có antiforgery và rate limit (`guest`: 12 yêu cầu/phút/IP, cấu hình `Guest:RequestsPerMinute`; OCR dùng `ocr` + trần 20 file/giờ mỗi (link, IP) trong bộ nhớ tiến trình).
+- Mã theo dõi của giao dịch người ngoài dài hơn (`tk_` + 16 hex) vì là cách duy nhất để họ xem lại.

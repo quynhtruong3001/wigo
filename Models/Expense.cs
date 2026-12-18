@@ -137,4 +137,31 @@ public class Expense
 
     [StringLength(45)]
     public string? SubmitterIp { get; set; }
+
+    // ---- 1w1 đợt E: nộp qua link ngắn hạn của người ngoài (CreatedByUserId = null) ----
+
+    /// <summary>Link ngắn hạn đã dùng để nộp; null = nộp bởi thành viên có tài khoản.</summary>
+    public int? SubmitLinkId { get; set; }
+
+    /// <summary>Số điện thoại người ngoài đã chuẩn hóa (0xxxxxxxxx). Dữ liệu cá nhân: không đưa vào cổng công khai, báo cáo, URL, nhật ký.</summary>
+    [StringLength(15)]
+    public string? SubmitterPhone { get; set; }
+
+    /// <summary>Mã BIN VietQR của ngân hàng nhận hoàn tiền (6 chữ số).</summary>
+    [StringLength(10)]
+    public string? RefundBankBin { get; set; }
+
+    [StringLength(100)]
+    public string? RefundBankName { get; set; }
+
+    /// <summary>Số tài khoản nhận hoàn tiền (dữ liệu cá nhân: đầy đủ chỉ ở trang duyệt của người có quyền duyệt, nơi khác che 4 số cuối).</summary>
+    [StringLength(25)]
+    public string? RefundAccountNumber { get; set; }
+
+    [StringLength(100)]
+    public string? RefundAccountName { get; set; }
+
+    /// <summary>Ảnh mã QR tài khoản người ngoài tải lên (/uploads/refund-qr/...); chỉ phục vụ qua action kiểm quyền.</summary>
+    [StringLength(200)]
+    public string? RefundQrUrl { get; set; }
 }

@@ -28,6 +28,9 @@ public class PublicController : Controller
             return View("Track", new TrackingPortalViewModel { Token = token, ErrorMessage = "Mã theo dõi không hợp lệ hoặc đã hết hạn." });
         this.RememberTracking(expense.TrackingToken);
         var vm = await _ui.GetExpenseAsync(expense.Id);
+        // 1w1 đợt E: người ngoài theo dõi giao dịch của mình; số tài khoản bị che (full = false), không có số điện thoại.
+        if (vm != null && vm.Expense.IsGuest) ViewData["Refund"] = await _ui.GetRefundAsync(expense.Id, false);
+        Response.Headers.CacheControl = "private, no-store";
         return View("~/Views/Portal/Expense.cshtml", vm);
     }
 

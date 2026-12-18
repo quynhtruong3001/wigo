@@ -20,6 +20,7 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="QuestPDF" Version="2026.9.2" />
+    <PackageReference Include="ZXing.Net.Bindings.ImageSharp.V3" Version="0.16.20" />
   </ItemGroup>
 
   <!-- Bộ hóa đơn mẫu chuẩn của /OcrLab: phải nằm trong output publish để nút "Nhập bộ mẫu chuẩn" chạy trên production. -->

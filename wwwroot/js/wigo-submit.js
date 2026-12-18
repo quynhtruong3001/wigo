@@ -12,6 +12,7 @@
     var PROJECT_ID = cfg.projectId;
     var draftId = cfg.draftId || '';
     var restoring = draftId !== '';
+    var GUEST = !!cfg.guest;                 // 1w1 đợt E: người ngoài (/g/{token}) không có nháp trên server; mọi thứ ở trình duyệt đến khi gửi
     var activities = cfg.activities || { chi: [], thu: [] };
     var categories = cfg.categories || [];
 
@@ -1233,12 +1234,12 @@
         };
     }
     function scheduleSave(delay) {
-        if (!autosaveOn) return;
+        if (!autosaveOn || GUEST) return;
         clearTimeout(saveTimer);
         saveTimer = setTimeout(saveDraft, delay === undefined ? 1500 : delay);
     }
     async function saveDraft() {
-        if (!autosaveOn) return;
+        if (!autosaveOn || GUEST) return;
         if (saving) { savePending = true; return; }
         saving = true;
         setStatus('Đang lưu nháp…');

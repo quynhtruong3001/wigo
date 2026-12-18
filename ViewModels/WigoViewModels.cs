@@ -147,6 +147,10 @@ public class WigoExpense
     /// <summary>none | duplicate | budget | category | missing</summary>
     public string Risk { get; set; } = "none";
     public string? TrackingToken { get; set; }
+    /// <summary>1w1 đợt E: link ngắn hạn đã dùng để nộp (null = thành viên nộp). Nạp ở GetProjectPageAsync / GetExpenseAsync.</summary>
+    public int? SubmitLinkId { get; set; }
+    public string? SubmitLinkLabel { get; set; }
+    public bool IsGuest => SubmitLinkId != null;
     /// <summary>Tài khoản đã nộp (null với giao dịch nộp ẩn danh qua link cũ).</summary>
     public string? CreatedByUserId { get; set; }
     /// <summary>Lý do (fraud | left | other) khi người nộp đang bị vô hiệu hóa trong dự án này; null = bình thường. Nạp ở GetProjectPageAsync / GetExpenseAsync.</summary>
@@ -251,6 +255,8 @@ public class WigoAuditEntry
         "access_removed" => "Thu hồi quyền truy cập",
         "invite_created" => "Tạo link mời tham gia",
         "invite_revoked" => "Thu hồi link mời",
+        "submit_link_created" => "Tạo link nộp cho người ngoài",
+        "submit_link_revoked" => "Thu hồi link nộp cho người ngoài",
         "join_requested" => "Yêu cầu tham gia dự án",
         "join_approved" => "Duyệt yêu cầu tham gia",
         "join_rejected" => "Từ chối yêu cầu tham gia",
@@ -271,6 +277,8 @@ public class WigoAuditEntry
         "report_exported" => "download",
         "access_granted" or "access_changed" or "access_removed" => "user-cog",
         "invite_created" or "invite_revoked" => "link-2",
+        "submit_link_created" => "ticket",
+        "submit_link_revoked" => "ticket-x",
         "join_requested" => "user-round-plus",
         "join_approved" or "member_enabled" => "user-check",
         "join_rejected" or "member_disabled" => "user-x",
@@ -484,6 +492,8 @@ public class WigoProjectPageVm
     public List<WigoMember> Members { get; set; } = new();
     /// <summary>Link mời tham gia (chỉ nạp ở trang Chia sẻ).</summary>
     public List<WigoInvite> Invites { get; set; } = new();
+    /// <summary>1w1 đợt E: link nộp ngắn hạn cho người ngoài (chỉ nạp cho người có quyền duyệt ở trang Chia sẻ).</summary>
+    public List<WigoSubmitLink> SubmitLinks { get; set; } = new();
     /// <summary>Yêu cầu tham gia đang chờ duyệt (chỉ nạp ở trang Chia sẻ).</summary>
     public List<WigoJoinRequest> JoinRequests { get; set; } = new();
     /// <summary>Free | Pro | Business</summary>

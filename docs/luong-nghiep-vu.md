@@ -269,3 +269,10 @@ Mỗi dòng lưu tên người thực hiện, id tài khoản (nếu có), role 
 ### Thông báo (`LeadNotification`)
 
 Chuông trên header khu quản lý (`NotificationsViewComponent`) hiển thị 20 thông báo mới nhất của các dự án mà người dùng được mở. `POST /Notifications/Read` đánh dấu đã đọc: một thông báo nếu có `id`, ngược lại là mọi thông báo chưa đọc trong các dự án đó. Thông báo chỉ sinh ra từ luật cảnh báo; không có thông báo cho sự kiện "có giao dịch mới" nói chung và không có email hay SMS.
+
+## Hai loại link nộp chứng từ (1w1 đợt E)
+
+- **Dài hạn (mỗi dự án một link, `/Expenses/Create?projectId=N`)**: chỉ thành viên đã duyệt (`WigoRoles.CanSubmit`, không bị vô hiệu hóa). Chưa đăng nhập → `MemberLogin` rồi quay lại; đăng nhập nhưng chưa là thành viên → trang mời gửi yêu cầu `submitter` (`RequestJoinAsync` không qua link mời), Trưởng dự án duyệt ở trang Chia sẻ. Link không cấp quyền nên không cần token riêng.
+- **Ngắn hạn (`/g/{token}`, nhiều link mỗi dự án)**: Trưởng dự án hoặc Người duyệt tạo, bắt buộc nhãn + hạn (tối đa 30 ngày), tùy chọn tổng số lần, số lần mỗi số điện thoại, số tiền tối đa, tập hạng mục; thu hồi bất kỳ lúc nào. Người ngoài khai họ tên, số điện thoại di động VN, và nơi nhận hoàn tiền: ngân hàng (danh sách VietQR tĩnh `Helpers/VietQr.cs`) + số tài khoản 6-19 chữ số + tên chủ tài khoản (hoa, không dấu), hoặc tải ảnh QR để điền sẵn. Chỉ nộp khoản chi. Không có nháp trên server (mọi thứ ở trình duyệt đến lúc gửi). Sau khi nộp: trang thành công kèm `track/{token}` (mã `tk_` + 16 hex).
+- Giới hạn kiểm ở server trong `SubmitLinkService`: một khóa tuần tự cho nộp của người ngoài + `UPDATE ... WHERE UseCount < MaxSubmissions` (hai lần nộp đồng thời không vượt tổng); lần nộp lỗi sau khi giữ lượt thì trả lượt. Cảnh báo bất thường chạy như với thành viên. Việc giữ giao dịch của thành viên bị vô hiệu hóa (đợt D) không áp dụng.
+- Người duyệt thấy nhãn "Qua link: …" ở danh sách và trang duyệt; số tài khoản đầy đủ và số điện thoại chỉ ở trang duyệt của người có quyền duyệt; nơi khác che 4 số cuối. Trang theo dõi của người ngoài hiện trạng thái và tài khoản đã che.

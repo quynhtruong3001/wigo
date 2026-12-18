@@ -14,6 +14,9 @@
     var categories = Model.Categories.Select(c => c.Name).ToList();
     var sources = Model.FundingSources.Select(f => f.Name).ToList();
     var submitProjects = ViewData["SubmitProjects"] as List<Wigo.ViewModels.WigoSubmitProject> ?? new();
+    // 1w1 đợt E: chế độ người ngoài (/g/{token}) dùng chung form này: không đăng nhập, không nháp, chỉ khoản chi, thêm phần thông tin nhận hoàn tiền.
+    var guest = ViewData["Guest"] as Wigo.ViewModels.WigoGuestLinkVm;
+    var isGuest = guest != null;
 }
 
 @if (!Model.SubmissionsOpen)
@@ -30,7 +33,8 @@
     return;
 }
 
-<form asp-action="Create" asp-controller="Expenses" method="post" enctype="multipart/form-data" id="memberForm">
+<form action="@(isGuest ? Url.Action("Submit", "Guest", new { token = guest!.Token }) : Url.Action("Create", "Expenses"))" method="post" enctype="multipart/form-data" id="memberForm">
+@Html.AntiForgeryToken()
 <input type="hidden" name="ProjectId" value="@Model.Id" />
 <input type="hidden" name="TransactionType" id="txType" value="chi" />
 <input type="hidden" name="ItemsJson" id="itemsJson" />
@@ -47,9 +51,24 @@
     <partial name="_MemberHeader" model='"Bước 1 / 2"' />
     <div class="mx-auto grid max-w-5xl gap-6 px-4 py-6 sm:px-5 lg:grid-cols-[300px_minmax(0,1fr)] lg:px-8 lg:py-10">
         <aside class="lg:sticky lg:top-8 lg:self-start">
-            <span class="badge badge-outline rounded-md border-[#bbdfd1] bg-success-soft text-success"><i data-lucide="shield-check"></i> Đã đăng nhập bằng số điện thoại</span>
-            <h1 class="mt-4 text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink lg:text-[32px]">Nộp giao dịch</h1>
-            <p class="mt-3 text-[13px] leading-6 text-muted-foreground">Tải chứng từ và kiểm tra thông tin trước khi gửi.</p>
+            @if (isGuest)
+            {
+                <span class="badge badge-outline rounded-md border-primary/15 bg-brand-lavender text-primary"><i data-lucide="link-2"></i> @guest!.Label</span>
+            }
+            else
+            {
+                <span class="badge badge-outline rounded-md border-[#bbdfd1] bg-success-soft text-success"><i data-lucide="shield-check"></i> Đã đăng nhập bằng số điện thoại</span>
+            }
+            <h1 class="mt-4 text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink lg:text-[32px]">@(isGuest ? "Đề nghị hoàn tiền" : "Nộp giao dịch")</h1>
+            <p class="mt-3 text-[13px] leading-6 text-muted-foreground">@(isGuest ? "Gửi chứng từ chi tiêu cho dự án và cho biết tài khoản nhận lại tiền. Bạn không cần đăng ký tài khoản." : "Tải chứng từ và kiểm tra thông tin trước khi gửi.")</p>
+            @if (isGuest)
+            {
+                <ul class="mt-3 space-y-1 text-[11px] leading-5 text-muted-foreground">
+                    <li>Link dùng đến hết ngày <strong class="text-brand-ink">@guest!.ExpiresAt.ToString("dd/MM/yyyy")</strong>.</li>
+                    @if (guest.MaxAmount != null) { <li>Mỗi giao dịch tối đa <strong class="text-brand-ink">@Wigo.Helpers.WigoUi.Money(guest.MaxAmount.Value)</strong>.</li> }
+                    @if (guest.AllowedCategories.Count > 0) { <li>Hạng mục được chọn: <strong class="text-brand-ink">@string.Join(", ", guest.AllowedCategories)</strong>.</li> }
+                </ul>
+            }
             <p data-draft-status class="mt-2 text-[11px] leading-5 text-muted-foreground"></p>
             <div class="soft-card mt-5 p-4"><p class="eyebrow text-muted-foreground">Bạn đang nộp cho</p><div class="mt-3 flex items-center gap-3"><span class="grid h-10 w-10 place-items-center rounded-xl border border-primary/10 bg-secondary text-xs font-bold text-primary">@Model.Initials</span><div><p class="text-sm font-semibold text-brand-ink">@Model.Name</p><p class="mt-0.5 text-xs text-muted-foreground">@Model.Organization</p></div></div>
                 @if (submitProjects.Count > 1)
@@ -67,10 +86,14 @@
         </aside>
 
         <section class="soft-card p-5 sm:p-7">
-            <div class="border-b pb-5"><h2 class="text-xl font-semibold tracking-[-0.03em] text-brand-ink">Thông tin giao dịch</h2><div class="mt-4 grid grid-cols-2 rounded-xl bg-muted/70 p-1"><button type="button" id="tabChi" class="rounded-lg px-4 py-2.5 text-sm font-semibold transition bg-card text-primary shadow-sm" onclick="wigoMember.setType('chi')">Khoản chi</button><button type="button" id="tabThu" class="rounded-lg px-4 py-2.5 text-sm font-semibold transition text-muted-foreground" onclick="wigoMember.setType('thu')">Khoản thu</button></div></div>
+            <div class="border-b pb-5"><h2 class="text-xl font-semibold tracking-[-0.03em] text-brand-ink">Thông tin giao dịch</h2><div class="mt-4 grid grid-cols-2 rounded-xl bg-muted/70 p-1"><button type="button" id="tabChi" class="rounded-lg px-4 py-2.5 text-sm font-semibold transition bg-card text-primary shadow-sm" onclick="wigoMember.setType('chi')">Khoản chi</button><button type="button" id="tabThu" class="@(isGuest ? "hidden " : "")rounded-lg px-4 py-2.5 text-sm font-semibold transition text-muted-foreground" onclick="wigoMember.setType('thu')">Khoản thu</button></div></div>
+            @if (isGuest)
+            {
+                <partial name="_GuestRefund" />
+            }
             <div class="mt-6 grid gap-5 sm:grid-cols-2">
-                <div class="space-y-2"><label class="label" for="submitter">Tên người gửi</label><input id="submitter" name="SubmitterName" class="input" value="@memberName" placeholder="Nguyễn Minh Anh" data-voice="text" /></div>
-                <div class="space-y-2"><label class="label" for="payer" data-label-chi="Người thanh toán" data-label-thu="Người nộp tiền">Người thanh toán</label><input id="payer" name="PayerName" class="input" value="@memberName" placeholder="Nguyễn Minh Anh" data-voice="text" /></div>
+                <div class="@(isGuest ? "hidden " : "")space-y-2"><label class="label" for="submitter">Tên người gửi</label><input id="submitter" name="SubmitterName" class="input" value="@memberName" placeholder="Nguyễn Minh Anh" data-voice="text" /></div>
+                <div class="@(isGuest ? "hidden " : "")space-y-2"><label class="label" for="payer" data-label-chi="Người thanh toán" data-label-thu="Người nộp tiền">Người thanh toán</label><input id="payer" name="PayerName" class="input" value="@memberName" placeholder="Nguyễn Minh Anh" data-voice="text" /></div>
                 <div class="space-y-2 sm:col-span-2">
                     <label class="label" for="activity" data-label-chi="Hoạt động sử dụng khoản chi" data-label-thu="Hoạt động tạo khoản thu">Hoạt động sử dụng khoản chi</label>
                     <select id="activity" name="Activity" class="h-11 w-full rounded-xl border border-input bg-card/90 px-3.5 text-sm text-brand-ink shadow-[0_3px_12px_rgb(55_27_92/3%)] outline-none transition-all focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15"></select>
@@ -134,7 +157,7 @@
     <header class="sticky top-0 z-30 border-b border-primary/8 bg-card/75 backdrop-blur-xl">
         <div class="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-5 lg:px-8">
             <div class="flex items-center gap-3"><button type="button" class="btn btn-ghost btn-icon" onclick="wigoMember.back()" aria-label="Quay lại"><i data-lucide="arrow-left"></i></button><partial name="_Brand" model='"compact"' /></div>
-            <div class="flex items-center gap-2 sm:gap-3"><span class="rounded-full border border-primary/10 bg-brand-lavender px-3 py-1 text-[10px] font-bold tracking-[0.04em] text-primary uppercase">Bước 2 / 2</span><a asp-action="MyExpenses" class="btn btn-ghost btn-sm"><i data-lucide="receipt-text"></i> <span class="hidden sm:inline">Giao dịch của tôi</span></a></div>
+            <div class="flex items-center gap-2 sm:gap-3"><span class="rounded-full border border-primary/10 bg-brand-lavender px-3 py-1 text-[10px] font-bold tracking-[0.04em] text-primary uppercase">Bước 2 / 2</span>@if (!isGuest) { <a asp-action="MyExpenses" class="btn btn-ghost btn-sm"><i data-lucide="receipt-text"></i> <span class="hidden sm:inline">Giao dịch của tôi</span></a> }</div>
         </div>
         <div class="h-0.5 bg-muted"><div class="shine-line h-full w-full transition-all"></div></div>
     </header>
@@ -231,6 +254,7 @@
     <script>
         window.WIGO_SUBMIT = {
             projectId: @Model.Id,
+            guest: @(isGuest ? "true" : "false"),
             draftId: '@(ViewData["DraftId"] ?? "")',
             activities: {
                 chi: ['Đêm hội Trung thu 30/09', 'Chuẩn bị quà tặng trẻ em', 'Vận chuyển và hậu cần', 'Truyền thông dự án'],
@@ -239,11 +263,16 @@
             categories: @Json.Serialize(Model.Categories.Select(c => new { name = c.Name, left = c.Total - c.Spent })),
             prefill: @Json.Serialize(ViewData["Prefill"]),
             urls: {
-                ocr: '@Url.Action("ExtractOcrBatch", "Expenses")',
+                ocr: '@(isGuest ? Url.Action("ExtractOcrBatch", "Guest", new { token = guest!.Token }) : Url.Action("ExtractOcrBatch", "Expenses"))',
                 saveDraft: '@Url.Action("SaveDraft", "Expenses")',
                 getDraft: '@Url.Action("GetDraft", "Expenses")'
             }
         };
     </script>
     <script src="~/js/wigo-submit.js" asp-append-version="true"></script>
+    @if (isGuest)
+    {
+        <script>window.WIGO_GUEST = { qrUrl: '@Url.Action("ReadQr", "Guest", new { token = guest!.Token })', allowedCategories: @Json.Serialize(guest.AllowedCategories), maxAmount: @Json.Serialize(guest.MaxAmount) };</script>
+        <script src="~/js/wigo-guest.js" asp-append-version="true"></script>
+    }
 }

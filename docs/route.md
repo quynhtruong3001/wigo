@@ -211,3 +211,19 @@ Controller dùng `[ApiController]` với `[Route("api/[controller]")]` và `[Aut
 | POST | `/OcrLab/RetryApiErrors/{id}` | Xóa các kết quả lỗi gọi API để chạy lại (lần chạy chuyển sang đã dừng; bấm Tiếp tục) |
 
 Mọi POST kiểm token chống CSRF. Bảng xếp hạng dùng lại `POST /OcrLab/SetDefault`. Không chọn sẵn model hoặc chế độ; phải xem số lần gọi và chi phí trước khi xác nhận. Chạy qua trình duyệt, cần giữ trang mở; tải lại để lấy các bước chưa có kết quả.
+
+## GuestController và link nộp ngắn hạn (1w1 đợt E)
+
+| Route | Quyền | Ghi chú |
+|---|---|---|
+| `GET /g/{token}` | ẩn danh, kiểm token | Form nộp của người ngoài (dùng lại `Views/Expenses/Create.cshtml` ở chế độ guest). Link sai/thu hồi/hết hạn/hết lượt/dự án đóng: `Views/Guest/Closed`, không lộ tên dự án |
+| `POST /g/{token}` | ẩn danh, antiforgery, rate limit `guest` | Nộp; kiểm giới hạn của link ở server |
+| `POST /g/{token}/ocr` | ẩn danh, antiforgery, `ocr` + trần 20 file/giờ cho mỗi (link, IP) | Chỉ link còn hiệu lực (403 nếu không) |
+| `POST /g/{token}/qr` | ẩn danh, antiforgery, `guest` | Đọc ảnh QR VietQR, trả JSON để điền sẵn |
+| `GET /g/done/{trackingToken}` | mã theo dõi của giao dịch người ngoài | Trang thành công + link `track/{token}` |
+| `POST /Projects/CreateSubmitLink/{id}`, `POST /Projects/RevokeSubmitLink/{id}` | `CanApprove` | Tạo/thu hồi; audit `submit_link_created` / `submit_link_revoked` |
+| `GET /Projects/PrintSubmitLink/{id}?linkId=` | `CanApprove` | Trang in: dự án, nhãn, QR, URL, hạn |
+| `GET /Expenses/RefundQr/{id}` | `CanApprove` của dự án | Ảnh QR tài khoản người ngoài |
+| `POST /Expenses/RequestJoin` | thành viên đăng nhập | Từ link dài hạn: yêu cầu vào dự án với vai trò Thành viên nộp |
+
+Link dài hạn vẫn là `/Expenses/Create?projectId=N`: người chưa thuộc dự án thấy `Views/Expenses/JoinOffer` (gửi yêu cầu, chờ duyệt, bị chặn, dự án đóng).

@@ -17,10 +17,12 @@ public class ProjectsController : Controller
     private readonly IProjectAccessService _access;
     private readonly IReportExportService _reports;
     private readonly IProjectInviteService _invites;
+    private readonly ISubmitLinkService _submitLinks;
 
-    public ProjectsController(IProjectService projectService, IWigoUiService ui, IProjectAccessService access, IReportExportService reports, IProjectInviteService invites)
+    public ProjectsController(IProjectService projectService, IWigoUiService ui, IProjectAccessService access, IReportExportService reports, IProjectInviteService invites, ISubmitLinkService submitLinks)
     {
         _invites = invites;
+        _submitLinks = submitLinks;
         _projectService = projectService;
         _ui = ui;
         _access = access;
@@ -76,6 +78,7 @@ public class ProjectsController : Controller
         if (view == "Share")
         {
             vm.Members = await _access.MembersAsync(id.Value);
+            if (WigoRoles.CanApprove(role)) vm.SubmitLinks = await _submitLinks.LinksAsync(id.Value);
             if (WigoRoles.CanManage(role))
             {
                 vm.Invites = await _invites.InvitesAsync(id.Value);
@@ -329,6 +332,41 @@ public class ProjectsController : Controller
         var (ok, message) = await _invites.RevokeInviteAsync(id, inviteId, User);
         this.Toast(ok ? "Đã thu hồi link mời" : "Chưa thu hồi được", message, ok ? "neutral" : "warning");
         return Redirect(Url.Action(nameof(Share), new { id }) + "#invites");
+    }
+
+    // ---------------------------------------------------------------- Link nộp ngắn hạn cho người ngoài (1w1 đợt E): Trưởng dự án hoặc Người duyệt
+
+    private async Task<bool> CanApproveAsync(int id) => WigoRoles.CanApprove(await _access.RoleAsync(User, id));
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateSubmitLink(int id, string? label, DateTime? expiresOn, int? maxSubmissions, int? maxPerPhone, decimal? maxAmount, List<int>? categoryIds)
+    {
+        if (!await CanApproveAsync(id)) return NoAccess(id);
+        var (ok, message) = await _submitLinks.CreateAsync(id, label, expiresOn, maxSubmissions, maxPerPhone, maxAmount, categoryIds, User);
+        this.Toast(ok ? "Đã tạo link cho người ngoài" : "Chưa tạo được link", message, ok ? "success" : "warning");
+        return Redirect(Url.Action(nameof(Share), new { id }) + "#guest-links");
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RevokeSubmitLink(int id, int linkId)
+    {
+        if (!await CanApproveAsync(id)) return NoAccess(id);
+        var (ok, message) = await _submitLinks.RevokeAsync(id, linkId, User);
+        this.Toast(ok ? "Đã thu hồi link" : "Chưa thu hồi được", message, ok ? "neutral" : "warning");
+        return Redirect(Url.Action(nameof(Share), new { id }) + "#guest-links");
+    }
+
+    /// <summary>Trang in cho một link ngắn hạn: tên dự án, nhãn, mã QR, đường dẫn, hạn dùng.</summary>
+    [HttpGet]
+    public async Task<IActionResult> PrintSubmitLink(int id, int linkId)
+    {
+        if (!await CanApproveAsync(id)) return NoAccess(id);
+        var link = await _submitLinks.GetAsync(id, linkId);
+        if (link == null) return NotFound();
+        Response.Headers.CacheControl = "private, no-store";
+        return View(link);
     }
 
     [HttpPost]

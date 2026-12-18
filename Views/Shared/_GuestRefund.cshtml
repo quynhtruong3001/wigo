@@ -1,0 +1,32 @@
+@*
+    1w1 đợt E: phần "Người gửi và tài khoản nhận hoàn tiền" của form người ngoài (/g/{token}), nằm trong Views/Expenses/Create.cshtml ở chế độ Guest.
+    Trường: GuestName, GuestPhone, BankBin, AccountNumber, AccountName, RefundQr (ảnh mã QR tài khoản, không bắt buộc). Logic ở wwwroot/js/wigo-guest.js.
+*@
+@{
+    const string selectClass = "h-11 w-full rounded-xl border border-input bg-card/90 px-3.5 text-sm text-brand-ink shadow-[0_3px_12px_rgb(55_27_92/3%)] outline-none transition-all focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15";
+}
+<div class="mt-6 rounded-2xl border border-primary/12 bg-brand-lavender/40 p-4 sm:p-5" id="guestRefund">
+    <div class="flex items-start gap-3"><span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><i data-lucide="landmark"></i></span><div><h3 class="text-sm font-semibold text-brand-ink">Người gửi và tài khoản nhận hoàn tiền</h3><p class="mt-1 text-[11px] leading-5 text-muted-foreground">Bắt buộc. Người phụ trách chỉ dùng thông tin này để chuyển lại tiền cho bạn; trang công khai không hiển thị số tài khoản và số điện thoại.</p></div></div>
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+        <div class="space-y-2"><label class="label" for="guestName">Họ và tên</label><input id="guestName" name="GuestName" class="input" maxlength="100" required placeholder="Nguyễn Minh Anh" autocomplete="name" /></div>
+        <div class="space-y-2"><label class="label" for="guestPhone">Số điện thoại</label><input id="guestPhone" name="GuestPhone" class="input" inputmode="tel" maxlength="20" required placeholder="0901 234 567" autocomplete="tel" /></div>
+        <div class="space-y-2 sm:col-span-2">
+            <label class="label" for="guestQr">Ảnh mã QR tài khoản ngân hàng <span class="font-normal text-muted-foreground">(không bắt buộc, giúp điền nhanh)</span></label>
+            <input id="guestQr" name="RefundQr" type="file" accept="image/*" class="input h-auto py-2 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary" />
+            <p id="guestQrStatus" class="text-[11px] leading-5 text-muted-foreground" role="status">Tải ảnh QR nhận tiền trong app ngân hàng (VietQR) để tự điền bên dưới, hoặc nhập tay.</p>
+        </div>
+        <div class="space-y-2 sm:col-span-2">
+            <label class="label" for="guestBank">Ngân hàng</label>
+            <select id="guestBank" name="BankBin" class="@selectClass" required>
+                <option value="">Chọn ngân hàng…</option>
+                @foreach (var b in Wigo.Helpers.VietQr.Banks)
+                {
+                    <option value="@b.Bin" title="@b.FullName">@b.ShortName</option>
+                }
+            </select>
+        </div>
+        <div class="space-y-2"><label class="label" for="guestAccount">Số tài khoản</label><input id="guestAccount" name="AccountNumber" class="input font-mono" inputmode="numeric" maxlength="24" required placeholder="6 đến 19 chữ số" /></div>
+        <div class="space-y-2"><label class="label" for="guestHolder">Tên chủ tài khoản</label><input id="guestHolder" name="AccountName" class="input uppercase" maxlength="60" required placeholder="NGUYEN MINH ANH" /><p class="text-[10px] leading-4 text-muted-foreground">Viết hoa không dấu, như trên thẻ.</p></div>
+    </div>
+    <p id="guestError" class="mt-3 hidden rounded-xl bg-danger-soft p-3 text-[11px] leading-5 text-destructive" role="alert"></p>
+</div>

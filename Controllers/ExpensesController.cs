@@ -21,13 +21,15 @@ public class ExpensesController : Controller
     private readonly UserManager<User> _userManager;
     private readonly IProjectAccessService _access;
     private readonly IOcrModelCatalog _ocrCatalog;
+    private readonly IProjectInviteService _invites;
 
     /// <summary>Giới hạn request quét OCR (tổng) và từng file; ảnh đã được trình duyệt thu nhỏ nên thường chỉ vài trăm KB mỗi ảnh.</summary>
     public const int MaxOcrRequestBytes = 40_000_000;
     public const long MaxOcrFileBytes = 10 * 1024 * 1024;
 
-    public ExpensesController(IExpenseService expenseService, ICachedOcrService ocr, IExpenseDraftService drafts, IWigoUiService ui, UserManager<User> userManager, IProjectAccessService access, IOcrModelCatalog ocrCatalog)
+    public ExpensesController(IExpenseService expenseService, ICachedOcrService ocr, IExpenseDraftService drafts, IWigoUiService ui, UserManager<User> userManager, IProjectAccessService access, IOcrModelCatalog ocrCatalog, IProjectInviteService invites)
     {
+        _invites = invites;
         _ocrCatalog = ocrCatalog;
         _expenseService = expenseService;
         _ocr = ocr;
@@ -88,8 +90,21 @@ public class ExpensesController : Controller
         var role = await _access.RoleAsync(User, vm.Project.Id);
         if (!WigoRoles.CanView(role)) return NoAccess();
         vm.Role = role!;
+        // 1w1 đợt E: giao dịch của người ngoài kèm thông tin nhận hoàn tiền; số tài khoản đầy đủ và số điện thoại chỉ cho người có quyền duyệt.
+        if (vm.Expense.IsGuest) ViewData["Refund"] = await _ui.GetRefundAsync(vm.Expense.Id, WigoRoles.CanApprove(role));
         this.RememberProject(vm.Project.Id);
         return View(vm);
+    }
+
+    /// <summary>Ảnh mã QR tài khoản của người ngoài: chỉ Trưởng dự án / Người duyệt của dự án chứa giao dịch.</summary>
+    [HttpGet]
+    [Authorize(Roles = "FinanceLead,Admin")]
+    [Route("Expenses/RefundQr/{id:int}")]
+    public async Task<IActionResult> RefundQr(int id, [FromServices] IWebHostEnvironment env, [FromServices] ISubmitLinkService links)
+    {
+        var vm = await _ui.GetExpenseAsync(id);
+        if (vm == null || !WigoRoles.CanApprove(await _access.RoleAsync(User, vm.Project.Id))) return NotFound();
+        return this.PrivateFile(UploadedFiles.Resolve(env.WebRootPath, await links.RefundQrFileAsync(id)));
     }
 
     [HttpGet]
@@ -151,6 +166,10 @@ public class ExpensesController : Controller
         // 1w1 đợt C: chỉ nộp được vào dự án mà mình có vai trò từ Thành viên nộp trở lên.
         var allowed = await _access.SubmittableProjectIdsAsync(User);
         var choices = await _ui.GetSubmittableProjectsAsync(allowed);
+        // 1w1 đợt E: link nộp dài hạn (/Expenses/Create?projectId=N) mở bởi người chưa thuộc dự án N: mời gửi yêu cầu tham gia (vai trò Thành viên nộp) thay vì đổi sang dự án khác.
+        // Link này không cấp quyền gì: chỉ thành viên đã được duyệt (và không bị vô hiệu hóa) mới nộp được, kiểm lại ở POST Create.
+        if (projectId != null && allowed != null && !allowed.Contains(projectId.Value) && UserId() is { } uid)
+            return View("JoinOffer", await _invites.SubmitJoinPageAsync(projectId.Value, uid));
         // Đúng dự án được yêu cầu nếu được phép (kể cả đã dừng nhận: trang báo "đã dừng nhận chứng từ"); nếu không thì dự án đầu tiên đang nhận.
         var requested = projectId != null && (allowed == null || allowed.Contains(projectId.Value)) ? projectId : null;
         var chosen = requested ?? choices.FirstOrDefault()?.Id;
@@ -183,6 +202,18 @@ public class ExpensesController : Controller
         // Model OCR mặc định có đọc được PDF không (PdfInput=none thì PDF phải nhập tay): form hiển thị gợi ý.
         ViewData["PdfOcr"] = (await _ocrCatalog.ResolveAsync(null, HttpContext.RequestAborted)) is { } ocrModel && ocrModel.PdfMode != PdfInputMode.None;
         return View(project);
+    }
+
+    /// <summary>Gửi yêu cầu tham gia (Thành viên nộp) từ link nộp dài hạn; Trưởng dự án duyệt ở Projects/Share.</summary>
+    [HttpPost]
+    [AllowAnonymous]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RequestJoin(int projectId, string? message)
+    {
+        if (RequireMember() is { } login) return login;
+        var (ok, text) = await _invites.RequestSubmitterJoinAsync(projectId, UserId()!, message);
+        this.Toast(ok ? "Đã gửi yêu cầu" : "Chưa gửi được yêu cầu", text, ok ? "success" : "warning");
+        return RedirectToAction(nameof(Create), new { projectId });
     }
 
     [HttpPost]
@@ -426,7 +457,7 @@ public class ExpensesController : Controller
         if (!WigoRoles.CanApprove(await ExpenseProjectRoleAsync(id))) return NoAccess();
         if (!ModelState.IsValid) return View(model);
         // 1w1 đợt D: đường duyệt cũ cũng phải tôn trọng việc giữ giao dịch của người nộp bị vô hiệu hóa.
-        if (model.NewStatus == ExpenseStatus.Approved && await _ui.GetExpenseAsync(id) is { } held
+        if (model.NewStatus == ExpenseStatus.Recorded && await _ui.GetExpenseAsync(id) is { } held
             && await _access.IsSubmitterDisabledAsync(held.Project.Id, held.Expense.CreatedByUserId))
         {
             this.Toast("Giao dịch đang bị giữ", "Người nộp đã bị vô hiệu hóa trong dự án. Hãy mở lại người này, hoặc từ chối / yêu cầu bổ sung.", "warning");

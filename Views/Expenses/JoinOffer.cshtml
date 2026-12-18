@@ -1,0 +1,50 @@
+@model Wigo.ViewModels.WigoSubmitJoinVm
+@*
+    1w1 đợt E: link nộp dài hạn (/Expenses/Create?projectId=N) mở bởi người đã đăng nhập nhưng chưa là thành viên dự án N.
+    Mời gửi yêu cầu tham gia với vai trò Thành viên nộp (Trưởng dự án duyệt). Bị vô hiệu hóa / dự án đã dừng nhận: thông báo, không lộ thêm gì.
+*@
+@{
+    ViewData["Title"] = "Tham gia dự án để nộp chứng từ";
+    Layout = "_Layout";
+}
+<main class="app-canvas min-h-screen">
+    <partial name="_MemberHeader" model="(string?)null" />
+    <div class="mx-auto grid max-w-lg place-items-center px-5 py-20 text-center">
+        @switch (Model.State)
+        {
+            case "ready":
+                <span class="brand-gradient grid h-14 w-14 place-items-center rounded-2xl text-white"><i data-lucide="user-round-plus"></i></span>
+                <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink">Bạn chưa thuộc dự án này</h1>
+                <p class="mt-3 text-lg font-semibold text-primary">@Model.ProjectName</p>
+                <p class="mt-2 text-sm leading-6 text-muted-foreground">Chỉ thành viên đã được duyệt mới nộp được chứng từ. Gửi yêu cầu tham gia với vai trò Thành viên nộp để Trưởng dự án xem và duyệt.</p>
+                <form asp-action="RequestJoin" asp-controller="Expenses" method="post" class="mt-6 w-full text-left">
+                    <input type="hidden" name="projectId" value="@Model.ProjectId" />
+                    <label class="label" for="join-message">Lời nhắn cho Trưởng dự án (không bắt buộc)</label>
+                    <textarea id="join-message" name="message" maxlength="300" rows="3" class="textarea mt-2" placeholder="Ví dụ: Em là tình nguyện viên nhóm hậu cần"></textarea>
+                    <button type="submit" class="btn btn-primary btn-lg mt-4 w-full"><i data-lucide="send"></i> Gửi yêu cầu tham gia</button>
+                </form>
+                break;
+            case "pending":
+                <span class="grid h-14 w-14 place-items-center rounded-2xl bg-warning-soft text-warning"><i data-lucide="clock"></i></span>
+                <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink">Đang chờ duyệt</h1>
+                <p class="mt-3 text-sm leading-6 text-muted-foreground">Yêu cầu tham gia dự án <strong class="text-brand-ink">@Model.ProjectName</strong> của bạn đang chờ Trưởng dự án duyệt. Hãy quay lại link này sau để kiểm tra.</p>
+                break;
+            case "blocked":
+                <span class="grid h-14 w-14 place-items-center rounded-2xl bg-danger-soft text-destructive"><i data-lucide="user-x"></i></span>
+                <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink">Không gửi được yêu cầu</h1>
+                <p class="mt-3 text-sm leading-6 text-muted-foreground">Bạn không thể gửi yêu cầu vào dự án này.</p>
+                break;
+            case "closed":
+                <span class="grid h-14 w-14 place-items-center rounded-2xl bg-warning-soft text-warning"><i data-lucide="clock-3"></i></span>
+                <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink">Dự án đã dừng nhận chứng từ</h1>
+                <p class="mt-3 text-sm leading-6 text-muted-foreground">Liên hệ người phụ trách nếu bạn cần bổ sung chứng từ.</p>
+                break;
+            default:
+                <span class="grid h-14 w-14 place-items-center rounded-2xl bg-muted text-muted-foreground"><i data-lucide="link-2-off"></i></span>
+                <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink">Link không dùng được</h1>
+                <p class="mt-3 text-sm leading-6 text-muted-foreground">Dự án không tồn tại. Hãy nhờ người phụ trách gửi lại link.</p>
+                break;
+        }
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline mt-6">Về trang chủ</a>
+    </div>
+</main>

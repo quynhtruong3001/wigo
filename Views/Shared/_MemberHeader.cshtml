@@ -21,8 +21,11 @@
             {
                 <span id="memberStepBadge" class="rounded-full border border-primary/10 bg-brand-lavender px-3 py-1 text-[10px] font-bold tracking-[0.04em] text-primary uppercase">@step</span>
             }
-            <a asp-controller="Expenses" asp-action="MyExpenses" class="btn btn-ghost btn-sm"><i data-lucide="receipt-text"></i> <span class="hidden sm:inline">Giao dịch của tôi</span></a>
-            @if (User.Identity?.IsAuthenticated == true)
+            @if (ViewData["Guest"] == null)
+            {
+                <a asp-controller="Expenses" asp-action="MyExpenses" class="btn btn-ghost btn-sm"><i data-lucide="receipt-text"></i> <span class="hidden sm:inline">Giao dịch của tôi</span></a>
+            }
+            @if (User.Identity?.IsAuthenticated == true && ViewData["Guest"] == null)
             {
                 <a asp-controller="Account" asp-action="Logout" class="btn btn-ghost btn-icon-sm" title="Đăng xuất" aria-label="Đăng xuất"><i data-lucide="log-out"></i></a>
             }
