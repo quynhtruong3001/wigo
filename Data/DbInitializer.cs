@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Wigo.Models;
 using Wigo.Models.Enums;
+using Wigo.Services.Rules;
 
 namespace Wigo.Data;
 
@@ -141,7 +142,8 @@ public static class DbInitializer
         ExpenseInvoice InvoiceOf(Expense e) => new()
         {
             SortOrder = 0, Vendor = e.Vendor, InvoiceNumber = e.InvoiceNumber, InvoiceDate = e.TransactionDate, ItemsJson = e.ItemsJson,
-            Subtotal = e.Subtotal, DiscountAmount = e.DiscountAmount, DiscountNote = e.DiscountNote, Amount = Math.Abs(e.Amount), OcrData = e.OcrData,
+            Subtotal = e.Subtotal, Amount = Math.Abs(e.Amount), OcrData = e.OcrData,
+            AdjustmentsJson = InvoiceMath.SerializeAdjustments(InvoiceMath.FromLegacyDiscount(e.DiscountAmount, e.DiscountNote)),
         };
         Expense Tx(string title, string submitter, string payer, decimal amount, DateTime txDate, string category, string funding,
             string vendor, string invoice, ExpenseStatus status, DateTime submitted, string evidence, string items, string risk, string? note = null)

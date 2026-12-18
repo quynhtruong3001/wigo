@@ -6,6 +6,7 @@ using QuestPDF.Infrastructure;
 using Wigo.Data;
 using Wigo.Helpers;
 using Wigo.Models.Enums;
+using Wigo.Services.Rules;
 using Wigo.ViewModels;
 
 namespace Wigo.Services;
@@ -251,6 +252,31 @@ public class ReportExportService : IReportExportService
                                 t.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4).AlignRight().Text(WigoUi.Money(i.Amount));
                             }
                         });
+                        // 1w29 đợt 3: dưới bảng, mỗi hóa đơn có điều chỉnh hoặc lý do sửa số tiền thì ghi các dòng điều chỉnh, tạm tính → tổng và lý do.
+                        foreach (var (e, i, date) in invoiceRows.Where(x => x.I.Adjustments.Count > 0 || !string.IsNullOrWhiteSpace(x.I.AmountEditReason)))
+                        {
+                            col.Item().PaddingLeft(8).Column(c =>
+                            {
+                                c.Item().Text($"{e.Code} · {(string.IsNullOrWhiteSpace(i.Vendor) ? "—" : i.Vendor)} · {(string.IsNullOrWhiteSpace(i.InvoiceNumber) ? "—" : i.InvoiceNumber)}").Bold().FontSize(9);
+                                foreach (var a in i.Adjustments)
+                                {
+                                    var kind = a.Kind switch { "discount" => "Giảm giá", "fee" => "Phí", "tax" => "Thuế", _ => "Khác" };
+                                    var note = !InvoiceMath.AffectsTotal(a) ? " (đã gồm trong giá, không cộng)" : "";
+                                    c.Item().Text($"  {kind}: {(string.IsNullOrWhiteSpace(a.Label) ? kind : a.Label)}{(a.Rate.HasValue ? $" ({a.Rate.Value:0.##}%)" : "")}{note}: {(a.Amount < 0 ? "−" : "+")}{WigoUi.Money(Math.Abs(a.Amount))}").FontSize(9);
+                                }
+                                if (i.Adjustments.Count > 0)
+                                {
+                                    var priced = i.Items.Where(x => x.UnitPrice != 0 || x.LineTotal.HasValue).ToList();
+                                    var baseAmount = priced.Count > 0 ? InvoiceMath.ItemsSubtotal(priced) : (i.Subtotal is > 0 ? i.Subtotal.Value : (decimal?)null);
+                                    var adjTotal = InvoiceMath.AdjustmentsTotal(i.Adjustments);
+                                    c.Item().Text(baseAmount != null
+                                        ? $"  Tạm tính {WigoUi.Money(baseAmount.Value)} {(adjTotal < 0 ? "−" : "+")} {WigoUi.Money(Math.Abs(adjTotal))} = {WigoUi.Money(baseAmount.Value + adjTotal)}; số tiền hóa đơn {WigoUi.Money(i.Amount)}"
+                                        : $"  Σ điều chỉnh {(adjTotal < 0 ? "−" : "+")}{WigoUi.Money(Math.Abs(adjTotal))}; số tiền hóa đơn {WigoUi.Money(i.Amount)}").FontSize(9);
+                                }
+                                if (!string.IsNullOrWhiteSpace(i.AmountEditReason))
+                                    c.Item().Text($"  Lý do người nộp sửa số tiền: {i.AmountEditReason}").FontSize(9).Italic();
+                            });
+                        }
                     }
 
                     col.Item().Text($"{(invoiceRows.Count > 0 ? 5 : 4)}. Tác động do ban tổ chức nhập").Bold().FontColor(Purple);
@@ -323,7 +349,7 @@ public class ReportExportService : IReportExportService
         }
         cats.Cells.AutoFitColumns();
 
-        WriteInvoiceSheet(package, vm.Expenses.Where(e => e.Status == ExpenseStatus.Recorded), top, ws => Brand(ws, 11));
+        WriteInvoiceSheet(package, vm.Expenses.Where(e => e.Status == ExpenseStatus.Recorded), top, ws => Brand(ws, 12));
         return package.GetAsByteArray();
     }
 
@@ -335,12 +361,12 @@ public class ReportExportService : IReportExportService
     {
         var ws = package.Workbook.Worksheets.Add("Hóa đơn");
         brand?.Invoke(ws);
-        var heads = new[] { "Mã giao dịch", "Ngày hóa đơn", "Người bán", "Mã số thuế", "Ký hiệu", "Số hóa đơn", "Tạm tính", "Giảm giá", "Tổng", "Hạng mục", "Trạng thái" };
+        var heads = new[] { "Mã giao dịch", "Ngày hóa đơn", "Người bán", "Mã số thuế", "Ký hiệu", "Số hóa đơn", "Tạm tính in trên HĐ", "Σ điều chỉnh", "Tổng", "Hạng mục", "Trạng thái", "Lý do sửa số tiền" };
         for (var i = 0; i < heads.Length; i++) { ws.Cells[top, i + 1].Value = heads[i]; ws.Cells[top, i + 1].Style.Font.Bold = true; }
         var row = top + 1;
-        var rows = expenses.SelectMany(e => e.EffectiveInvoices.Select(i => (E: e, I: i, Date: e.InvoiceDateOf(i))))
-            .OrderBy(x => x.Date).ThenBy(x => x.E.Id).ToList();
-        foreach (var (e, i, date) in rows)
+        var rows = expenses.SelectMany(e => e.EffectiveInvoices.Select((i, idx) => (E: e, I: i, Idx: idx + 1, Date: e.InvoiceDateOf(i))))
+            .OrderBy(x => x.Date).ThenBy(x => x.E.Id).ThenBy(x => x.Idx).ToList();
+        foreach (var (e, i, _, date) in rows)
         {
             ws.Cells[row, 1].Value = e.Code;
             ws.Cells[row, 2].Value = date;
@@ -349,14 +375,58 @@ public class ReportExportService : IReportExportService
             ws.Cells[row, 4].Value = i.TaxCode;
             ws.Cells[row, 5].Value = i.InvoiceSymbol;
             ws.Cells[row, 6].Value = i.InvoiceNumber;
-            ws.Cells[row, 7].Value = i.Subtotal;
-            ws.Cells[row, 8].Value = i.DiscountAmount is > 0 ? i.DiscountAmount : null;
+            ws.Cells[row, 7].Value = i.Subtotal is > 0 ? i.Subtotal : null;
+            ws.Cells[row, 8].Value = i.Adjustments.Count > 0 ? InvoiceMath.AdjustmentsTotal(i.Adjustments) : null;
             ws.Cells[row, 9].Value = i.Amount;
             ws.Cells[row, 7, row, 9].Style.Numberformat.Format = "#,##0";
             ws.Cells[row, 10].Value = e.Category;
             ws.Cells[row, 11].Value = WigoUi.StatusLabel(e.Status);
+            ws.Cells[row, 12].Value = i.AmountEditReason;
             row++;
         }
         ws.Cells.AutoFitColumns();
+
+        // Sheet "Điều chỉnh": mỗi dòng điều chỉnh của mỗi hóa đơn một dòng (số tiền có dấu).
+        var adj = package.Workbook.Worksheets.Add("Điều chỉnh");
+        var adjHeads = new[] { "Mã giao dịch", "Hóa đơn số", "Người bán", "Loại", "Nhãn", "Tỉ lệ %", "Đã gồm trong giá", "Số tiền (có dấu)" };
+        for (var c = 0; c < adjHeads.Length; c++) { adj.Cells[1, c + 1].Value = adjHeads[c]; adj.Cells[1, c + 1].Style.Font.Bold = true; }
+        var ar = 2;
+        foreach (var (e, i, idx, _) in rows)
+            foreach (var a in i.Adjustments)
+            {
+                adj.Cells[ar, 1].Value = e.Code;
+                adj.Cells[ar, 2].Value = idx;
+                adj.Cells[ar, 3].Value = i.Vendor;
+                adj.Cells[ar, 4].Value = a.Kind switch { "discount" => "Giảm giá", "fee" => "Phí", "tax" => "Thuế", _ => "Khác" };
+                adj.Cells[ar, 5].Value = a.Label;
+                adj.Cells[ar, 6].Value = a.Rate;
+                adj.Cells[ar, 7].Value = a.Kind == "tax" ? (a.Included != false ? "Có" : "Không") : null;
+                adj.Cells[ar, 8].Value = a.Amount;
+                adj.Cells[ar, 8].Style.Numberformat.Format = "#,##0";
+                ar++;
+            }
+        adj.Cells.AutoFitColumns();
+
+        // Sheet "Món": mỗi món của mỗi hóa đơn một dòng.
+        var itemSheet = package.Workbook.Worksheets.Add("Món");
+        var itemHeads = new[] { "Mã giao dịch", "Hóa đơn số", "Tên món", "SL", "Đơn giá", "Giảm giá món (tổng)", "VAT %", "Thành tiền" };
+        for (var c = 0; c < itemHeads.Length; c++) { itemSheet.Cells[1, c + 1].Value = itemHeads[c]; itemSheet.Cells[1, c + 1].Style.Font.Bold = true; }
+        var ir = 2;
+        foreach (var (e, i, idx, _) in rows)
+            foreach (var it in i.Items)
+            {
+                itemSheet.Cells[ir, 1].Value = e.Code;
+                itemSheet.Cells[ir, 2].Value = idx;
+                itemSheet.Cells[ir, 3].Value = it.Name;
+                itemSheet.Cells[ir, 4].Value = it.Quantity;
+                itemSheet.Cells[ir, 5].Value = it.UnitPrice;
+                itemSheet.Cells[ir, 6].Value = InvoiceMath.ItemDiscounts(it) > 0 ? InvoiceMath.ItemDiscounts(it) : null;
+                itemSheet.Cells[ir, 7].Value = it.VatRate;
+                itemSheet.Cells[ir, 8].Value = InvoiceMath.LineTotal(it);
+                itemSheet.Cells[ir, 5, ir, 6].Style.Numberformat.Format = "#,##0";
+                itemSheet.Cells[ir, 8].Style.Numberformat.Format = "#,##0";
+                ir++;
+            }
+        itemSheet.Cells.AutoFitColumns();
     }
 }

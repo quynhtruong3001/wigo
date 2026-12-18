@@ -109,7 +109,7 @@ Cả controller đặt `[AllowAnonymous]`. Phần lớn action chỉ trả giao 
 |---|---|---|---|---|
 | `Index` | GET | `/Portal?token=&projectId=` | Công khai | Có `token` thì chuyển sang trang theo dõi; không thì chuyển đến cổng của `projectId` hoặc dự án mặc định, hay trang tổ chức nếu chưa có dự án. |
 | `Project` | GET | `/Portal/{projectId}`, `/p/{projectId}` | Công khai | Cổng minh bạch của dự án: số liệu và giao dịch đã ghi nhận. Dự án tắt công khai hiện trang Offline; không tồn tại thì 404. |
-| `Expense` | GET | `/Portal/Expense/{id}` | Công khai | Chi tiết một giao dịch đã ghi nhận (kèm bảng hóa đơn: người bán, số hóa đơn, ngày, tổng; không hiện món, mã số thuế); giao dịch chưa ghi nhận trả 404. |
+| `Expense` | GET | `/Portal/Expense/{id}` | Công khai | Chi tiết một giao dịch đã ghi nhận (kèm bảng hóa đơn: người bán, số hóa đơn, ngày, tổng; từng hóa đơn có mục chi tiết món, giảm giá món, điều chỉnh và tổng; không hiện mã số thuế, VAT % của món và lý do sửa số tiền); giao dịch chưa ghi nhận trả 404. |
 | `Ask` | GET | `/Portal/{projectId}/Ask?q=` | Công khai | Chatbot tra cứu của cổng công khai, trả JSON. Dự án chưa công khai thì 404. |
 | `Evidence` | GET | `/Portal/Evidence/{id}/{index}` | Công khai | Trả file chứng từ thứ `index` của giao dịch đã ghi nhận thuộc dự án đang công khai (chỉ file dưới `/uploads/`). |
 | `ExportPdf` | GET | `/Portal/ExportPdf/{projectId}` | Công khai | PDF sao kê các giao dịch đã ghi nhận của dự án. |

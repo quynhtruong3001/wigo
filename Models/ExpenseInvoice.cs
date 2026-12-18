@@ -49,19 +49,13 @@ public class ExpenseInvoice
     [Column(TypeName = "nvarchar(MAX)")]
     public string? ItemsJson { get; set; }
 
-    /// <summary>Tạm tính trước giảm giá (dương).</summary>
+    /// <summary>Tạm tính IN TRÊN HÓA ĐƠN (dương), AI đọc từ ảnh; dùng cho luật "tạm tính ≠ tổng các món".</summary>
     [Column(TypeName = "decimal(18,2)")]
     public decimal? Subtotal { get; set; }
 
-    [Column(TypeName = "decimal(18,2)")]
-    public decimal? DiscountAmount { get; set; }
-
-    [StringLength(200)]
-    public string? DiscountNote { get; set; }
-
     /// <summary>
     /// 1w29, NGUỒN SỰ THẬT cho mọi khoản cộng/trừ ngoài tiền món: JSON mảng có thứ tự { kind: discount|fee|tax|other, label, amount (CÓ DẤU), rate?, included? }
-    /// (xem <see cref="InvoiceAdjustment"/>). Các cột <see cref="DiscountAmount"/>/<see cref="DiscountNote"/> chỉ còn để màn hình cũ hiển thị.
+    /// (xem <see cref="InvoiceAdjustment"/>).
     /// </summary>
     [Column(TypeName = "nvarchar(MAX)")]
     public string? AdjustmentsJson { get; set; }

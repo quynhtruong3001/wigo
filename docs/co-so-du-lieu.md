@@ -186,8 +186,7 @@ Hóa đơn của một giao dịch (1w23). FK `ExpenseId` tới `Expenses` (casc
 | `InvoiceNumber` | nvarchar(100) | có | Số hóa đơn. |
 | `InvoiceDate` | datetime2 | có | Ngày trên hóa đơn, giờ Việt Nam. |
 | `ItemsJson` | nvarchar(max) | có | Cùng dạng `Expenses.ItemsJson`; từ 1w29 mỗi món có thêm `discounts`, `vatRate`, `lineTotal` (xem dưới bảng). |
-| `Subtotal` | decimal(18,2) | có | Tạm tính in trên hóa đơn (dương). |
-| `DiscountAmount`, `DiscountNote` | decimal(18,2), nvarchar(200) | có | Giảm giá kiểu cũ (dương). Từ 1w29 chỉ để màn hình cũ hiển thị: server vẫn ghi (= −Σ các dòng `discount` trong `AdjustmentsJson`) nhưng nguồn sự thật là `AdjustmentsJson`; sẽ bị xóa ở đợt sau. |
+| `Subtotal` | decimal(18,2) | có | "Tạm tính in trên hóa đơn" (dương): số AI đọc từ ảnh, KHÔNG phải tổng các món; luật `InvoiceMath.Check` so nó với Σ thành tiền các món. |
 | `AdjustmentsJson` | nvarchar(max) | có | 1w29: các dòng điều chỉnh tổng tiền (voucher, phí, VAT cộng thêm, làm tròn…), JSON mảng có thứ tự (xem dưới bảng). |
 | `AmountEditReason` | nvarchar(300) | có | 1w29: lý do người nộp ghi khi số tiền nộp khác số tiền AI đọc (form điền ở đợt sau); luật `ocr_mismatch` đưa lý do này vào cảnh báo. |
 | `Amount` | decimal(18,2) | | Tổng tiền đã trả của hóa đơn (dương). |
@@ -210,7 +209,7 @@ Hóa đơn của một giao dịch (1w23). FK `ExpenseId` tới `Expenses` (casc
 - `kind` lưu chữ thường: `discount` | `fee` | `tax` | `other` (loại lạ → `other`). `amount` CÓ DẤU theo ảnh hưởng lên tổng: giảm giá ≤ 0, phí ≥ 0, thuế ≥ 0, `other` tùy ý; server KHÔNG tự đổi dấu mà để luật `items_mismatch` báo sai dấu. `rate` là phần trăm in trên dòng (5 = 5%).
 - `included` chỉ có nghĩa với `tax`: `true` = VAT đã nằm trong giá, dòng chỉ để thông tin và KHÔNG cộng vào tổng; `false` = VAT in riêng và được cộng thêm. Thiếu coi là `true` (mặc định: giá đã gồm VAT trừ khi hóa đơn ghi VAT cộng thêm).
 - Công thức: tổng dự kiến = Σ thành tiền các món + Σ `amount` các dòng (trừ `tax` có `included` ≠ false). Server làm sạch dòng nhận vào (`InvoiceMath.Sanitize`): nhãn cắt 100 ký tự, số tiền làm tròn đồng, bỏ dòng 0 (trừ thuế đã gồm), tối đa 30 dòng.
-- Tương thích: hóa đơn chưa có `AdjustmentsJson` mà có `DiscountAmount` > 0 được đọc như một dòng `discount` (nhãn = `DiscountNote` hoặc "Giảm giá", số âm); lần gửi chỉ có giảm giá kiểu cũ cũng được quy đổi như vậy.
+- Tương thích: hai cột `DiscountAmount`/`DiscountNote` của `ExpenseInvoices` đã bị xóa (migration `DropInvoiceDiscountColumns`); thẻ hóa đơn từ client cũ vẫn gửi `DiscountAmount`/`DiscountNote` thì server quy đổi thành MỘT dòng `discount` trong `AdjustmentsJson`, không ghi vào cột nào. Cột giảm giá của `Expenses` (giao dịch cũ chưa có hóa đơn) giữ nguyên, do mục 1w24 xử lý.
 
 ### ExpenseTransfers (`ExpenseTransfer`)
 
@@ -380,6 +379,7 @@ Cấu hình khác: `Projects.Organization` có default `Nhóm Nắng Ấm`, `Pro
 | `20261117184928_AddTraceAccessAlerts` | `Projects.ApprovalThreshold`, các cột truy vết trên `Expenses` (`NoEvidence`, `RecipientName`, `ReviewedAt`, `SubmitterIp`, ...); tạo `AuditLogs`, `LeadNotifications`, `OrganizationProfiles`, `ProjectMembers`. |
 | `20261216181403_AddExpenseInvoices` | 1w23: tạo `ExpenseInvoices`, `ExpenseTransfers`; thêm `Expenses.DateFrom/DateTo` và index `(ProjectId, DateTo)`. Chuyển dữ liệu: mỗi giao dịch KHÔNG thuộc dạng (`NoEvidence`=1 và không có `EvidenceUrls`) thành đúng một hóa đơn `SortOrder` 0 chép từ cột cũ (`Amount` = giá trị tuyệt đối, `InvoiceDate` = `TransactionDate`, `FileUrl` null vì không biết tệp cũ thuộc hóa đơn nào; tệp cũ vẫn ở `EvidenceUrls` và hiện ở mục "Chứng từ gốc"); không tạo dòng chuyển khoản; `DateFrom` = `DateTo` = `TransactionDate`, thiếu thì ngày nộp cộng 7 giờ. `Down` xóa bảng/cột/index mới, cột cũ còn nguyên nên không mất dữ liệu. |
 | `20261218115300_GeneralInvoiceAdjustments` | 1w29: thêm `ExpenseInvoices.AdjustmentsJson` (nvarchar(max)) và `AmountEditReason` (nvarchar(300)), cả hai cho phép null. Chuyển dữ liệu: mỗi hóa đơn có `DiscountAmount` > 0 và `AdjustmentsJson` null được ghi một dòng `discount` (nhãn = `DiscountNote` đã cắt khoảng trắng hoặc "Giảm giá", `STRING_ESCAPE` cho JSON, số tiền âm). Các cột giảm giá cũ giữ nguyên. `Down` xóa hai cột mới. |
+| `20261218130424_DropInvoiceDiscountColumns` | 1w29 đợt 3: xóa `ExpenseInvoices.DiscountAmount` và `DiscountNote`. Trước khi xóa, hóa đơn có `DiscountAmount` > 0 mà `AdjustmentsJson` null/rỗng được ghi một dòng `discount` (nhãn = `DiscountNote` hoặc "Giảm giá", `STRING_ESCAPE` cho JSON, số tiền âm). `Subtotal` giữ nguyên (tạm tính in trên hóa đơn). `Down` thêm lại hai cột (null, không chuyển ngược dữ liệu). |
 
 Thêm migration mới và lệnh áp dụng thủ công xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#migration).
 

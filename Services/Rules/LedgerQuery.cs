@@ -73,6 +73,8 @@ public static class LedgerQuery
         static IReadOnlyList<string> InvoiceLines(WigoExpense e) => e.EffectiveInvoices.Count < 2 ? Array.Empty<string>()
             : e.EffectiveInvoices.Select((i, n) => $"Hóa đơn {n + 1}: {(string.IsNullOrWhiteSpace(i.Vendor) ? "không rõ người bán" : i.Vendor)}"
                 + (string.IsNullOrWhiteSpace(i.InvoiceNumber) ? "" : $" · số {i.InvoiceNumber}") + $" · {e.InvoiceDateOf(i):dd/MM/yyyy} · {M(i.Amount)}").ToList();
+        static string AdjLabel(Wigo.Models.InvoiceAdjustment a) => string.IsNullOrWhiteSpace(a.Label)
+            ? a.Kind switch { "discount" => "Giảm giá", "fee" => "Phí", "tax" => "Thuế", _ => "Khác" } : a.Label!.Trim();
 
         LedgerGroup Group(string label, IEnumerable<WigoExpense> rows, bool? income = null)
         {
@@ -185,6 +187,39 @@ public static class LedgerQuery
                 return cat == null || g.IsIncome ? Line(g) : $"{Line(g)} (ngân sách {M(cat.Total)}, còn {M(Math.Max(0, cat.Total - g.Items.Where(i => i.StatusLabel == WigoUi.StatusLabel(ExpenseStatus.Recorded)).Sum(i => i.Amount)))})";
             });
             return new LedgerAnswer(string.Join("\n", lines) + "." + scopeNote, groups, suggestions);
+        }
+
+        // Nhãn điều chỉnh (1w29 đợt 3), sau các thực thể có tên (số HĐ, người bán, nguồn, hạng mục). key = nhãn bỏ số, %, dấu câu.
+        // Khớp khi: câu hỏi chứa nguyên key (từ 3 ký tự), hoặc một đoạn ≥2 từ liên tiếp không phải từ dừng của câu hỏi nằm trong key,
+        // hoặc một từ không phải từ dừng dài ≥5 ký tự của câu hỏi bằng một từ của key ("voucher").
+        var qSeq = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        bool AdjMatches(Wigo.Models.InvoiceAdjustment a)
+        {
+            var key = Regex.Replace(Regex.Replace(Normalize(AdjLabel(a)), @"[0-9%]", " "), @"\s+", " ").Trim();
+            if (key.Length < 3) return false;
+            if (q.Contains(key)) return true;
+            var kw = key.Split(' ');
+            for (var i = 0; i < qSeq.Length; i++)
+            {
+                if (qSeq[i].Length >= 5 && !Stop.Contains(qSeq[i]) && kw.Contains(qSeq[i])) return true;
+                if (i + 1 < qSeq.Length && !Stop.Contains(qSeq[i]) && !Stop.Contains(qSeq[i + 1]) && (" " + key + " ").Contains(" " + qSeq[i] + " " + qSeq[i + 1] + " ")) return true;
+            }
+            return false;
+        }
+        var adjHits = scope.Where(e => e.EffectiveInvoices.Any(i => i.Adjustments.Any(AdjMatches))).ToList();
+        if (adjHits.Count > 0)
+        {
+            var g = Group($"Khớp điều chỉnh “{question!.Trim()}”", adjHits);
+            string Fmt(Wigo.Models.InvoiceAdjustment a) => $"{AdjLabel(a)} {(a.Amount < 0 ? "−" : "+")}{M(Math.Abs(a.Amount))}";
+            var withLines = g.Items.Select(it =>
+            {
+                var e = adjHits.First(x => x.Id == it.Id);
+                var extra = e.EffectiveInvoices.SelectMany(i => i.Adjustments).Where(AdjMatches).Select(a => "Điều chỉnh: " + Fmt(a));
+                return it with { Invoices = (it.Invoices ?? Array.Empty<string>()).Concat(extra).ToList() };
+            }).ToList();
+            g = g with { Items = withLines };
+            var matchedAdj = adjHits.SelectMany(e => e.EffectiveInvoices).SelectMany(i => i.Adjustments).Where(AdjMatches).Take(3).Select(Fmt);
+            return new LedgerAnswer($"{Line(g)}, có khoản điều chỉnh khớp: {string.Join("; ", matchedAdj)}.{scopeNote}", new[] { g }, suggestions);
         }
 
         // ---------- transaction titles / item names ("bánh trung thu", "poster") ----------

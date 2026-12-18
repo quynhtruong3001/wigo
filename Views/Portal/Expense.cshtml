@@ -70,6 +70,14 @@
                                 </tbody>
                             </table></div>
                         </div>
+                        @* 1w29 đợt 3: món + điều chỉnh + tổng từng hóa đơn; không hiện mã số thuế và lý do sửa số tiền (nội bộ). *@
+                        @foreach (var inv in e.Invoices.Where(i => i.Items.Count > 0 || i.Adjustments.Count > 0))
+                        {
+                            <details class="mt-3 rounded-xl bg-[#faf9f7] p-3 text-xs">
+                                <summary class="cursor-pointer font-semibold text-brand-ink">Chi tiết: @(string.IsNullOrWhiteSpace(inv.Vendor) ? "hóa đơn" : inv.Vendor)@(string.IsNullOrWhiteSpace(inv.InvoiceNumber) ? "" : " · " + inv.InvoiceNumber)</summary>
+                                <div class="mt-3"><partial name="_InvoiceBreakdown" model="(inv, true)" /></div>
+                            </details>
+                        }
                     </div>
                 }
             </section>

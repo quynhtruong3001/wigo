@@ -63,29 +63,10 @@
                                     <div><dt class="text-muted-foreground">Tổng</dt><dd class="money mt-0.5 font-semibold text-brand-ink">@WigoUi.Money(inv.Amount)</dd></div>
                                 </dl>
                             </div>
-                            <details class="mt-4 rounded-xl bg-[#faf9f7] p-3 text-xs">
+                            <details class="mt-4 rounded-xl bg-[#faf9f7] p-3 text-xs" open="@(!string.IsNullOrWhiteSpace(inv.AmountEditReason))">
                                 <summary class="cursor-pointer font-semibold text-brand-ink">Chi tiết hóa đơn và đối chiếu AI</summary>
                                 <div class="mt-3 space-y-3">
-                                    @if (inv.Items.Any())
-                                    {
-                                        <div class="ui-table-wrap"><table class="ui-table">
-                                            <thead><tr><th class="px-3">Sản phẩm</th><th>SL</th><th>Đơn giá</th><th class="px-3">Thành tiền</th></tr></thead>
-                                            <tbody>
-                                                @foreach (var item in inv.Items)
-                                                {
-                                                    <tr><td class="px-3 font-medium">@item.Name</td><td>@item.Quantity</td><td class="money">@WigoUi.Money(item.UnitPrice)</td><td class="money px-3">@WigoUi.Money(item.Total)</td></tr>
-                                                }
-                                            </tbody>
-                                        </table></div>
-                                    }
-                                    else
-                                    {
-                                        <p class="text-muted-foreground">Hóa đơn không có chi tiết sản phẩm.</p>
-                                    }
-                                    <div class="flex flex-wrap gap-x-6 gap-y-1">
-                                        <span>Tạm tính: <b class="money">@(inv.Subtotal.HasValue ? WigoUi.Money(inv.Subtotal.Value) : "—")</b></span>
-                                        <span>Giảm giá: <b class="money">@(inv.DiscountAmount is > 0 ? "−" + WigoUi.Money(inv.DiscountAmount.Value) : "—")</b>@(string.IsNullOrWhiteSpace(inv.DiscountNote) ? "" : " (" + inv.DiscountNote + ")")</span>
-                                    </div>
+                                    <partial name="_InvoiceBreakdown" model="(inv, false)" />
                                     @if (inv.Ocr != null && inv.Ocr.HasAiResult)
                                     {
                                         <partial name="_OcrComparisonTable" model="inv.Ocr" />

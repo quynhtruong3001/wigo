@@ -179,10 +179,9 @@ public class WigoUiService : IWigoUiService
         {
             Id = i.Id, FileUrl = i.FileUrl, FileName = i.FileName, Vendor = i.Vendor, TaxCode = i.TaxCode,
             InvoiceSymbol = i.InvoiceSymbol, InvoiceNumber = i.InvoiceNumber, InvoiceDate = i.InvoiceDate,
-            Items = ParseItems(i.ItemsJson), Subtotal = i.Subtotal, DiscountAmount = i.DiscountAmount,
-            DiscountNote = i.DiscountNote, Amount = i.Amount, Ocr = OcrComparison.Parse(i.OcrData),
-            // 1w29: AdjustmentsJson là nguồn sự thật; hóa đơn chưa có (dữ liệu cũ) thì quy đổi cột giảm giá cũ thành một dòng giảm giá.
-            Adjustments = string.IsNullOrWhiteSpace(i.AdjustmentsJson) ? InvoiceMath.FromLegacyDiscount(i.DiscountAmount, i.DiscountNote) : InvoiceMath.ParseAdjustments(i.AdjustmentsJson),
+            Items = ParseItems(i.ItemsJson), Subtotal = i.Subtotal, Amount = i.Amount, Ocr = OcrComparison.Parse(i.OcrData),
+            // 1w29: AdjustmentsJson là nguồn sự thật (cột giảm giá cũ đã bỏ ở migration DropInvoiceDiscountColumns).
+            Adjustments = InvoiceMath.ParseAdjustments(i.AdjustmentsJson),
             AmountEditReason = i.AmountEditReason,
         }).ToList();
         var hasInvoices = invoices.Count > 0;
@@ -826,8 +825,6 @@ public class WigoUiService : IWigoUiService
                     InvoiceDate = date,
                     ItemsJson = cardItems.Count > 0 ? JsonSerializer.Serialize(cardItems, CardJson) : null,
                     Subtotal = card.Subtotal > 0 ? Math.Round(card.Subtotal!.Value) : null,
-                    DiscountAmount = cardDiscount,
-                    DiscountNote = cardDiscount != null || cardNote != null ? cardNote : null,
                     AdjustmentsJson = InvoiceMath.SerializeAdjustments(cardAdjustments),
                     AmountEditReason = cardEditReason,
                     Amount = cardAmount,
@@ -852,8 +849,6 @@ public class WigoUiService : IWigoUiService
                 InvoiceDate = txDate,
                 ItemsJson = expense.ItemsJson,
                 Subtotal = expense.Subtotal,
-                DiscountAmount = expense.DiscountAmount,
-                DiscountNote = expense.DiscountNote,
                 AdjustmentsJson = InvoiceMath.SerializeAdjustments(singleAdjustments),
                 AmountEditReason = string.IsNullOrWhiteSpace(input.AmountEditReason) ? null : Truncate(input.AmountEditReason.Trim(), 300),
                 Amount = amount,

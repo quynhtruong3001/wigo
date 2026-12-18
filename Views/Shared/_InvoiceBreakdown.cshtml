@@ -1,0 +1,98 @@
+@using Wigo.Services.Rules
+@* 1w29 đợt 3: khối chi tiết hóa đơn tổng quát dùng chung (màn duyệt + cổng công khai).
+   Model = (hóa đơn, công khai). Công khai: không hiện VAT % của món và KHÔNG hiện lý do sửa số tiền (nội bộ). Mọi chữ do người dùng/AI nhập được Razor mã hóa HTML. *@
+@model (WigoInvoice Inv, bool Public)
+@{
+    var inv = Model.Inv;
+    var isPublic = Model.Public;
+    var items = inv.Items ?? new List<WigoExpenseItem>();
+    var adjustments = inv.Adjustments ?? new List<Wigo.Models.InvoiceAdjustment>();
+    var priced = items.Where(i => i.UnitPrice != 0 || i.LineTotal.HasValue).ToList();
+    var hasItems = priced.Count > 0;
+    var itemsSum = InvoiceMath.ItemsSubtotal(priced);
+    var adjTotal = InvoiceMath.AdjustmentsTotal(adjustments);
+    decimal? baseAmount = hasItems ? itemsSum : (inv.Subtotal is > 0 ? inv.Subtotal : null);
+    var findings = InvoiceMath.Check(items, adjustments, inv.Subtotal, inv.Amount);
+    var totalMismatch = findings.Any(f => f.Code is InvoiceMath.CodeTotal or InvoiceMath.CodeSubtotalTotal);
+    var showSummary = baseAmount != null || adjustments.Count > 0;
+    string KindName(string kind) => kind switch { "discount" => "Giảm giá / voucher", "fee" => "Phí", "tax" => "Thuế", _ => "Khác" };
+    string Signed(decimal v) => (v < 0 ? "−" : "+") + WigoUi.Money(Math.Abs(v));
+    bool LineOff(WigoExpenseItem it) => it.LineTotal is { } p && Math.Abs(InvoiceMath.ComputedLine(it) - p) > Math.Min(InvoiceMath.MaxUnitPriceTolerance, Math.Abs((decimal)it.Quantity));
+}
+<div class="space-y-3">
+    @if (items.Count > 0)
+    {
+        <div class="ui-table-wrap"><table class="ui-table">
+            <thead><tr><th class="px-3">Tên món</th><th>SL</th><th>Đơn giá</th><th>Giảm giá món</th>@if (!isPublic) { <th>VAT %</th> }<th class="px-3">Thành tiền</th></tr></thead>
+            <tbody>
+                @foreach (var item in items)
+                {
+                    var off = LineOff(item);
+                    <tr class="@(off ? "bg-warning-soft" : "")">
+                        <td class="px-3 font-medium">@item.Name</td>
+                        <td>@item.Quantity</td>
+                        <td class="money">@WigoUi.Money(item.UnitPrice)</td>
+                        <td>
+                            @if (item.Discounts is { Count: > 0 })
+                            {
+                                foreach (var d in item.Discounts) { <div class="whitespace-nowrap">@(string.IsNullOrWhiteSpace(d.Label) ? "Giảm" : d.Label) <span class="money">−@WigoUi.Money(Math.Abs(d.Amount))</span></div> }
+                            }
+                            else { <span class="text-muted-foreground">—</span> }
+                        </td>
+                        @if (!isPublic) { <td>@(item.VatRate.HasValue ? item.VatRate.Value.ToString("0.##") + "%" : "—")</td> }
+                        <td class="money px-3">
+                            @WigoUi.Money(InvoiceMath.LineTotal(item))
+                            @if (off) { <div class="text-[11px] font-semibold text-warning">⚠ In trên HĐ @WigoUi.Money(item.LineTotal!.Value), tính ra @WigoUi.Money(InvoiceMath.ComputedLine(item))</div> }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    }
+    else
+    {
+        <p class="text-muted-foreground">Hóa đơn không có chi tiết sản phẩm.</p>
+    }
+
+    @if (adjustments.Count > 0)
+    {
+        <div>
+            <p class="mb-1 font-semibold text-brand-ink">Các khoản điều chỉnh</p>
+            <ul class="space-y-1">
+                @foreach (var a in adjustments)
+                {
+                    var informational = !InvoiceMath.AffectsTotal(a);
+                    <li class="flex flex-wrap items-baseline justify-between gap-x-4">
+                        <span>
+                            <span class="text-muted-foreground">@KindName(a.Kind):</span> @(string.IsNullOrWhiteSpace(a.Label) ? KindName(a.Kind) : a.Label)@(a.Rate.HasValue ? " (" + a.Rate.Value.ToString("0.##") + "%)" : "")
+                            @if (informational) { <em class="text-muted-foreground">· đã gồm trong giá, không cộng</em> }
+                        </span>
+                        <span class="money font-semibold @(informational ? "text-muted-foreground" : "")">@Signed(a.Amount)</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+
+    @if (showSummary)
+    {
+        <dl class="ml-auto grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1 rounded-lg border bg-card px-4 py-3 text-xs">
+            @if (baseAmount != null)
+            {
+                <dt class="text-muted-foreground">@(hasItems ? "Tạm tính (Σ các món)" : "Tạm tính in trên hóa đơn")</dt><dd class="money text-right font-medium">@WigoUi.Money(baseAmount.Value)</dd>
+            }
+            @foreach (var a in adjustments.Where(InvoiceMath.AffectsTotal))
+            {
+                <dt class="text-muted-foreground">@(string.IsNullOrWhiteSpace(a.Label) ? KindName(a.Kind) : a.Label)</dt><dd class="money text-right">@Signed(a.Amount)</dd>
+            }
+            <dt class="font-semibold text-brand-ink">Tổng theo hóa đơn</dt><dd class="money text-right font-semibold">@WigoUi.Money((baseAmount ?? 0m) + adjTotal)</dd>
+            <dt class="text-muted-foreground">Số tiền hóa đơn</dt>
+            <dd class="money text-right font-semibold">@WigoUi.Money(inv.Amount) @if (totalMismatch) { <span class="text-warning">⚠ lệch</span> } else { <span class="text-success">✓</span> }</dd>
+        </dl>
+    }
+
+    @if (!isPublic && !string.IsNullOrWhiteSpace(inv.AmountEditReason))
+    {
+        <p class="rounded-lg border border-[#edcf91] bg-warning-soft px-3 py-2 text-xs leading-5 text-[#69470c]"><strong>Lý do người nộp sửa số tiền:</strong> @inv.AmountEditReason</p>
+    }
+</div>

@@ -13,7 +13,7 @@
 - Tài liệu dự án: `docs/*.md`, mục lục ở [notes/README.md](notes/README.md); ghi chú quyền riêng tư AI ở [notes/quyen-rieng-tu-ai-ocr.md](notes/quyen-rieng-tu-ai-ocr.md).
 
 **Việc kế tiếp**
-- 1w29 (hóa đơn tổng quát) đang làm trên `dev`, CHỈ LOCAL, người dùng dặn KHÔNG merge `master` tới khi họ bảo. Đợt 1 (server) và đợt 2 (form nộp: bảng món đủ cột, danh sách điều chỉnh, tóm tắt phép tính, dòng vàng "Khác số đọc từ ảnh" + "Dùng lại", ô lý do sửa CHỈ cảnh báo) xong 18/12. Đợt kế: (3) trang duyệt, Excel/PDF, cổng, chatbot hiện điều chỉnh, rồi xóa cột `Subtotal`/`DiscountAmount`/`DiscountNote` trên `ExpenseInvoices`; (4) bộ ảnh mẫu tự tạo + chấm điểm trong `/OcrLab`. Người làm: Sonnet 5.5.
+- 1w29 (hóa đơn tổng quát) đang làm trên `dev`, CHỈ LOCAL, người dùng dặn KHÔNG merge `master` tới khi họ bảo. Đợt 1 (server), đợt 2 (form nộp; ô lý do sửa CHỈ cảnh báo) và đợt 3 (hiển thị món + điều chỉnh ở trang duyệt, Excel/PDF dự án, cổng công khai (không MST, không lý do sửa), chatbot; migration `DropInvoiceDiscountColumns`) xong 18/12. Đợt kế: (4) bộ ảnh mẫu tự tạo + chấm điểm trong `/OcrLab`. Người làm: Sonnet 5.5.
 - Thứ tự sau 1w29 (đã chốt hết, xem BACKLOG): 1w1 tài khoản + thành viên dự án + 2 loại link nộp → 1w31 cổng minh bạch + quy trình che → 1w30 hoàn tiền VietQR → 1w32 nhà tài trợ.
 - **Người dùng:** thử trên site thật: giao dịch cũ hiển thị đúng, nộp giao dịch nhiều hóa đơn, `/OcrLab`; chọn model OCR mặc định.
 - Production chưa có khóa AI (OCR chạy chế độ nhập tay): điền `RouterAi:*` vào `appsettings.Production.json` (khóa Gemini của project CÓ billing nếu dùng dữ liệu thật), cập nhật secret `APPSETTINGS_PRODUCTION`, chạy lại workflow deploy.

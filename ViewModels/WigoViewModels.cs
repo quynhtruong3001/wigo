@@ -85,10 +85,9 @@ public class WigoInvoice
     public string? InvoiceNumber { get; set; }
     public DateTime? InvoiceDate { get; set; }
     public List<WigoExpenseItem> Items { get; set; } = new();
+    /// <summary>Tạm tính in trên hóa đơn (AI đọc), không phải tổng các món.</summary>
     public decimal? Subtotal { get; set; }
-    public decimal? DiscountAmount { get; set; }
-    public string? DiscountNote { get; set; }
-    /// <summary>Các dòng điều chỉnh có dấu (1w29, nguồn sự thật); hóa đơn cũ chỉ có cột giảm giá được quy đổi thành một dòng giảm giá khi đọc.</summary>
+    /// <summary>Các dòng điều chỉnh có dấu (1w29, nguồn sự thật).</summary>
     public List<Wigo.Models.InvoiceAdjustment> Adjustments { get; set; } = new();
     /// <summary>Lý do người nộp ghi khi số tiền nộp khác số tiền AI đọc.</summary>
     public string? AmountEditReason { get; set; }
@@ -194,7 +193,7 @@ public class WigoExpense
             new WigoInvoice
             {
                 Vendor = Blank(Vendor) ? null : Vendor, InvoiceNumber = Blank(InvoiceNumber) ? null : InvoiceNumber, InvoiceDate = TransactionDate,
-                Items = Items, Subtotal = Subtotal, DiscountAmount = DiscountAmount, DiscountNote = DiscountNote, Amount = Amount, Ocr = Ocr,
+                Items = Items, Subtotal = Subtotal, Amount = Amount, Ocr = Ocr,
                 Adjustments = Wigo.Services.Rules.InvoiceMath.FromLegacyDiscount(DiscountAmount, DiscountNote),
             }
         };
