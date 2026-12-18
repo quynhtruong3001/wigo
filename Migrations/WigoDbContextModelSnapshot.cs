@@ -695,6 +695,21 @@ namespace Wigo.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool?>("AdjustmentsCorrect")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("AdjustmentsExpected")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("AdjustmentsExtra")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AdjustmentsJson")
+                        .HasColumnType("nvarchar(MAX)");
+
+                    b.Property<int?>("AdjustmentsMatched")
+                        .HasColumnType("int");
+
                     b.Property<decimal?>("Amount")
                         .HasColumnType("decimal(18,2)");
 
@@ -749,8 +764,20 @@ namespace Wigo.Migrations
                     b.Property<bool>("IsFallback")
                         .HasColumnType("bit");
 
+                    b.Property<bool?>("ItemsCorrect")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("ItemsExpected")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ItemsExtra")
+                        .HasColumnType("int");
+
                     b.Property<string>("ItemsJson")
                         .HasColumnType("nvarchar(MAX)");
+
+                    b.Property<int?>("ItemsMatched")
+                        .HasColumnType("int");
 
                     b.Property<string>("Merchant")
                         .HasMaxLength(200)
@@ -786,6 +813,9 @@ namespace Wigo.Migrations
 
                     b.Property<decimal?>("Subtotal")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool?>("SubtotalCorrect")
+                        .HasColumnType("bit");
 
                     b.Property<string>("TransactionDate")
                         .HasMaxLength(20)
@@ -873,6 +903,9 @@ namespace Wigo.Migrations
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<string>("ExpectedAdjustmentsJson")
+                        .HasColumnType("nvarchar(MAX)");
+
                     b.Property<decimal?>("ExpectedAmount")
                         .HasColumnType("decimal(18,0)");
 
@@ -886,9 +919,15 @@ namespace Wigo.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("ExpectedItemsJson")
+                        .HasColumnType("nvarchar(MAX)");
+
                     b.Property<string>("ExpectedMerchant")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal?>("ExpectedSubtotal")
+                        .HasColumnType("decimal(18,0)");
 
                     b.Property<string>("Kind")
                         .IsRequired()
@@ -903,6 +942,10 @@ namespace Wigo.Migrations
                     b.Property<string>("Note")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("StandardKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("StoredFileName")
                         .IsRequired()

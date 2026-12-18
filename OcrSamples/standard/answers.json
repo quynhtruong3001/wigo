@@ -1,0 +1,494 @@
+[
+  {
+    "key": "shopee-nhieu-voucher",
+    "file": "shopee-nhieu-voucher.png",
+    "label": "Shopee: voucher shop + voucher Shopee + freeship",
+    "kind": "in",
+    "merchant": "Phụ Kiện Điện Thoại Minh Phát",
+    "date": "2026-11-14",
+    "invoiceNumber": null,
+    "total": 171500,
+    "subtotal": 214000,
+    "items": [
+      {
+        "name": "Ốp lưng điện thoại silicon",
+        "quantity": 1,
+        "unitPrice": 89000,
+        "discounts": [],
+        "lineTotal": 89000
+      },
+      {
+        "name": "Cáp sạc nhanh Type-C 1m",
+        "quantity": 2,
+        "unitPrice": 45000,
+        "discounts": [],
+        "lineTotal": 90000
+      },
+      {
+        "name": "Miếng dán cường lực",
+        "quantity": 1,
+        "unitPrice": 35000,
+        "discounts": [],
+        "lineTotal": 35000
+      }
+    ],
+    "adjustments": [
+      {
+        "kind": "discount",
+        "label": "Voucher của Shop",
+        "amount": -20000
+      },
+      {
+        "kind": "discount",
+        "label": "Voucher Shopee",
+        "amount": -30000
+      },
+      {
+        "kind": "fee",
+        "label": "Phí vận chuyển",
+        "amount": 32500
+      },
+      {
+        "kind": "discount",
+        "label": "Voucher Freeship",
+        "amount": -25000
+      }
+    ],
+    "note": "Ba loại voucher và phí vận chuyển nằm riêng; model phải giữ đủ 4 dòng điều chỉnh."
+  },
+  {
+    "key": "nha-hang-phi-vat",
+    "file": "nha-hang-phi-vat.png",
+    "label": "Nhà hàng: phí dịch vụ 5% + VAT 8%",
+    "kind": "in",
+    "merchant": "Nhà hàng Sen Vàng",
+    "date": "2026-11-20",
+    "invoiceNumber": "0000123",
+    "total": 181440,
+    "subtotal": 160000,
+    "items": [
+      {
+        "name": "Gỏi cuốn tôm thịt",
+        "quantity": 2,
+        "unitPrice": 30000,
+        "discounts": [],
+        "lineTotal": 60000
+      },
+      {
+        "name": "Cơm chiên hải sản",
+        "quantity": 1,
+        "unitPrice": 55000,
+        "discounts": [],
+        "lineTotal": 55000
+      },
+      {
+        "name": "Nước chanh",
+        "quantity": 2,
+        "unitPrice": 15000,
+        "discounts": [],
+        "lineTotal": 30000
+      },
+      {
+        "name": "Trà đá",
+        "quantity": 1,
+        "unitPrice": 15000,
+        "discounts": [],
+        "lineTotal": 15000
+      }
+    ],
+    "adjustments": [
+      {
+        "kind": "fee",
+        "label": "Phí dịch vụ 5%",
+        "amount": 8000,
+        "rate": 5
+      },
+      {
+        "kind": "tax",
+        "label": "VAT 8%",
+        "amount": 13440,
+        "rate": 8,
+        "included": false
+      }
+    ],
+    "note": "VAT 8% tính trên tạm tính cộng phí dịch vụ, cộng thêm vào tổng."
+  },
+  {
+    "key": "gtgt-nhieu-thue-suat",
+    "file": "gtgt-nhieu-thue-suat.png",
+    "label": "Hóa đơn GTGT: VAT 8% và 10% tách hai dòng",
+    "kind": "in",
+    "merchant": "Công ty TNHH Thương mại Hòa Phát Đạt",
+    "date": "2026-11-25",
+    "invoiceNumber": "0004587",
+    "total": 1743320,
+    "subtotal": 1594000,
+    "items": [
+      {
+        "name": "Gạo ST25 túi 5kg",
+        "quantity": 2,
+        "unitPrice": 165000,
+        "discounts": [],
+        "lineTotal": 330000
+      },
+      {
+        "name": "Dầu ăn 1 lít",
+        "quantity": 3,
+        "unitPrice": 58000,
+        "discounts": [],
+        "lineTotal": 174000
+      },
+      {
+        "name": "Máy xay sinh tố",
+        "quantity": 1,
+        "unitPrice": 850000,
+        "discounts": [],
+        "lineTotal": 850000
+      },
+      {
+        "name": "Ổ cắm điện 4 lỗ",
+        "quantity": 2,
+        "unitPrice": 120000,
+        "discounts": [],
+        "lineTotal": 240000
+      }
+    ],
+    "adjustments": [
+      {
+        "kind": "tax",
+        "label": "Thuế GTGT 8%",
+        "amount": 40320,
+        "rate": 8,
+        "included": false
+      },
+      {
+        "kind": "tax",
+        "label": "Thuế GTGT 10%",
+        "amount": 109000,
+        "rate": 10,
+        "included": false
+      }
+    ],
+    "note": "Hai mức thuế suất, hai dòng thuế cộng thêm."
+  },
+  {
+    "key": "giam-tung-mon",
+    "file": "giam-tung-mon.png",
+    "label": "Giảm giá từng món (không giảm toàn đơn)",
+    "kind": "in",
+    "merchant": "Cửa hàng Thời trang Bảo Anh",
+    "date": "2026-11-08",
+    "invoiceNumber": "HD-20871",
+    "total": 590000,
+    "subtotal": 590000,
+    "items": [
+      {
+        "name": "Áo thun nam cổ tròn",
+        "quantity": 2,
+        "unitPrice": 150000,
+        "discounts": [
+          {
+            "label": "Khuyến mãi",
+            "amount": 20000
+          }
+        ],
+        "lineTotal": 280000
+      },
+      {
+        "name": "Quần short kaki",
+        "quantity": 1,
+        "unitPrice": 220000,
+        "discounts": [],
+        "lineTotal": 220000
+      },
+      {
+        "name": "Nón lưỡi trai",
+        "quantity": 1,
+        "unitPrice": 120000,
+        "discounts": [
+          {
+            "label": "Giảm giá",
+            "amount": 30000
+          }
+        ],
+        "lineTotal": 90000
+      }
+    ],
+    "adjustments": [],
+    "note": "Giảm giá nằm trong từng món, không có dòng điều chỉnh toàn đơn."
+  },
+  {
+    "key": "giam-mon-va-giam-tong",
+    "file": "giam-mon-va-giam-tong.png",
+    "label": "Giảm giá từng món + giảm giá toàn đơn",
+    "kind": "in",
+    "merchant": "Cửa hàng Tiện lợi Hoa Mai",
+    "date": "2026-11-12",
+    "invoiceNumber": "0056012",
+    "total": 229500,
+    "subtotal": 255000,
+    "items": [
+      {
+        "name": "Sữa tươi 1 lít",
+        "quantity": 4,
+        "unitPrice": 32000,
+        "discounts": [
+          {
+            "label": "Mua 4 giảm 8.000",
+            "amount": 8000
+          }
+        ],
+        "lineTotal": 120000
+      },
+      {
+        "name": "Bánh mì sandwich",
+        "quantity": 3,
+        "unitPrice": 15000,
+        "discounts": [],
+        "lineTotal": 45000
+      },
+      {
+        "name": "Phô mai lát",
+        "quantity": 2,
+        "unitPrice": 45000,
+        "discounts": [],
+        "lineTotal": 90000
+      }
+    ],
+    "adjustments": [
+      {
+        "kind": "discount",
+        "label": "Giảm 10% thành viên",
+        "amount": -25500,
+        "rate": 10
+      }
+    ],
+    "note": "Có cả giảm giá món (8.000) và giảm giá toàn đơn (25.500)."
+  },
+  {
+    "key": "sieu-thi-lam-tron",
+    "file": "sieu-thi-lam-tron.png",
+    "label": "Siêu thị: VAT đã gồm trong giá + làm tròn",
+    "kind": "in",
+    "merchant": "Siêu thị Co.op Smart",
+    "date": "2026-11-17",
+    "invoiceNumber": "0098231",
+    "total": 152000,
+    "subtotal": 152300,
+    "items": [
+      {
+        "name": "Trứng gà vỉ 10 quả",
+        "quantity": 2,
+        "unitPrice": 34000,
+        "discounts": [],
+        "lineTotal": 68000
+      },
+      {
+        "name": "Rau muống bó",
+        "quantity": 3,
+        "unitPrice": 12000,
+        "discounts": [],
+        "lineTotal": 36000
+      },
+      {
+        "name": "Nước mắm Nam Ngư",
+        "quantity": 1,
+        "unitPrice": 48300,
+        "discounts": [],
+        "lineTotal": 48300
+      }
+    ],
+    "adjustments": [
+      {
+        "kind": "tax",
+        "label": "VAT 8% (đã gồm trong giá)",
+        "amount": 11281,
+        "rate": 8,
+        "included": true
+      },
+      {
+        "kind": "other",
+        "label": "Làm tròn",
+        "amount": -300
+      }
+    ],
+    "note": "Dòng VAT chỉ để tham khảo (đã gồm trong giá), không cộng vào tổng; làm tròn -300."
+  },
+  {
+    "key": "bill-viet-tay",
+    "file": "bill-viet-tay.png",
+    "label": "Bill viết tay, không điều chỉnh",
+    "kind": "viet-tay",
+    "merchant": "Quán Cà Phê Góc Phố",
+    "date": "2026-11-05",
+    "invoiceNumber": null,
+    "total": 103000,
+    "subtotal": null,
+    "items": [
+      {
+        "name": "Cà phê sữa",
+        "quantity": 2,
+        "unitPrice": 25000,
+        "discounts": [],
+        "lineTotal": 50000
+      },
+      {
+        "name": "Bánh flan",
+        "quantity": 1,
+        "unitPrice": 18000,
+        "discounts": [],
+        "lineTotal": 18000
+      },
+      {
+        "name": "Sinh tố bơ",
+        "quantity": 1,
+        "unitPrice": 35000,
+        "discounts": [],
+        "lineTotal": 35000
+      }
+    ],
+    "adjustments": [],
+    "note": "Chữ viết tay, hơi nghiêng, không tạm tính."
+  },
+  {
+    "key": "giao-do-an-phi",
+    "file": "giao-do-an-phi.png",
+    "label": "Giao đồ ăn: phí giao, phí đóng gói, mã giảm giá",
+    "kind": "in",
+    "merchant": "Cơm Gà Hải Nam (qua ứng dụng giao đồ ăn)",
+    "date": "2026-11-22",
+    "invoiceNumber": null,
+    "total": 140000,
+    "subtotal": 152000,
+    "items": [
+      {
+        "name": "Cơm gà xối mỡ",
+        "quantity": 2,
+        "unitPrice": 55000,
+        "discounts": [],
+        "lineTotal": 110000
+      },
+      {
+        "name": "Trà sữa trân châu",
+        "quantity": 1,
+        "unitPrice": 42000,
+        "discounts": [],
+        "lineTotal": 42000
+      }
+    ],
+    "adjustments": [
+      {
+        "kind": "fee",
+        "label": "Phí giao hàng",
+        "amount": 15000
+      },
+      {
+        "kind": "fee",
+        "label": "Phí đóng gói",
+        "amount": 3000
+      },
+      {
+        "kind": "discount",
+        "label": "Mã giảm giá GIAM30K",
+        "amount": -30000
+      }
+    ],
+    "note": "Hai khoản phí cùng loại fee và một mã giảm giá."
+  },
+  {
+    "key": "cafe-tip",
+    "file": "cafe-tip.png",
+    "label": "Quán cà phê: có dòng tiền tip",
+    "kind": "in",
+    "merchant": "The Coffee Garden",
+    "date": "2026-11-28",
+    "invoiceNumber": "0003317",
+    "total": 195000,
+    "subtotal": 175000,
+    "items": [
+      {
+        "name": "Cappuccino",
+        "quantity": 2,
+        "unitPrice": 55000,
+        "discounts": [],
+        "lineTotal": 110000
+      },
+      {
+        "name": "Bánh tiramisu",
+        "quantity": 1,
+        "unitPrice": 65000,
+        "discounts": [],
+        "lineTotal": 65000
+      }
+    ],
+    "adjustments": [
+      {
+        "kind": "other",
+        "label": "Tip",
+        "amount": 20000
+      }
+    ],
+    "note": "Tip là kind other, số dương."
+  },
+  {
+    "key": "khong-mon-chi-tong",
+    "file": "khong-mon-chi-tong.png",
+    "label": "Chỉ có tạm tính, giảm giá và tổng (không liệt kê món)",
+    "kind": "in",
+    "merchant": "Phòng khám Nha khoa Nụ Cười",
+    "date": "2026-11-30",
+    "invoiceNumber": "PT-0192",
+    "total": 450000,
+    "subtotal": 500000,
+    "items": [],
+    "adjustments": [
+      {
+        "kind": "discount",
+        "label": "Ưu đãi khách hàng cũ",
+        "amount": -50000
+      }
+    ],
+    "note": "Không có dòng món: chỉ tạm tính, một dòng giảm giá, tổng."
+  },
+  {
+    "key": "tap-hoa-mo",
+    "file": "tap-hoa-mo.png",
+    "label": "Ảnh chụp mờ, độ tương phản thấp",
+    "kind": "in",
+    "merchant": "Tạp hóa Bà Sáu",
+    "date": "2026-11-03",
+    "invoiceNumber": null,
+    "total": 105000,
+    "subtotal": 105000,
+    "items": [
+      {
+        "name": "Đường cát 1kg",
+        "quantity": 2,
+        "unitPrice": 24000,
+        "discounts": [],
+        "lineTotal": 48000
+      },
+      {
+        "name": "Mì gói",
+        "quantity": 6,
+        "unitPrice": 4500,
+        "discounts": [],
+        "lineTotal": 27000
+      },
+      {
+        "name": "Nước ngọt lon",
+        "quantity": 3,
+        "unitPrice": 11000,
+        "discounts": [
+          {
+            "label": "Khuyến mãi",
+            "amount": 3000
+          }
+        ],
+        "lineTotal": 30000
+      }
+    ],
+    "adjustments": [],
+    "note": "Ảnh chụp mờ nhẹ, hơi nghiêng, độ tương phản thấp."
+  }
+]

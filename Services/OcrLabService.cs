@@ -15,6 +15,7 @@ public sealed class OcrLabService : IOcrLabService
     private readonly IConfiguration _config;
     private readonly ILogger<OcrLabService> _logger;
     private readonly string _folder;
+    private readonly string _standardFolder;
     // Khóa ngắn bảo vệ đặt chỗ chi phí; các cuộc gọi AI vẫn chạy song song.
     private sealed class RunGate
     {
@@ -37,6 +38,7 @@ public sealed class OcrLabService : IOcrLabService
         _db = db; _catalog = catalog; _ai = ai; _config = config; _logger = logger;
         _folder = Path.GetFullPath(Path.Combine(env.ContentRootPath, "App_Data", "ocr-lab"));
         Directory.CreateDirectory(_folder);
+        _standardFolder = Path.GetFullPath(Path.Combine(env.ContentRootPath, "OcrSamples", "standard"));
     }
 
     public decimal CostCapUsd => Math.Max(0, _config.GetValue("OcrLab:MaxCostPerRunUsd", 0.50m));
@@ -88,14 +90,21 @@ public sealed class OcrLabService : IOcrLabService
             return (null, "Nhãn bắt buộc; kiểm tra độ dài các trường của mẫu.");
         if (!OcrTestSample.Kinds.Contains(input.Kind)) return (null, "Loại chứng từ không hợp lệ.");
         if (input.ExpectedAmount == null && input.ExpectedDate == null && string.IsNullOrWhiteSpace(input.ExpectedMerchant)
-            && string.IsNullOrWhiteSpace(input.ExpectedInvoiceNumber) && input.ExpectedDiscount == null) return (null, "Nhập ít nhất một đáp án đúng.");
+            && string.IsNullOrWhiteSpace(input.ExpectedInvoiceNumber) && input.ExpectedDiscount == null
+            && input.ExpectedSubtotal == null && !input.NoAdjustments && !(input.Adjustments ?? []).Any(r => r.Amount != null))
+            return (null, "Nhập ít nhất một đáp án đúng.");
         if (input.ExpectedAmount is decimal amount && (decimal.Round(amount, 0) != amount || Math.Abs(amount) >= 1_000_000_000_000_000_000m))
             return (null, "Số tiền phải là số nguyên có tối đa 18 chữ số.");
         if (input.ExpectedDiscount is decimal discount && (discount < 0 || decimal.Round(discount, 0) != discount || discount >= 1_000_000_000_000_000_000m))
             return (null, "Giảm giá phải là số nguyên không âm (0 = không có giảm giá), tối đa 18 chữ số.");
+        if (input.ExpectedSubtotal is decimal subtotal && (subtotal < 0 || decimal.Round(subtotal, 0) != subtotal || subtotal >= 1_000_000_000_000_000_000m))
+            return (null, "Tạm tính phải là số nguyên không âm, tối đa 18 chữ số.");
+        var (adjustmentsJson, adjustmentsError) = BuildExpectedAdjustments(input);
+        if (adjustmentsError != null) return (null, adjustmentsError);
         var sample = new OcrTestSample
         {
             Label = input.Label.Trim(), Kind = input.Kind, ExpectedAmount = input.ExpectedAmount, ExpectedDiscount = input.ExpectedDiscount,
+            ExpectedSubtotal = input.ExpectedSubtotal, ExpectedAdjustmentsJson = adjustmentsJson,
             ExpectedDate = input.ExpectedDate, ExpectedMerchant = input.ExpectedMerchant?.Trim(),
             ExpectedInvoiceNumber = input.ExpectedInvoiceNumber?.Trim(), Note = input.Note?.Trim(),
             StoredFileName = Guid.NewGuid().ToString("N") + Extension(image!.ContentType),
@@ -114,6 +123,100 @@ public sealed class OcrLabService : IOcrLabService
             if (File.Exists(path)) File.Delete(path);
             throw;
         }
+    }
+
+    private static readonly System.Text.Json.JsonSerializerOptions Json = System.Text.Json.JsonSerializerOptions.Web;
+
+    // Dòng điều chỉnh đúng nhập tay: bỏ dòng trống số tiền; tích "không có điều chỉnh" lưu []; không nhập gì thì null (không chấm).
+    private static (string? Json, string? Error) BuildExpectedAdjustments(OcrTestSampleInput input)
+    {
+        var rows = (input.Adjustments ?? []).Where(r => r != null && r.Amount != null).ToList();
+        if (rows.Count > InvoiceMath.MaxAdjustments) return (null, $"Tối đa {InvoiceMath.MaxAdjustments} dòng điều chỉnh.");
+        if (input.NoAdjustments)
+            return rows.Count > 0 ? (null, "Đã tích “không có điều chỉnh” nhưng vẫn có dòng điều chỉnh; bỏ tích hoặc xóa các dòng.") : ("[]", null);
+        if (rows.Count == 0) return (null, null);
+        var list = new List<object>();
+        foreach (var row in rows)
+        {
+            var kind = row.Kind?.Trim().ToLowerInvariant();
+            if (!AdjustmentKind.IsValid(kind)) return (null, "Loại dòng điều chỉnh không hợp lệ.");
+            var amount = row.Amount!.Value;
+            if (amount == 0 || decimal.Round(amount, 0) != amount || Math.Abs(amount) >= 1_000_000_000_000_000_000m)
+                return (null, "Số tiền điều chỉnh phải là số nguyên khác 0 (giảm giá nhập số âm), tối đa 18 chữ số.");
+            list.Add(new { kind, amount });
+        }
+        return (System.Text.Json.JsonSerializer.Serialize(list, Json), null);
+    }
+
+    private sealed record StandardAdjustment(string? Kind, string? Label, decimal Amount);
+    private sealed record StandardItem(string? Name, int Quantity, decimal UnitPrice, decimal LineTotal);
+    private sealed record StandardEntry(string? Key, string? File, string? Label, string? Kind, string? Merchant, string? Date,
+        string? InvoiceNumber, decimal? Total, decimal? Subtotal, List<StandardItem>? Items, List<StandardAdjustment>? Adjustments, string? Note);
+
+    private static bool IsPlainFileName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && name == Path.GetFileName(name) && !name.Contains("..")
+        && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && name.EndsWith(".png", StringComparison.OrdinalIgnoreCase);
+
+    public async Task<(int Added, int Skipped, string? Error)> ImportStandardSetAsync(string? userId, CancellationToken ct)
+    {
+        var answersPath = Path.Combine(_standardFolder, "answers.json");
+        if (!File.Exists(answersPath)) return (0, 0, "Không tìm thấy bộ mẫu chuẩn (OcrSamples/standard/answers.json) trên máy chủ.");
+        List<StandardEntry>? entries;
+        try { entries = System.Text.Json.JsonSerializer.Deserialize<List<StandardEntry>>(await File.ReadAllTextAsync(answersPath, ct), Json); }
+        catch (System.Text.Json.JsonException) { return (0, 0, "File answers.json của bộ mẫu chuẩn không đọc được."); }
+        if (entries == null || entries.Count == 0) return (0, 0, "Bộ mẫu chuẩn không có mẫu nào.");
+
+        // Kiểm tra toàn bộ trước khi sao chép để không nhập dở dang.
+        foreach (var e in entries)
+        {
+            if (string.IsNullOrWhiteSpace(e.Key) || e.Key.Length > 100 || !IsPlainFileName(e.File) || string.IsNullOrWhiteSpace(e.Label)
+                || !OcrTestSample.Kinds.Contains(e.Kind ?? ""))
+                return (0, 0, "answers.json của bộ mẫu chuẩn có mục không hợp lệ.");
+            if (!File.Exists(Path.Combine(_standardFolder, e.File!)))
+                return (0, 0, $"Thiếu ảnh {e.File} của bộ mẫu chuẩn trên máy chủ.");
+        }
+
+        var existing = (await _db.OcrTestSamples.Where(x => x.StandardKey != null).Select(x => x.StandardKey!).ToListAsync(ct)).ToHashSet();
+        var created = new List<(OcrTestSample Sample, string Path)>();
+        var skipped = 0;
+        try
+        {
+            foreach (var e in entries)
+            {
+                if (!existing.Add(e.Key!)) { skipped++; continue; }
+                var stored = Guid.NewGuid().ToString("N") + ".png";
+                var path = Path.Combine(_folder, stored);
+                File.Copy(Path.Combine(_standardFolder, e.File!), path, false);
+                var sample = new OcrTestSample
+                {
+                    Label = Cut("[Chuẩn] " + e.Label!.Trim(), 100)!, Kind = e.Kind!, ExpectedAmount = e.Total, ExpectedSubtotal = e.Subtotal,
+                    ExpectedDiscount = null,
+                    ExpectedDate = DateOnly.TryParseExact(e.Date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.None, out var d) ? d : null,
+                    ExpectedMerchant = Cut(e.Merchant, 200), ExpectedInvoiceNumber = Cut(e.InvoiceNumber, 100),
+                    ExpectedAdjustmentsJson = System.Text.Json.JsonSerializer.Serialize(
+                        (e.Adjustments ?? []).Select(a => new { kind = AdjustmentKind.Normalize(a.Kind), amount = a.Amount }), Json),
+                    // Hóa đơn không liệt kê món: để null (không chấm món) vì model có thể hợp lý khi tự gộp một dòng.
+                    ExpectedItemsJson = e.Items is { Count: > 0 }
+                        ? System.Text.Json.JsonSerializer.Serialize(e.Items.Select(i => new { quantity = i.Quantity, lineTotal = i.LineTotal }), Json) : null,
+                    Note = Cut(e.Note, 500), StandardKey = e.Key, StoredFileName = stored, ContentType = "image/png",
+                    CreatedAt = DateTime.UtcNow, CreatedByUserId = Cut(userId, 450)
+                };
+                created.Add((sample, path));
+                _db.OcrTestSamples.Add(sample);
+            }
+            await _db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            foreach (var (sample, path) in created)
+            {
+                _db.Entry(sample).State = EntityState.Detached;
+                if (File.Exists(path)) File.Delete(path);
+            }
+            throw;
+        }
+        return (created.Count, skipped, null);
     }
 
     public async Task<bool> DeleteSampleAsync(int id, CancellationToken ct)
@@ -221,7 +324,9 @@ public sealed class OcrLabService : IOcrLabService
         r.AmountConfidence, r.DateConfidence, r.MerchantConfidence, r.InvoiceConfidence,
         r.AmountCorrect, r.DateCorrect, r.MerchantCorrect, r.InvoiceCorrect,
         r.ElapsedMs, r.InputTokens, r.OutputTokens, r.CostUsd, r.ErrorKind,
-        r.Subtotal, r.DiscountAmount, r.DiscountNote, r.DiscountCorrect);
+        r.Subtotal, r.DiscountAmount, r.DiscountNote, r.DiscountCorrect,
+        r.AdjustmentsJson, r.SubtotalCorrect, r.AdjustmentsMatched, r.AdjustmentsExpected, r.AdjustmentsExtra, r.AdjustmentsCorrect,
+        r.ItemsMatched, r.ItemsExpected, r.ItemsExtra, r.ItemsCorrect);
 
     public async Task<StepOutcome> RunStepAsync(int runId, int sampleId, string modelKey, CancellationToken ct)
     {
@@ -287,6 +392,8 @@ public sealed class OcrLabService : IOcrLabService
         {
             using var stream = new MemoryStream(bytes, false);
             var extraction = await _ai.ExtractReceiptAsync(ImageFile(stream, $"sample-{sample.Id}{Extension(sample.ContentType)}", sample.ContentType), 0, model.Key, ct);
+            var adjustmentScore = OcrScoring.ScoreAdjustments(OcrScoring.ParseExpectedAdjustments(sample.ExpectedAdjustmentsJson), extraction.Adjustments);
+            var itemScore = OcrScoring.ScoreItems(OcrScoring.ParseExpectedItems(sample.ExpectedItemsJson), extraction.Items);
             var result = new OcrTestResult
             {
                 RunId = runId, SampleId = sampleId, ModelKey = Cut(model.Key, 100)!, ModelId = Cut(extraction.ModelId, 200),
@@ -302,6 +409,12 @@ public sealed class OcrLabService : IOcrLabService
                 Subtotal = extraction.Subtotal, DiscountAmount = extraction.DiscountAmount, DiscountNote = Cut(extraction.DiscountNote, 200),
                 ItemsJson = extraction.Items is { Count: > 0 } ? System.Text.Json.JsonSerializer.Serialize(extraction.Items, System.Text.Json.JsonSerializerOptions.Web) : null,
                 DiscountCorrect = OcrScoring.DiscountCorrect(sample.ExpectedDiscount, extraction.DiscountAmount),
+                AdjustmentsJson = extraction.Adjustments is { } adjustments ? System.Text.Json.JsonSerializer.Serialize(adjustments, System.Text.Json.JsonSerializerOptions.Web) : null,
+                SubtotalCorrect = OcrScoring.SubtotalCorrect(sample.ExpectedSubtotal, extraction.Subtotal),
+                AdjustmentsMatched = adjustmentScore?.Matched, AdjustmentsExpected = adjustmentScore?.Expected,
+                AdjustmentsExtra = adjustmentScore?.Extra, AdjustmentsCorrect = adjustmentScore?.AllCorrect,
+                ItemsMatched = itemScore?.Matched, ItemsExpected = itemScore?.Expected,
+                ItemsExtra = itemScore?.Extra, ItemsCorrect = itemScore?.AllCorrect,
                 ElapsedMs = extraction.ElapsedMs, InputTokens = extraction.InputTokens,
                 OutputTokens = extraction.OutputTokens, CostUsd = extraction.EstimatedCostUsd, ErrorKind = Cut(extraction.ErrorKind, 20),
                 CreatedAt = DateTime.UtcNow
@@ -415,10 +528,14 @@ public sealed class OcrLabService : IOcrLabService
             // Lỗi gọi API không tính đúng/sai và không tính vào thời gian trung bình.
             var scored = rows.Where(r => r.ErrorKind != OcrErrorKind.Api).ToList();
             FieldScore Score(Func<OcrTestResult, bool?> select) => new(scored.Count(r => select(r) == true), scored.Count(r => select(r) != null));
+            LineScore Lines(Func<OcrTestResult, int?> matched, Func<OcrTestResult, int?> expected, Func<OcrTestResult, int?> extra) =>
+                new(scored.Sum(r => matched(r) ?? 0), scored.Sum(r => expected(r) ?? 0), scored.Sum(r => extra(r) ?? 0));
             return new ModelLeaderboard(key, model?.Name ?? key, model != null, rows.Count,
                 scored.Count(r => r.IsFallback), rows.Count - scored.Count,
                 Score(r => r.AmountCorrect), Score(r => r.DateCorrect), Score(r => r.MerchantCorrect), Score(r => r.InvoiceCorrect), Score(r => r.DiscountCorrect),
-                scored.Count == 0 ? 0 : scored.Average(r => r.ElapsedMs), rows.Sum(r => r.CostUsd ?? 0), rows.Any(r => r.CostUsd == null));
+                scored.Count == 0 ? 0 : scored.Average(r => r.ElapsedMs), rows.Sum(r => r.CostUsd ?? 0), rows.Any(r => r.CostUsd == null),
+                Score(r => r.SubtotalCorrect), Score(r => r.AdjustmentsCorrect), Lines(r => r.AdjustmentsMatched, r => r.AdjustmentsExpected, r => r.AdjustmentsExtra),
+                Score(r => r.ItemsCorrect), Lines(r => r.ItemsMatched, r => r.ItemsExpected, r => r.ItemsExtra));
         }).ToList();
         return new(run, samples, results, pending, leaderboard);
     }

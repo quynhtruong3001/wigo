@@ -1,5 +1,7 @@
 @model Wigo.Controllers.OcrLabRunViewModel
 @using Wigo.Services
+@using Wigo.Models
+@using Wigo.Services.Rules
 @{
     ViewData["Title"] = "Kết quả bộ thử OCR";
     Layout = "_DashboardLayout";
@@ -14,6 +16,15 @@
         try { return System.Text.Json.JsonSerializer.Deserialize<List<OcrLineItem>>(json, System.Text.Json.JsonSerializerOptions.Web) ?? new(); }
         catch (System.Text.Json.JsonException) { return new(); }
     }
+    List<InvoiceAdjustment> ParseAdjustments(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new();
+        try { return System.Text.Json.JsonSerializer.Deserialize<List<InvoiceAdjustment>>(json, System.Text.Json.JsonSerializerOptions.Web) ?? new(); }
+        catch (System.Text.Json.JsonException) { return new(); }
+    }
+    string Lines(LineScore l) => l.Expected == 0 && l.Extra == 0 ? "—" : $"{l.Matched}/{l.Expected}, thừa {l.Extra}";
+    string AdjKind(string? k) => AdjustmentKind.Normalize(k) switch { "discount" => "Giảm giá", "fee" => "Phí", "tax" => "Thuế", _ => "Khác" };
+    string Count(int? matched, int? expected, int? extra) => $"{matched}/{expected}" + (extra is > 0 ? $" +{extra}" : "");
     var apiErrorCount = detail.Results.Count(r => r.ErrorKind == OcrErrorKind.Api && detail.Samples.Any(sm => sm.Id == r.SampleId));
     string Status(string s) => s switch { "running" => "Đang chạy", "stopped" => "Đã dừng", "completed" => "Hoàn tất", "cap-reached" => "Chạm trần", _ => "Không xác định" };
 }
@@ -47,17 +58,17 @@
 <section class="soft-card mt-5 p-5 overflow-x-auto">
     <h2 class="text-lg font-semibold text-brand-ink">Bảng xếp hạng</h2>
     <table class="mt-3 w-full text-left text-sm">
-        <thead><tr class="border-b"><th class="p-2">Model</th><th class="p-2">Đã chạy</th><th class="p-2">Không đọc được</th><th class="p-2">Lỗi gọi API</th><th class="p-2">Số tiền %</th><th class="p-2">Ngày %</th><th class="p-2">Nơi mua %</th><th class="p-2">Số HĐ %</th><th class="p-2">Giảm giá %</th><th class="p-2">Thời gian TB</th><th class="p-2">Tổng chi phí</th><th class="p-2">Thao tác</th></tr></thead>
+        <thead><tr class="border-b"><th class="p-2">Model</th><th class="p-2">Đã chạy</th><th class="p-2">Không đọc được</th><th class="p-2">Lỗi gọi API</th><th class="p-2">Số tiền %</th><th class="p-2">Ngày %</th><th class="p-2">Nơi mua %</th><th class="p-2">Số HĐ %</th><th class="p-2">Giảm giá %</th><th class="p-2">Tạm tính %</th><th class="p-2">Điều chỉnh (mẫu đúng hết)</th><th class="p-2">Điều chỉnh (dòng)</th><th class="p-2">Món (mẫu đúng hết)</th><th class="p-2">Món (dòng)</th><th class="p-2">Thời gian TB</th><th class="p-2">Tổng chi phí</th><th class="p-2">Thao tác</th></tr></thead>
         <tbody>
         @foreach (var m in detail.Leaderboard)
         {
-            <tr class="border-b"><td class="p-2">@m.ModelName</td><td class="p-2">@m.Done</td><td class="p-2">@m.Fallbacks</td><td class="p-2">@m.ApiErrors</td><td class="p-2">@Score(m.Amount)</td><td class="p-2">@Score(m.Date)</td><td class="p-2">@Score(m.Merchant)</td><td class="p-2">@Score(m.Invoice)</td><td class="p-2">@Score(m.Discount)</td><td class="p-2">@m.AvgElapsedMs.ToString("N0") ms</td><td class="p-2">$@m.TotalCostUsd.ToString("0.######")@(m.CostMissing ? "*" : "")</td>
+            <tr class="border-b"><td class="p-2">@m.ModelName</td><td class="p-2">@m.Done</td><td class="p-2">@m.Fallbacks</td><td class="p-2">@m.ApiErrors</td><td class="p-2">@Score(m.Amount)</td><td class="p-2">@Score(m.Date)</td><td class="p-2">@Score(m.Merchant)</td><td class="p-2">@Score(m.Invoice)</td><td class="p-2">@Score(m.Discount)</td><td class="p-2">@Score(m.Subtotal)</td><td class="p-2">@Score(m.AdjustmentSamples)</td><td class="p-2">@Lines(m.AdjustmentLines)</td><td class="p-2">@Score(m.ItemSamples)</td><td class="p-2">@Lines(m.ItemLines)</td><td class="p-2">@m.AvgElapsedMs.ToString("N0") ms</td><td class="p-2">$@m.TotalCostUsd.ToString("0.######")@(m.CostMissing ? "*" : "")</td>
                 <td class="p-2"><form asp-action="SetDefault" method="post"><input type="hidden" name="modelKey" value="@m.ModelKey" /><button type="submit" class="btn btn-outline" disabled="@(!m.InCatalog)">Đặt làm mặc định</button></form></td>
             </tr>
         }
         </tbody>
     </table>
-    <p class="mt-3 text-xs text-muted-foreground">* Có kết quả chưa có chi phí; tổng chỉ cộng các khoản đã biết. “—” nghĩa là chưa có trường được chấm. Lỗi gọi API (HTTP lỗi, quá thời gian, mất mạng) không tính đúng/sai và không tính vào thời gian trung bình.</p>
+    <p class="mt-3 text-xs text-muted-foreground">* Có kết quả chưa có chi phí; tổng chỉ cộng các khoản đã biết. “—” nghĩa là chưa có trường được chấm. Điều chỉnh khớp theo loại và số tiền có dấu (không chấm nhãn); món khớp theo số lượng và thành tiền (không chấm tên); “thừa” là dòng model đọc mà đáp án không có. Lỗi gọi API (HTTP lỗi, quá thời gian, mất mạng) không tính đúng/sai và không tính vào thời gian trung bình.</p>
 </section>
 <section class="soft-card mt-5 p-5 overflow-x-auto">
     <h2 class="text-lg font-semibold text-brand-ink">Chi tiết theo mẫu</h2>
@@ -67,7 +78,7 @@
         @foreach (var sample in detail.Samples)
         {
             <tr class="border-b align-top">
-                <td class="p-2"><a asp-action="SampleImage" asp-route-id="@sample.Id" class="font-medium text-primary">@sample.Label</a><p>Số tiền: @(sample.ExpectedAmount?.ToString("N0") ?? "—")</p><p>Giảm giá: @(sample.ExpectedDiscount?.ToString("N0") ?? "—")</p><p>Ngày: @(sample.ExpectedDate?.ToString("yyyy-MM-dd") ?? "—")</p><p>Nơi mua: @(sample.ExpectedMerchant ?? "—")</p><p>Số HĐ: @(sample.ExpectedInvoiceNumber ?? "—")</p></td>
+                <td class="p-2"><a asp-action="SampleImage" asp-route-id="@sample.Id" class="font-medium text-primary">@sample.Label</a><p>Số tiền: @(sample.ExpectedAmount?.ToString("N0") ?? "—")</p><p>Giảm giá: @(sample.ExpectedDiscount?.ToString("N0") ?? "—")</p><p>Tạm tính: @(sample.ExpectedSubtotal?.ToString("N0") ?? "—")</p>@if (OcrScoring.ParseExpectedAdjustments(sample.ExpectedAdjustmentsJson) is { } expectedAdjustments) { <details><summary class="cursor-pointer text-primary">Điều chỉnh đúng (@expectedAdjustments.Count)</summary><ul class="text-xs">@foreach (var ea in expectedAdjustments) { <li>@AdjKind(ea.Kind) @ea.Amount.ToString("N0")</li> }</ul></details> }@if (OcrScoring.ParseExpectedItems(sample.ExpectedItemsJson) is { } expectedItems) { <details><summary class="cursor-pointer text-primary">Món đúng (@expectedItems.Count)</summary><ul class="text-xs">@foreach (var ei in expectedItems) { <li>@ei.Quantity × → @ei.LineTotal.ToString("N0")</li> }</ul></details> }<p>Ngày: @(sample.ExpectedDate?.ToString("yyyy-MM-dd") ?? "—")</p><p>Nơi mua: @(sample.ExpectedMerchant ?? "—")</p><p>Số HĐ: @(sample.ExpectedInvoiceNumber ?? "—")</p></td>
                 @foreach (var m in detail.Leaderboard)
                 {
                     var result = detail.Results.FirstOrDefault(r => r.SampleId == sample.Id && r.ModelKey == m.ModelKey);
@@ -84,13 +95,28 @@
                         <p class="@Color(result.DateCorrect)">@Mark(result.DateCorrect) Ngày: @(result.TransactionDate ?? "—")</p>
                         <p class="@Color(result.MerchantCorrect)">@Mark(result.MerchantCorrect) Nơi mua: @(result.Merchant ?? "—")</p>
                         <p class="@Color(result.InvoiceCorrect)">@Mark(result.InvoiceCorrect) Số HĐ: @(result.InvoiceNumber ?? "—")</p>
-                        <p class="@Color(result.DiscountCorrect)">@Mark(result.DiscountCorrect) Giảm giá: @(result.DiscountAmount?.ToString("N0") ?? "—")@(string.IsNullOrWhiteSpace(result.DiscountNote) ? "" : " (" + result.DiscountNote + ")")@(result.Subtotal is decimal sub ? " · Tạm tính " + sub.ToString("N0") : "")</p>
+                        <p class="@Color(result.DiscountCorrect)">@Mark(result.DiscountCorrect) Giảm giá: @(result.DiscountAmount?.ToString("N0") ?? "—")@(string.IsNullOrWhiteSpace(result.DiscountNote) ? "" : " (" + result.DiscountNote + ")")</p>
+                        <p class="@Color(result.SubtotalCorrect)">@Mark(result.SubtotalCorrect) Tạm tính: @(result.Subtotal?.ToString("N0") ?? "—")</p>
+                        var readAdjustments = ParseAdjustments(result.AdjustmentsJson);
+                        @if (result.AdjustmentsExpected != null || readAdjustments.Count > 0)
+                        {
+                            <details class="mt-1"><summary class="cursor-pointer @Color(result.AdjustmentsCorrect)">@Mark(result.AdjustmentsCorrect) ĐC @Count(result.AdjustmentsMatched, result.AdjustmentsExpected, result.AdjustmentsExtra) (đọc @readAdjustments.Count dòng)</summary>
+                                <ul class="mt-1 space-y-0.5 text-xs">
+                                @foreach (var ra in readAdjustments) { <li>@AdjKind(ra.Kind) · @ra.Label · @ra.Amount.ToString("N0")@(ra.Kind == "tax" ? (ra.Included == false ? " (cộng thêm)" : " (đã gồm)") : "")</li> }
+                                @if (readAdjustments.Count == 0) { <li>Model không đọc dòng điều chỉnh nào.</li> }
+                                </ul>
+                            </details>
+                        }
                         var lines = ParseItems(result.ItemsJson);
+                        @if (result.ItemsExpected != null)
+                        {
+                            <p class="@Color(result.ItemsCorrect)">@Mark(result.ItemsCorrect) Món @Count(result.ItemsMatched, result.ItemsExpected, result.ItemsExtra)</p>
+                        }
                         @if (lines.Count > 0)
                         {
                             <details class="mt-1"><summary class="cursor-pointer text-primary">Danh sách món (@lines.Count)</summary>
                                 <ul class="mt-1 space-y-0.5 text-xs">
-                                @foreach (var line in lines) { <li>@line.Name · @line.Quantity × @line.UnitPrice.ToString("N0") = @((line.Quantity * line.UnitPrice).ToString("N0"))</li> }
+                                @foreach (var line in lines) { <li>@line.Name · @line.Quantity × @line.UnitPrice.ToString("N0") = @OcrScoring.ActualLineTotal(line).ToString("N0")</li> }
                                 </ul>
                             </details>
                         }

@@ -22,4 +22,11 @@
     <PackageReference Include="QuestPDF" Version="2026.9.2" />
   </ItemGroup>
 
+  <!-- Bộ hóa đơn mẫu chuẩn của /OcrLab: phải nằm trong output publish để nút "Nhập bộ mẫu chuẩn" chạy trên production. -->
+  <ItemGroup>
+    <None Remove="OcrSamples\**" />
+    <Content Remove="OcrSamples\**" />
+    <Content Include="OcrSamples\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

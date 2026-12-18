@@ -77,7 +77,7 @@ public class OcrLabController : Controller
                 r.ModelKey, modelName = _catalog.GetModels().FirstOrDefault(m => m.Key == r.ModelKey)?.Name ?? r.ModelKey,
                 r.IsFallback, r.Message, r.MerchantName, r.TransactionDate, r.TotalAmount, r.InvoiceNumber,
                 r.MerchantConfidence, r.DateConfidence, r.AmountConfidence, r.InvoiceConfidence,
-                r.Subtotal, r.DiscountAmount, r.DiscountNote, r.Items,
+                r.Subtotal, r.DiscountAmount, r.DiscountNote, r.Items, r.Adjustments,
                 r.ElapsedMs, r.InputTokens, r.OutputTokens, r.EstimatedCostUsd
             })
         });
@@ -96,6 +96,15 @@ public class OcrLabController : Controller
             var (_, error) = await _lab.AddSampleAsync(image, input, _userManager.GetUserId(User), ct);
             TempData[error == null ? "Success" : "Error"] = error ?? "Đã thêm mẫu thử.";
         }
+        return RedirectToAction(nameof(Samples));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ImportStandardSet(CancellationToken ct)
+    {
+        var (added, skipped, error) = await _lab.ImportStandardSetAsync(_userManager.GetUserId(User), ct);
+        if (error != null) TempData["Error"] = error;
+        else TempData["Success"] = $"Đã thêm {added} mẫu chuẩn (bỏ qua {skipped} mẫu đã có).";
         return RedirectToAction(nameof(Samples));
     }
 

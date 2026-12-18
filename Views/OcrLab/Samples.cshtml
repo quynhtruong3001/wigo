@@ -1,5 +1,6 @@
 @model Wigo.Controllers.OcrLabSamplesViewModel
 @using Wigo.Models
+@using Wigo.Services.Rules
 @{
     ViewData["Title"] = "Bộ thử OCR";
     Layout = "_DashboardLayout";
@@ -15,6 +16,11 @@
     <div role="alert" class="mt-5 rounded-lg bg-warning-soft p-4 text-sm text-warning">@error</div>
 }
 <section class="soft-card mt-5 p-5 sm:p-6">
+    <h2 class="text-lg font-semibold text-brand-ink">Bộ mẫu chuẩn</h2>
+    <p class="mt-2 text-sm text-muted-foreground">Hóa đơn tổng hợp có sẵn đáp án (voucher, phí, VAT, giảm giá từng món, làm tròn, tip, viết tay…). Nhập một lần; bấm lại sẽ bỏ qua các mẫu đã có.</p>
+    <form asp-action="ImportStandardSet" method="post" class="mt-4"><button type="submit" class="btn btn-primary">Nhập bộ mẫu chuẩn</button></form>
+</section>
+<section class="soft-card mt-5 p-5 sm:p-6">
     <h2 class="text-lg font-semibold text-brand-ink">Thêm mẫu và đáp án đúng</h2>
     <p class="mt-2 text-sm text-muted-foreground">Ảnh hoặc PDF tối đa 10 MB, chỉ Admin được xem. Nhập ít nhất một đáp án để chấm điểm.</p>
     <form asp-action="AddSample" method="post" enctype="multipart/form-data" class="mt-4 grid gap-4 sm:grid-cols-2">
@@ -25,6 +31,14 @@
         </select></label>
         <label>Số tiền đúng <input class="block w-full rounded-lg border p-2" type="number" step="1" name="ExpectedAmount" /></label>
         <label>Giảm giá đúng (0 = không giảm) <input class="block w-full rounded-lg border p-2" type="number" step="1" min="0" name="ExpectedDiscount" /></label>
+        <label>Tạm tính đúng <input class="block w-full rounded-lg border p-2" type="number" step="1" min="0" name="ExpectedSubtotal" /></label>
+        <fieldset class="sm:col-span-2 rounded-lg border p-3" id="adjustmentBlock">
+            <legend class="px-1 font-medium">Điều chỉnh đúng</legend>
+            <p class="text-sm text-muted-foreground">Mỗi dòng một loại và số tiền có dấu (giảm giá/voucher nhập số âm, phí và thuế nhập số dương). Không chấm nhãn. Bỏ trống toàn bộ = không chấm điều chỉnh.</p>
+            <div id="adjustmentRows" class="mt-2 space-y-2"></div>
+            <button type="button" id="addAdjustment" class="btn btn-outline mt-2">+ Thêm dòng</button>
+            <label class="mt-3 block text-sm"><input type="checkbox" name="NoAdjustments" value="true" /> Hóa đơn không có điều chỉnh (model đọc thừa dòng nào là sai)</label>
+        </fieldset>
         <label>Ngày đúng <input class="block w-full rounded-lg border p-2" type="date" name="ExpectedDate" /></label>
         <label>Nơi mua đúng <input class="block w-full rounded-lg border p-2" name="ExpectedMerchant" maxlength="200" /></label>
         <label>Số hóa đơn đúng <input class="block w-full rounded-lg border p-2" name="ExpectedInvoiceNumber" maxlength="100" /></label>
@@ -42,7 +56,7 @@
             <tr class="border-b">
                 <td class="p-2"><a asp-action="SampleImage" asp-route-id="@sample.Id">@if (sample.ContentType == "application/pdf") { <span class="inline-flex h-20 w-20 items-center justify-center rounded-lg border text-sm font-semibold text-muted-foreground" title="Mẫu PDF">PDF</span> } else { <img src="@Url.Action("SampleImage", new { id = sample.Id })" alt="Ảnh chứng từ mẫu" loading="lazy" class="h-20 w-20 object-contain" /> }</a></td>
                 <td class="p-2">@sample.Label · @OcrTestSample.KindLabel(sample.Kind)<p class="text-muted-foreground">@sample.Note</p></td>
-                <td class="p-2"><p>Số tiền: @(sample.ExpectedAmount?.ToString("N0") ?? "—")</p><p>Giảm giá: @(sample.ExpectedDiscount?.ToString("N0") ?? "—")</p><p>Ngày: @(sample.ExpectedDate?.ToString("yyyy-MM-dd") ?? "—")</p><p>Nơi mua: @(sample.ExpectedMerchant ?? "—")</p><p>Số HĐ: @(sample.ExpectedInvoiceNumber ?? "—")</p></td>
+                <td class="p-2"><p>Số tiền: @(sample.ExpectedAmount?.ToString("N0") ?? "—")</p><p>Giảm giá: @(sample.ExpectedDiscount?.ToString("N0") ?? "—")</p><p>Tạm tính: @(sample.ExpectedSubtotal?.ToString("N0") ?? "—")</p><p>Điều chỉnh: @(OcrScoring.ParseExpectedAdjustments(sample.ExpectedAdjustmentsJson) is { } adjustments ? (adjustments.Count == 0 ? "không có" : adjustments.Count + " dòng") : "—")</p><p>Món: @(OcrScoring.ParseExpectedItems(sample.ExpectedItemsJson) is { } expectedItems ? expectedItems.Count.ToString() : "—")</p><p>Ngày: @(sample.ExpectedDate?.ToString("yyyy-MM-dd") ?? "—")</p><p>Nơi mua: @(sample.ExpectedMerchant ?? "—")</p><p>Số HĐ: @(sample.ExpectedInvoiceNumber ?? "—")</p></td>
                 <td class="p-2"><form asp-action="DeleteSample" asp-route-id="@sample.Id" method="post"><button type="submit" class="btn btn-outline">Xóa mẫu</button></form></td>
             </tr>
         }
@@ -85,6 +99,31 @@
 @section Scripts {
 <script>
 (() => {
+    // Dòng điều chỉnh đúng: đặt tên input.Adjustments[i].Kind/Amount và đánh số lại sau mỗi lần thêm/xóa để không bị hở chỉ số.
+    const rows = document.getElementById('adjustmentRows');
+    const kinds = [['discount', 'Giảm giá/voucher'], ['fee', 'Phí'], ['tax', 'Thuế'], ['other', 'Khác']];
+    function renumber() {
+        [...rows.children].forEach((row, i) => {
+            row.querySelector('select').name = `Adjustments[${i}].Kind`;
+            row.querySelector('input').name = `Adjustments[${i}].Amount`;
+        });
+    }
+    function addRow() {
+        const row = document.createElement('div');
+        row.className = 'flex flex-wrap items-center gap-2';
+        const select = document.createElement('select');
+        select.className = 'rounded-lg border p-2';
+        kinds.forEach(([value, text]) => select.add(new Option(text, value)));
+        const amount = document.createElement('input');
+        amount.type = 'number'; amount.step = '1'; amount.placeholder = 'Số tiền (có dấu)';
+        amount.className = 'rounded-lg border p-2';
+        const remove = document.createElement('button');
+        remove.type = 'button'; remove.className = 'btn btn-outline'; remove.textContent = 'Xóa dòng';
+        remove.addEventListener('click', () => { row.remove(); renumber(); });
+        row.append(select, amount, remove);
+        rows.append(row); renumber();
+    }
+    document.getElementById('addAdjustment').addEventListener('click', addRow);
     const form = document.getElementById('estimateForm');
     function update() {
         const models = [...form.querySelectorAll('[name="modelKeys"]:checked')];

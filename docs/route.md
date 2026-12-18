@@ -170,7 +170,8 @@ Controller dùng `[ApiController]` với `[Route("api/[controller]")]` và `[Aut
 |---|---|---|
 | POST | `/OcrLab/QuickTest` | Thử một ảnh hoặc PDF với nhiều model; JSON, giới hạn `ocrlab`, tối đa 10 MB |
 | GET | `/OcrLab/Samples` | Quản lý mẫu và 20 lần chạy gần đây |
-| POST | `/OcrLab/AddSample` | Lưu ảnh riêng tư và đáp án đúng (số tiền, giảm giá, ngày, nơi mua, số hóa đơn) |
+| POST | `/OcrLab/AddSample` | Lưu ảnh riêng tư và đáp án đúng (số tiền, giảm giá, tạm tính, các dòng điều chỉnh loại + số tiền có dấu, ngày, nơi mua, số hóa đơn) |
+| POST | `/OcrLab/ImportStandardSet` | Nhập bộ mẫu chuẩn từ `OcrSamples/standard` thành mẫu thường (bỏ qua mẫu đã có theo `StandardKey`) |
 | POST | `/OcrLab/DeleteSample/{id}` | Xóa mẫu, ảnh và kết quả liên quan |
 | GET | `/OcrLab/SampleImage/{id}` | Ảnh hoặc PDF mẫu riêng tư (đúng `Content-Type` đã lưu), `private, no-store`, `nosniff` |
 | GET | `/OcrLab/ConfirmRun` | Ước tính theo `modelKeys`, `sampleIds`, `mode`; chưa gọi AI |
