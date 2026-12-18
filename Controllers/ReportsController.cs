@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Wigo.Helpers;
 using Wigo.Models.Enums;
 using Wigo.Services;
+using Wigo.ViewModels;
 
 namespace Wigo.Controllers;
 
@@ -27,7 +28,7 @@ public class ReportsController : Controller
             this.Toast("Hãy chọn một dự án", "Mở báo cáo từ trang dự án để xuất đúng dự án bạn có quyền.", "warning");
             return RedirectToAction("Index", "Projects");
         }
-        if (await _access.RoleAsync(User, projectId.Value) != null) return null;
+        if (WigoRoles.CanView(await _access.RoleAsync(User, projectId.Value))) return null;
         this.Toast("Bạn không có quyền với dự án này", "Liên hệ Trưởng dự án để được cấp quyền.", "warning");
         return RedirectToAction("Index", "Projects");
     }

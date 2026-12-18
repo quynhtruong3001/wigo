@@ -35,7 +35,7 @@ Action không có attribute HTTP method nhận mọi method; cột "Method" ghi 
 | `Logout` | Mọi | `/Account/Logout` | Công khai | Đăng xuất rồi về trang chủ. Attribute route `Account/Logout`. |
 | `Register` | GET | `/Account/Register` | Công khai | Form đăng ký với radio chọn Trưởng tài chính / Thành viên / Nhà tài trợ. |
 | `Register` | POST | `/Account/Register` | Công khai | Chỉ nhận `Role` thuộc `FinanceLead`/`Member`/`Sponsor` (giá trị khác bị từ chối, không tạo role mới); tạo tài khoản, đăng nhập luôn, chuyển về `/Projects`, `/Expenses/Create` hoặc `/Account/SponsorWelcome` theo role. |
-| `SponsorWelcome` | GET | `/Account/SponsorWelcome` | Đã đăng nhập | Trang chờ cho nhà tài trợ (khu nhà tài trợ chưa có). |
+| `SponsorWelcome` | GET | `/Account/SponsorWelcome` | Đã đăng nhập | Trang của nhà tài trợ: liệt kê các dự án mà người dùng có vai trò dự án `sponsor`, kèm liên kết tới cổng công khai và `SponsorReport` của từng nguồn tài trợ. |
 | `ChangePassword` | GET, POST | `/Account/ChangePassword` | Đã đăng nhập | Đổi mật khẩu (hiện tại, mới, nhập lại); bắt buộc với tài khoản `MustChangePassword`. |
 | `MemberLogin` | GET | `/Account/MemberLogin` | Công khai | Form đăng nhập thành viên (số điện thoại hoặc email). Đã có role `Member` thì chuyển thẳng đến `returnUrl`. |
 | `MemberLogin` | POST | `/Account/MemberLogin` | Công khai | Các bước identify / login / register / setpassword (xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#đăng-nhập-thành-viên-số-điện-thoại-hoặc-email--mật-khẩu)); lockout 5 lần sai; chỉ gán role `Member`. |
@@ -50,7 +50,7 @@ Controller đặt `[Authorize]` ở cấp class. Danh sách và các trang xem d
 | Action | Method | URL | Truy cập | Mục đích |
 |---|---|---|---|---|
 | `Index` | GET | `/Projects` | Đã đăng nhập | Bảng điều khiển tổ chức: các dự án người dùng được mở, tổng thu/chi, số giao dịch chờ. |
-| `Details` | GET | `/Projects/Details/{id?}` | Đã đăng nhập, có quyền với dự án | Tổng quan dự án, hàng chờ, lịch sử thao tác. Bỏ `id` thì dùng dự án đang làm việc (cookie `wigo_project`) hoặc dự án mặc định. |
+| `Details` | GET | `/Projects/Details/{id?}` | Đã đăng nhập, vai trò dự án từ Người xem trở lên (Thành viên nộp và Nhà tài trợ không vào được) | Tổng quan dự án, hàng chờ, lịch sử thao tác. Bỏ `id` thì dùng dự án đang làm việc (cookie `wigo_project`) hoặc dự án mặc định. |
 | `Budget` | GET | `/Projects/Budget/{id?}` | Như `Details` | Ngân sách theo hạng mục và nguồn tài trợ. |
 | `Report` | GET | `/Projects/Report/{id?}` | Như `Details` | Tab báo cáo: bản xem trước và nút xuất, công tắc watermark. |
 | `Share` | GET | `/Projects/Share/{id?}` | Như `Details` | Tab chia sẻ: link và mã QR cổng công khai, link nộp chứng từ, bật/tắt, phân quyền truy cập. |
@@ -65,9 +65,9 @@ Controller đặt `[Authorize]` ở cấp class. Danh sách và các trang xem d
 | `SetSubmissions` | POST | `/Projects/SetSubmissions/{id}` | Đã đăng nhập, Trưởng dự án | Mở/dừng nhận chứng từ (`open`). Cùng quy ước JSON như `SetPublic`. |
 | `ExportPdf` | GET | `/Projects/ExportPdf/{id}?watermark=` | Đã đăng nhập, có quyền với dự án | Xuất "Báo cáo tài chính & tác động" (PDF), watermark theo gói. |
 | `ExportExcel` | GET | `/Projects/ExportExcel/{id}?watermark=` | Đã đăng nhập, có quyền với dự án | Xuất sổ Thu · Chi và hạng mục (Excel), watermark theo gói. |
-| `SponsorReport` | GET | `/Projects/SponsorReport/{id}?sourceId=&watermark=` | Đã đăng nhập, có quyền với dự án | Báo cáo riêng cho một nhà tài trợ (khoản chi từ nguồn đó), kèm logo, con dấu, chữ ký. |
+| `SponsorReport` | GET | `/Projects/SponsorReport/{id}?sourceId=&watermark=` | Đã đăng nhập, vai trò dự án từ Người xem trở lên hoặc `sponsor` | Báo cáo riêng cho một nhà tài trợ (khoản chi từ nguồn đó), kèm logo, con dấu, chữ ký. |
 | `SaveBranding` | POST | `/Projects/SaveBranding/{id}?sourceId=` | Đã đăng nhập, Trưởng dự án | Lưu tên tổ chức, người ký, watermark, logo và con dấu (`OrganizationProfile`). |
-| `AddMember` | POST | `/Projects/AddMember/{id}` | Đã đăng nhập, Trưởng dự án | Cấp quyền cho một email (`email`, `role`). |
+| `AddMember` | POST | `/Projects/AddMember/{id}` | Đã đăng nhập, Trưởng dự án | Cấp quyền cho một email hoặc số điện thoại (`identifier`, `role`); xem quy tắc ở [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#cấp-quyền-thành-viên-addmember-changememberrole-removemember). |
 | `ChangeMemberRole` | POST | `/Projects/ChangeMemberRole/{id}` | Đã đăng nhập, Trưởng dự án | Đổi vai trò một thành viên (`memberId`, `role`). |
 | `RemoveMember` | POST | `/Projects/RemoveMember/{id}` | Đã đăng nhập, Trưởng dự án | Thu hồi quyền (`memberId`). |
 | `ToggleArchive` | POST | `/Projects/ToggleArchive/{id}` | FinanceLead, Admin, + Trưởng dự án | Đóng sổ và lưu trữ, hoặc mở lại dự án (`returnTo=details` để quay về trang chi tiết). |
@@ -83,7 +83,7 @@ Controller đặt `[Authorize]` ở cấp class; các action bên dưới ghi đ
 | `Index` | GET | `/Expenses?projectId=` | FinanceLead, Admin, + có quyền với dự án | Hàng chờ Thu · Chi của dự án. |
 | `Details` | GET | `/Expenses/Details/{id}` | FinanceLead, Admin, + có quyền với dự án | Chi tiết giao dịch: chứng từ, cảnh báo, nhật ký truy vết, bảng quyết định. |
 | `Decide` | POST | `/Expenses/Decide/{id}` | FinanceLead, Admin, + Người duyệt trở lên | Duyệt giao dịch (`decision` = `approve`, `more`, `reject`; `note` tùy chọn). |
-| `Create` | GET | `/Expenses/Create?projectId=` | Công khai, kiểm tra Member | Form nộp giao dịch của thành viên. |
+| `Create` | GET | `/Expenses/Create?projectId=` | Công khai, kiểm tra Member | Form nộp giao dịch của thành viên; chỉ liệt kê và chấp nhận dự án mà người dùng có vai trò từ Thành viên nộp trở lên (không có thì trang "Bạn chưa thuộc dự án nào..."). `projectId` ngoài quyền bị bỏ qua. |
 | `Create` | POST | `/Expenses/Create` | Công khai, kiểm tra Member | Nộp giao dịch kèm file (tối đa 60.000.000 byte mỗi request), rồi chuyển sang `Submitted`. |
 | `Submitted` | GET | `/Expenses/Submitted?token=` | Công khai | Màn hình "đã gửi" định danh bằng mã theo dõi. Mã sai thì 404. |
 | `MyExpenses` | GET | `/Expenses/MyExpenses?projectId=` | Công khai, kiểm tra Member | "Giao dịch của tôi": giao dịch của tài khoản hoặc của mã theo dõi lưu trong cookie, kèm mục "Đang nhập dở" (nháp của tài khoản, mọi dự án). |
@@ -96,8 +96,8 @@ Controller đặt `[Authorize]` ở cấp class; các action bên dưới ghi đ
 | `GetDraft` | GET | `/Expenses/GetDraft?id=` | Member, chỉ chủ nháp | Trả `{ draftId, projectId, form, files[] }`; người khác hoặc không có: 404. |
 | `DraftFile` | GET | `/Expenses/DraftFile?draftId=&name=` | Member, chỉ chủ nháp | Ảnh nháp từ `App_Data/drafts` (`private, no-store`); `name` phải khớp một file trong nháp, không nhận đường dẫn. |
 | `DeleteDraft` | POST | `/Expenses/DeleteDraft/{id}` | Member, chỉ chủ nháp, antiforgery | Xóa nháp và thư mục ảnh, về `MyExpenses`. |
-| `Edit` | GET | `/Expenses/Edit/{id}` | FinanceLead, Admin | Form sửa giao dịch kiểu cũ. Không có liên kết nào dẫn tới. |
-| `Edit` | POST | `/Expenses/Edit/{id}` | FinanceLead, Admin | Lưu dự án, số tiền, tiền tệ, mô tả, trạng thái (qua `ExpenseService`). |
+| `Edit` | GET | `/Expenses/Edit/{id}` | FinanceLead, Admin | Form sửa giao dịch kiểu cũ. Không có liên kết nào dẫn tới. Danh sách dự án ở ô chọn chỉ gồm dự án mà người dùng được duyệt (Trưởng dự án / Người duyệt). |
+| `Edit` | POST | `/Expenses/Edit/{id}` | FinanceLead, Admin | Lưu dự án, số tiền, tiền tệ, mô tả, trạng thái (qua `ExpenseService`). Phải được duyệt cả dự án hiện tại lẫn dự án chuyển tới. |
 | `Delete` | POST | `/Expenses/Delete/{id}` | FinanceLead, Admin | Xóa một giao dịch (qua `ExpenseService`). Không có GET tương ứng dù có `Views/Expenses/Delete.cshtml`. |
 | `Review` | GET | `/Expenses/Review/{id}` | FinanceLead, Admin | Chuyển hướng sang `Details`. |
 | `Review` | POST | `/Expenses/Review/{id}` | FinanceLead, Admin | Đặt trạng thái kiểu cũ (`NewStatus`) qua `ExpenseService`. |

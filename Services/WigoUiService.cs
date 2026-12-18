@@ -24,6 +24,9 @@ public interface IWigoUiService
     Task<WigoExpensePageVm?> GetExpenseAsync(int expenseId);
     Task<WigoExpense?> GetExpenseByTokenAsync(string token);
     Task<int?> DefaultProjectIdAsync();
+    /// <summary>Dự án đang nhận chứng từ (chưa lưu trữ, đã mở nhận) trong tập được phép (null = tất cả).</summary>
+    Task<List<WigoSubmitProject>> GetSubmittableProjectsAsync(HashSet<int>? allowedProjectIds);
+    Task<List<WigoSponsorProject>> GetSponsorProjectsAsync(HashSet<int> projectIds);
     Task<int> CreateProjectAsync(WigoCreateProjectInput input, string? userId);
     Task<bool> UpdateProjectAsync(WigoEditProjectInput input);
     Task<bool> DeleteProjectAsync(int projectId);
@@ -383,6 +386,19 @@ public class WigoUiService : IWigoUiService
     public async Task<int?> DefaultProjectIdAsync() =>
         await _ctx.Projects.Where(p => !p.IsArchived && p.Status == ProjectStatus.Active).OrderBy(p => p.Id).Select(p => (int?)p.Id).FirstOrDefaultAsync()
         ?? await _ctx.Projects.OrderBy(p => p.Id).Select(p => (int?)p.Id).FirstOrDefaultAsync();
+
+    public async Task<List<WigoSubmitProject>> GetSubmittableProjectsAsync(HashSet<int>? allowedProjectIds) =>
+        await _ctx.Projects.AsNoTracking()
+            .Where(p => !p.IsArchived && p.SubmissionsOpen && (allowedProjectIds == null || allowedProjectIds.Contains(p.Id)))
+            .OrderBy(p => p.Id).Select(p => new WigoSubmitProject(p.Id, p.Name)).ToListAsync();
+
+    public async Task<List<WigoSponsorProject>> GetSponsorProjectsAsync(HashSet<int> projectIds)
+    {
+        var rows = await _ctx.Projects.AsNoTracking().Where(p => projectIds.Contains(p.Id)).OrderBy(p => p.Id)
+            .Select(p => new { p.Id, p.Name, p.PublicEnabled, Sources = p.FundingSources.OrderBy(f => f.Id).Select(f => new WigoFundingSource { Id = f.Id, Name = f.Name }).ToList() })
+            .ToListAsync();
+        return rows.Select(r => new WigoSponsorProject { Id = r.Id, Name = r.Name, PublicEnabled = r.PublicEnabled, Sources = r.Sources }).ToList();
+    }
 
     // ------------------------------------------------------------------ project commands
 

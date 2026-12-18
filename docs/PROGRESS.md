@@ -2,7 +2,7 @@
 
 ## Bàn giao (đọc đầu tiên — cập nhật cuối MỖI phiên, tối đa khoảng 25 dòng)
 
-**Cập nhật lần cuối:** 18/12/2026 (xong 1w29 đợt 4; xong 1w1 đợt A + B: tài khoản quản lý do Admin tạo, thành viên có mật khẩu).
+**Cập nhật lần cuối:** 19/12/2026 (xong 1w1 đợt C: trang "Thành viên dự án", chặn nộp khi không là thành viên dự án).
 
 **Đang ở đâu**
 - Mã nguồn ở repo `quynhtruong3001/wigo` (nhánh `master`), push `master` tự deploy. Nhánh `dev` đã merge vào `master` và deploy production ngày 18/12 (commit 9775671); từ đây merge = deploy, phải hỏi người dùng.
@@ -14,7 +14,7 @@
 
 **Việc kế tiếp**
 - 1w29 (hóa đơn tổng quát) xong cả 4 đợt trên `dev`, CHỈ LOCAL, người dùng dặn KHÔNG merge `master` tới khi họ bảo (merge sẽ chạy 3 migration mới trên production). Đợt 4: `/OcrLab/Samples` có nút "Nhập bộ mẫu chuẩn" (11 ảnh ở `OcrSamples/standard`, tạo lại bằng `python tools/ocr-samples/make_samples.py`), chấm tạm tính, từng dòng điều chỉnh, món. Việc nhỏ còn lại ở mục 1w29 của BACKLOG.
-- 1w1 chia 5 đợt (A–E, chi tiết ở BACKLOG), cũng CHỈ LOCAL trên `dev`. A (SuperAdmin `lead@wigo.vn`, trang `/Users`, đăng ký chỉ nhận FinanceLead/Member/Sponsor, bỏ owner ngầm, chặn xuất báo cáo và sửa/xóa giao dịch khác dự án) và B (thành viên SĐT/email + mật khẩu, `/Account/AddEmail` từ lần đăng nhập thứ 2) xong 18/12. Đợt kế: **C trang "Thành viên dự án"**, rồi D (link mời + vô hiệu hóa), E (2 loại link nộp). Người làm: Sonnet 5.5. Khi merge lên production: thành viên cũ chỉ có SĐT sẽ phải đặt mật khẩu ở lần đăng nhập kế tiếp.
+- 1w1 chia 5 đợt (A–E, chi tiết ở BACKLOG), cũng CHỈ LOCAL trên `dev`. A (SuperAdmin `lead@wigo.vn`, trang `/Users`, đăng ký chỉ nhận FinanceLead/Member/Sponsor, bỏ owner ngầm, chặn xuất báo cáo và sửa/xóa giao dịch khác dự án) và B (thành viên SĐT/email + mật khẩu, `/Account/AddEmail` từ lần đăng nhập thứ 2) xong 18/12. C (5 vai trò dự án gồm `submitter`/`sponsor`, thêm bằng email hoặc SĐT, chỉ thành viên dự án mới nộp được, `ProjectMembers.UserId`) xong 19/12. Đợt kế: **D (link mời có duyệt + vô hiệu hóa thành viên)**, rồi E (2 loại link nộp). Người làm: Sonnet 5.5. Khi merge lên production: thành viên cũ chỉ có SĐT sẽ phải đặt mật khẩu ở lần đăng nhập kế tiếp.
 - Thứ tự sau 1w1: 1w31 cổng minh bạch + quy trình che → 1w30 hoàn tiền VietQR → 1w32 nhà tài trợ.
 - **Người dùng:** thử trên site thật: giao dịch cũ hiển thị đúng, nộp giao dịch nhiều hóa đơn, `/OcrLab`; chọn model OCR mặc định.
 - Production chưa có khóa AI (OCR chạy chế độ nhập tay): điền `RouterAi:*` vào `appsettings.Production.json` (khóa Gemini của project CÓ billing nếu dùng dữ liệu thật), cập nhật secret `APPSETTINGS_PRODUCTION`, chạy lại workflow deploy.

@@ -99,16 +99,16 @@ public static class DbInitializer
     {
         var orphans = await context.Projects.Where(p => !p.Members.Any()).Select(p => new { p.Id, p.CreatedByUserId }).ToListAsync();
         if (orphans.Count == 0) return;
-        var lead = await context.Users.AsNoTracking().Where(u => u.NormalizedEmail == leadEmail.ToUpperInvariant()).Select(u => new { u.Email, u.FullName }).FirstOrDefaultAsync();
+        var lead = await context.Users.AsNoTracking().Where(u => u.NormalizedEmail == leadEmail.ToUpperInvariant()).Select(u => new { u.Id, u.Email, u.FullName }).FirstOrDefaultAsync();
         foreach (var project in orphans)
         {
             var owner = project.CreatedByUserId == null ? null
-                : await context.Users.AsNoTracking().Where(u => u.Id == project.CreatedByUserId && u.Email != null).Select(u => new { u.Email, u.FullName }).FirstOrDefaultAsync();
+                : await context.Users.AsNoTracking().Where(u => u.Id == project.CreatedByUserId && u.Email != null).Select(u => new { u.Id, u.Email, u.FullName }).FirstOrDefaultAsync();
             owner ??= lead;
             if (owner?.Email == null) continue;
             context.ProjectMembers.Add(new ProjectMember
             {
-                ProjectId = project.Id, Email = owner.Email.Trim().ToLowerInvariant(), DisplayName = owner.FullName,
+                ProjectId = project.Id, UserId = owner.Id, Email = owner.Email.Trim().ToLowerInvariant(), DisplayName = owner.FullName,
                 Role = "owner", CreatedAt = DateTime.UtcNow, AddedBy = "Chuyển đổi 1w1",
             });
         }

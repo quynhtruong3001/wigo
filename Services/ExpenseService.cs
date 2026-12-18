@@ -71,9 +71,11 @@ public class ExpenseService : IExpenseService
         return vm;
     }
 
-    public async Task<List<object>> GetProjectsForDropdownAsync()
+    /// <summary>allowedProjectIds = dự án người dùng được duyệt (null = tất cả, cho Admin).</summary>
+    public async Task<List<object>> GetProjectsForDropdownAsync(HashSet<int>? allowedProjectIds = null)
     {
         return await _ctx.Projects
+            .Where(p => allowedProjectIds == null || allowedProjectIds.Contains(p.Id))
             .Select(p => new { p.Id, p.Name })
             .ToListAsync<object>();
     }
@@ -193,16 +195,14 @@ public class ExpenseService : IExpenseService
         };
     }
 
-    public async Task<(ExpenseEditViewModel vm, List<object> projects)?> GetExpenseForEditAsync(int? id)
+    public async Task<(ExpenseEditViewModel vm, List<object> projects)?> GetExpenseForEditAsync(int? id, HashSet<int>? allowedProjectIds = null)
     {
         if (id == null) return null;
 
         var expense = await _ctx.Expenses.FirstOrDefaultAsync(e => e.Id == id);
         if (expense == null) return null;
 
-        var projects = await _ctx.Projects
-            .Select(p => new { p.Id, p.Name })
-            .ToListAsync<object>();
+        var projects = await GetProjectsForDropdownAsync(allowedProjectIds);
 
         var vm = new ExpenseEditViewModel
         {

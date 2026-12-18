@@ -1,3 +1,4 @@
+@model List<Wigo.ViewModels.WigoSponsorProject>
 @{
     ViewData["Title"] = "Nhà tài trợ";
     Layout = "_AuthLayout";
@@ -5,7 +6,32 @@
 <section class="rounded-[28px] border border-primary/10 bg-card/92 p-5 text-center shadow-[0_28px_80px_rgb(55_27_92/13%)] backdrop-blur-xl sm:p-8">
     <span class="brand-gradient mx-auto grid h-12 w-12 place-items-center rounded-2xl text-white shadow-[0_12px_26px_rgb(91_45_170/22%)]"><i data-lucide="heart-handshake"></i></span>
     <h1 class="mt-5 text-2xl font-semibold tracking-[-0.04em] text-brand-ink sm:text-[28px]">Cảm ơn bạn đã đồng hành cùng WIGO</h1>
-    <p class="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">Khu vực dành cho nhà tài trợ đang được hoàn thiện. Khi sẵn sàng, Trưởng dự án sẽ mời bạn vào dự án để bạn theo dõi nguồn thu, chi tiêu và báo cáo minh bạch.</p>
+    @if (Model.Count == 0)
+    {
+        <p class="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">Bạn chưa được thêm vào dự án nào. Khi Trưởng dự án mời bạn làm Nhà tài trợ, dự án sẽ hiện ở đây để bạn theo dõi nguồn thu, chi tiêu và báo cáo minh bạch.</p>
+    }
+    else
+    {
+        <p class="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">Các dự án bạn đang đồng hành với vai trò Nhà tài trợ:</p>
+        <div class="mt-5 space-y-3 text-left">
+            @foreach (var pr in Model)
+            {
+                <div class="rounded-2xl border bg-card p-4">
+                    <p class="text-sm font-semibold text-brand-ink">@pr.Name</p>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        @if (pr.PublicEnabled)
+                        {
+                            <a href="/p/@pr.Id" class="btn btn-outline btn-sm"><i data-lucide="globe"></i> Cổng minh bạch</a>
+                        }
+                        @foreach (var src in pr.Sources)
+                        {
+                            <a asp-controller="Projects" asp-action="SponsorReport" asp-route-id="@pr.Id" asp-route-sourceId="@src.Id" class="btn btn-outline btn-sm"><i data-lucide="file-text"></i> Báo cáo: @src.Name</a>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
     <div class="mt-6 flex flex-wrap justify-center gap-3">
         <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Về trang chủ</a>
         <a asp-controller="Account" asp-action="Logout" class="btn btn-outline">Đăng xuất</a>

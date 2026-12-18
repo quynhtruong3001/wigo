@@ -16,7 +16,7 @@
     const string onBadge = "border-[#bbdfd1] bg-success-soft text-success";
     const string offBadge = "bg-muted text-muted-foreground";
     var canManage = WigoRoles.CanManage(Model.Role);
-    var roles = new[] { (WigoRoles.Owner, "Toàn quyền: ngân sách, chia sẻ, phân quyền, duyệt"), (WigoRoles.Approver, "Xem và duyệt / yêu cầu bổ sung / từ chối"), (WigoRoles.Viewer, "Chỉ xem số liệu, chứng từ và báo cáo") };
+    var roles = WigoRoles.All.Select(r => (r, WigoRoles.Description(r))).ToArray();
 }
 @Html.AntiForgeryToken()
 
@@ -84,7 +84,7 @@
     <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div class="flex gap-3">
             <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-secondary text-primary"><i data-lucide="user-cog"></i></span>
-            <div><h2 class="text-lg font-semibold text-brand-ink">Phân quyền truy cập</h2><p class="mt-1 text-sm leading-6 text-muted-foreground">Ai được xem, ai được duyệt giao dịch của dự án này. Có sẵn ở mọi gói — Free, Pro và Business.</p></div>
+            <div><h2 class="text-lg font-semibold text-brand-ink">Phân quyền truy cập</h2><p class="mt-1 text-sm leading-6 text-muted-foreground">Ai được xem, duyệt, nộp chứng từ hay theo dõi báo cáo của dự án này. Thêm người bằng email hoặc số điện thoại. Có sẵn ở mọi gói — Free, Pro và Business.</p></div>
         </div>
         <span class="badge badge-outline w-fit rounded-md">Quyền của bạn: @WigoRoles.Label(Model.Role)</span>
     </div>
@@ -93,13 +93,17 @@
         <div class="self-start overflow-hidden rounded-lg border bg-card">
             @if (!Model.Members.Any())
             {
-                <div class="flex items-start gap-3 p-5"><i data-lucide="info" class="mt-0.5 size-4 shrink-0 text-primary"></i><p class="text-xs leading-5 text-muted-foreground">Dự án đang mở cho mọi người phụ trách tài chính của tổ chức. Khi bạn cấp quyền cho người đầu tiên, bạn sẽ trở thành <strong class="text-brand-ink">Trưởng dự án</strong> và chỉ những người trong danh sách mới mở được dự án.</p></div>
+                <div class="flex items-start gap-3 p-5"><i data-lucide="info" class="mt-0.5 size-4 shrink-0 text-primary"></i><p class="text-xs leading-5 text-muted-foreground">Dự án chưa có thành viên nào. Khi bạn cấp quyền cho người đầu tiên, bạn sẽ trở thành <strong class="text-brand-ink">Trưởng dự án</strong>; chỉ những người trong danh sách mới vào được dự án.</p></div>
             }
             @foreach (var m in Model.Members)
             {
                 <div class="flex flex-col gap-3 border-b px-5 py-4 last:border-b-0 sm:flex-row sm:items-center">
-                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-xs font-bold text-primary">@(string.IsNullOrWhiteSpace(m.DisplayName) ? m.Email[..1].ToUpperInvariant() : string.Concat(m.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(w => char.ToUpperInvariant(w[0]))))</span>
-                    <div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold text-brand-ink">@(m.DisplayName ?? m.Email)</p><p class="truncate text-[11px] text-muted-foreground">@m.Email</p></div>
+                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-xs font-bold text-primary">@(string.IsNullOrWhiteSpace(m.DisplayName) ? m.Contact[..1].ToUpperInvariant() : string.Concat(m.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(w => char.ToUpperInvariant(w[0]))))</span>
+                    <div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold text-brand-ink">@(m.DisplayName ?? m.Contact)</p><p class="truncate text-[11px] text-muted-foreground">@m.Contact@if (!string.IsNullOrWhiteSpace(m.Email) && !string.IsNullOrWhiteSpace(m.Phone)) { <span> · @m.Phone</span> }</p></div>
+                    @if (!m.HasAccount)
+                    {
+                        <span class="badge badge-outline rounded-md border-[#f0d9a8] bg-warning-soft text-warning" title="Quyền có hiệu lực khi người này đăng ký bằng đúng email">Chưa có tài khoản</span>
+                    }
                     @if (canManage)
                     {
                         <form asp-action="ChangeMemberRole" asp-route-id="@p.Id" method="post" class="flex items-center gap-2">
@@ -107,11 +111,15 @@
                             <select name="role" class="h-9 rounded-lg border border-input bg-card px-2 text-xs" onchange="this.form.submit()">
                                 @foreach (var (value, _) in roles)
                                 {
-                                    <option value="@value" selected="@(m.Role == value)">@WigoRoles.Label(value)</option>
+                                    // chỉ hiện vai trò được phép cho tài khoản này (người đăng nhập bằng số điện thoại không có quyền quản lý); vai trò hiện tại luôn hiện để select đúng
+                                    if (m.Role == value || m.AllowedRoles.Contains(value))
+                                    {
+                                        <option value="@value" selected="@(m.Role == value)">@WigoRoles.Label(value)</option>
+                                    }
                                 }
                             </select>
                         </form>
-                        <form asp-action="RemoveMember" asp-route-id="@p.Id" method="post" onsubmit="return confirm('Thu hồi quyền của @m.Email?')">
+                        <form asp-action="RemoveMember" asp-route-id="@p.Id" method="post" onsubmit="return confirm('Thu hồi quyền của @m.Contact?')">
                             <input type="hidden" name="memberId" value="@m.Id" />
                             <button type="submit" class="btn btn-ghost btn-icon-sm text-destructive" aria-label="Thu hồi quyền"><i data-lucide="user-minus"></i></button>
                         </form>
@@ -129,10 +137,10 @@
             {
                 <form asp-action="AddMember" asp-route-id="@p.Id" method="post" class="rounded-lg border bg-[#faf8fc] p-4">
                     <p class="text-sm font-semibold text-brand-ink">Cấp quyền mới</p>
-                    <div class="mt-3 space-y-2"><label class="label" for="member-email">Email</label><input id="member-email" name="email" type="email" required class="input" placeholder="ketoan@nhomnangam.vn" /></div>
-                    <div class="mt-3 space-y-2"><label class="label" for="member-role">Vai trò</label><select id="member-role" name="role" class="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm">@foreach (var (value, _) in roles){<option value="@value" selected="@(value == WigoRoles.Approver)">@WigoRoles.Label(value)</option>}</select></div>
+                    <div class="mt-3 space-y-2"><label class="label" for="member-identifier">Email hoặc số điện thoại</label><input id="member-identifier" name="identifier" type="text" required class="input" placeholder="ketoan@nhomnangam.vn hoặc 0768 738 714" autocomplete="off" /></div>
+                    <div class="mt-3 space-y-2"><label class="label" for="member-role">Vai trò</label><select id="member-role" name="role" class="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm">@foreach (var (value, _) in roles){<option value="@value" selected="@(value == WigoRoles.Submitter)">@WigoRoles.Label(value)</option>}</select></div>
                     <button type="submit" class="btn btn-primary mt-4 w-full"><i data-lucide="user-plus"></i> Cấp quyền</button>
-                    <p class="mt-2 text-[10px] leading-4 text-muted-foreground">Người được mời đăng ký WIGO bằng đúng email này để mở dự án.</p>
+                    <p class="mt-2 text-[10px] leading-4 text-muted-foreground">Email chưa có tài khoản: quyền được cấp trước, có hiệu lực khi người đó đăng ký bằng đúng email. Số điện thoại: người đó phải có tài khoản rồi. Tài khoản đăng nhập bằng số điện thoại chỉ được làm Thành viên nộp hoặc Nhà tài trợ.</p>
                 </form>
             }
             <div class="space-y-2 rounded-lg border p-4">

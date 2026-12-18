@@ -62,7 +62,7 @@ public class ProjectsController : Controller
         id ??= Request.ActiveProjectId() ?? await _ui.DefaultProjectIdAsync();
         if (id == null) return RedirectToAction(nameof(Index));
         var role = await _access.RoleAsync(User, id.Value);
-        if (role == null)
+        if (!WigoRoles.CanView(role))
         {
             Response.Cookies.Delete("wigo_project");
             if (Request.Query.ContainsKey("id") || RouteData.Values.ContainsKey("id")) return NoAccess();
@@ -70,7 +70,7 @@ public class ProjectsController : Controller
         }
         var vm = await _ui.GetProjectPageAsync(id.Value);
         if (vm == null) return NotFound();
-        vm.Role = role;
+        vm.Role = role!;
         if (view == "Share") vm.Members = await _access.MembersAsync(id.Value);
         this.RememberProject(vm.Project.Id);
         return View(view, vm);
@@ -188,7 +188,7 @@ public class ProjectsController : Controller
     [HttpGet]
     public async Task<IActionResult> ExportPdf(int id, bool watermark = true)
     {
-        if (await _access.RoleAsync(User, id) == null) return NoAccess();
+        if (!WigoRoles.CanView(await _access.RoleAsync(User, id))) return NoAccess();
         var vm = await _ui.GetProjectPageAsync(id);
         if (vm == null) return NotFound();
         var wm = WigoPlan.Watermark(watermark);
@@ -200,7 +200,7 @@ public class ProjectsController : Controller
     [HttpGet]
     public async Task<IActionResult> ExportExcel(int id, bool watermark = true)
     {
-        if (await _access.RoleAsync(User, id) == null) return NoAccess();
+        if (!WigoRoles.CanView(await _access.RoleAsync(User, id))) return NoAccess();
         var vm = await _ui.GetProjectPageAsync(id);
         if (vm == null) return NotFound();
         var wm = WigoPlan.Watermark(watermark);
@@ -216,7 +216,7 @@ public class ProjectsController : Controller
     public async Task<IActionResult> SponsorReport(int id, int sourceId, bool? watermark = null)
     {
         var role = await _access.RoleAsync(User, id);
-        if (role == null) return NoAccess();
+        if (!WigoRoles.CanSeeSponsorReport(role)) return NoAccess();
         var vm = await _ui.GetSponsorReportAsync(id, sourceId, watermark);
         if (vm == null) return NotFound();
         vm.CanEdit = WigoRoles.CanManage(role);
@@ -228,7 +228,7 @@ public class ProjectsController : Controller
     [Route("Projects/{id:int}/Brand/{kind}")]
     public async Task<IActionResult> Brand(int id, string kind, [FromServices] IWebHostEnvironment env)
     {
-        if (await _access.RoleAsync(User, id) == null) return NotFound();
+        if (!WigoRoles.CanSeeSponsorReport(await _access.RoleAsync(User, id))) return NotFound();
         var branding = await _ui.GetBrandingAsync();
         var url = kind == "logo" ? branding.LogoUrl : kind == "stamp" ? branding.StampUrl : null;
         if (kind != "logo" && kind != "stamp") return NotFound();
@@ -249,10 +249,10 @@ public class ProjectsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddMember(int id, string email, string role)
+    public async Task<IActionResult> AddMember(int id, string identifier, string role)
     {
         if (!await CanManageAsync(id)) return NoAccess(id);
-        var (ok, message) = await _access.AddMemberAsync(id, email, role, User);
+        var (ok, message) = await _access.AddMemberAsync(id, identifier, role, User);
         this.Toast(ok ? "Đã cấp quyền" : "Chưa cấp được quyền", message, ok ? "success" : "warning");
         return RedirectToAction(nameof(Share), new { id });
     }

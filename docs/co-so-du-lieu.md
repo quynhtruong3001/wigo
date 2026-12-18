@@ -46,7 +46,7 @@ erDiagram
     }
 ```
 
-Đường nét liền là khóa ngoại thật, nét đứt là cột chỉ lưu id mà không có ràng buộc. `ProjectMember.Email` khớp với email của tài khoản bằng chuỗi, không phải khóa ngoại tới `AspNetUsers`. `OrganizationProfile` đứng riêng (một dòng cho cả hệ thống).
+Đường nét liền là khóa ngoại thật, nét đứt là cột chỉ lưu id mà không có ràng buộc. `ProjectMember.UserId` là khóa ngoại tới `AspNetUsers` (ON DELETE SET NULL, null khi cấp trước theo email); `ProjectMember.Email` vẫn khớp với email của tài khoản bằng chuỗi. `OrganizationProfile` đứng riêng (một dòng cho cả hệ thống).
 
 ## Enum
 
@@ -68,7 +68,7 @@ Ngoài enum, một số cột chuỗi nhận tập giá trị cố định (ghi 
 
 | Cột | Giá trị |
 |---|---|
-| `ProjectMember.Role` | `owner` (Trưởng dự án), `approver` (Người duyệt), `viewer` (Người xem) |
+| `ProjectMember.Role` | `owner` (Trưởng dự án), `approver` (Người duyệt), `viewer` (Người xem), `submitter` (Thành viên nộp), `sponsor` (Nhà tài trợ) |
 | `LeadNotification.Severity` | `high`, `medium`, `info`. Code chỉ tạo thông báo với `high` hoặc `medium` |
 | `LeadNotification.Kind` | Code chỉ ghi `anomaly` (comment còn nhắc `submitted`, `resubmitted`) |
 | `Expense.Risk` | `none`, `duplicate`, `budget`, `category`, `missing`, hoặc mã luật cắt còn 20 ký tự (xem `AnomalyRules.RiskCode`) |
@@ -243,9 +243,10 @@ Phân quyền theo dự án, xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md
 |---|---|---|---|
 | `Id` | int, PK | | |
 | `ProjectId` | int | | FK tới `Projects`. |
-| `Email` | nvarchar(256) | | Email, lưu chữ thường. |
+| `UserId` | nvarchar(450) | có | FK tới `AspNetUsers` (SET NULL, index). Null = cấp trước theo email, chưa có tài khoản; được gắn lười khi người đó đăng nhập. |
+| `Email` | nvarchar(256) | có | Email, lưu chữ thường. Null khi tài khoản chỉ có số điện thoại. |
 | `DisplayName` | nvarchar(150) | có | Tên hiển thị (lấy từ tài khoản cùng email nếu có). |
-| `Role` | nvarchar(20) | | `owner`, `approver`, `viewer`. |
+| `Role` | nvarchar(20) | | `owner`, `approver`, `viewer`, `submitter`, `sponsor`. `owner`/`approver`/`viewer` chỉ có hiệu lực với tài khoản `FinanceLead`/`Admin`/`SuperAdmin`. |
 | `CreatedAt` | datetime2 | | UTC. |
 | `AddedBy` | nvarchar(150) | có | Tên người cấp quyền. |
 
@@ -358,7 +359,7 @@ Index khai báo trong `WigoDbContext` (ngoài index FK mặc định của EF):
 | Bảng | Index |
 |---|---|
 | `TrackingTokens` | `Token` (unique) |
-| `ProjectMembers` | `(ProjectId, Email)` (unique) |
+| `ProjectMembers` | `(ProjectId, Email)` (unique, lọc `Email IS NOT NULL`), `(ProjectId, UserId)` (unique, lọc `UserId IS NOT NULL`), `UserId` |
 | `ExpenseDrafts` | `(UserId, UpdatedAt)` |
 | `OcrCacheEntries` | `(ImageSha256, ModelKey)` (unique) |
 | `Expenses` | `(ProjectId, DateTo)` (thay index `ProjectId` mặc định của EF) |
@@ -382,6 +383,7 @@ Cấu hình khác: `Projects.Organization` có default `Nhóm Nắng Ấm`, `Pro
 | `20261218130424_DropInvoiceDiscountColumns` | 1w29 đợt 3: xóa `ExpenseInvoices.DiscountAmount` và `DiscountNote`. Trước khi xóa, hóa đơn có `DiscountAmount` > 0 mà `AdjustmentsJson` null/rỗng được ghi một dòng `discount` (nhãn = `DiscountNote` hoặc "Giảm giá", `STRING_ESCAPE` cho JSON, số tiền âm). `Subtotal` giữ nguyên (tạm tính in trên hóa đơn). `Down` thêm lại hai cột (null, không chuyển ngược dữ liệu). |
 | `20261218142509_AccountAdmin1w1A` | 1w1 batch A: thêm `AspNetUsers.MustChangePassword`; SQL chuyển đổi gán owner (người tạo, nếu không có thì `lead@wigo.vn`, `AddedBy = "Chuyển đổi 1w1"`) cho dự án chưa có dòng `ProjectMembers` nào. |
 | `20261218143700_MemberPassword1w1B` | 1w1 batch B: thêm `AspNetUsers.LoginCount` (int, mặc định 0). |
+| `20261218181348_ProjectMembers1w1C` | 1w1 batch C: `ProjectMembers.UserId` (FK `AspNetUsers`, SET NULL) + hai unique index có lọc, `Email` thành nullable. Backfill: gắn `UserId` theo email; thêm dòng `submitter` (`AddedBy = "Tự động (1w1 đợt C)"`) cho mỗi cặp (dự án, tài khoản `Member`) đã có giao dịch (`Expenses.CreatedByUserId`). `Down` xóa các dòng backfill và dòng không có email. |
 
 Thêm migration mới và lệnh áp dụng thủ công xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#migration).
 

@@ -118,7 +118,14 @@ public class WigoDbContext : IdentityDbContext<User>
             .WithMany(p => p.Members)
             .HasForeignKey(m => m.ProjectId)
             .OnDelete(DeleteBehavior.Cascade);
-        modelBuilder.Entity<ProjectMember>().HasIndex(m => new { m.ProjectId, m.Email }).IsUnique();
+        modelBuilder.Entity<ProjectMember>()
+            .HasOne(m => m.User)
+            .WithMany()
+            .HasForeignKey(m => m.UserId)
+            .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<ProjectMember>().HasIndex(m => new { m.ProjectId, m.Email }).IsUnique().HasFilter("[Email] IS NOT NULL");
+        modelBuilder.Entity<ProjectMember>().HasIndex(m => new { m.ProjectId, m.UserId }).IsUnique().HasFilter("[UserId] IS NOT NULL");
+        modelBuilder.Entity<ProjectMember>().HasIndex(m => m.UserId);
         modelBuilder.Entity<AuditLog>().HasIndex(a => new { a.ProjectId, a.CreatedAt });
         modelBuilder.Entity<AuditLog>().HasIndex(a => a.ExpenseId);
         modelBuilder.Entity<LeadNotification>().HasIndex(n => new { n.ProjectId, n.ReadAt });

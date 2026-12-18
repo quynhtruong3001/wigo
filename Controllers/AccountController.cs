@@ -152,7 +152,8 @@ public class AccountController : Controller
 
     [HttpGet]
     [Authorize]
-    public IActionResult SponsorWelcome() => View();
+    public async Task<IActionResult> SponsorWelcome([FromServices] IProjectAccessService access, [FromServices] IWigoUiService ui) =>
+        View(await ui.GetSponsorProjectsAsync(await access.SponsorProjectIdsAsync(User)));
 
     [HttpGet]
     [Authorize]

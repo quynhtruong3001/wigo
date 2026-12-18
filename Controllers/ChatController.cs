@@ -38,7 +38,7 @@ public class ChatController : ControllerBase
 
         var projectId = request.ProjectId ?? Request.ActiveProjectId() ?? await _ui.DefaultProjectIdAsync();
         if (projectId == null) return Ok(new { reply = "Chưa có dự án nào để tra cứu.", groups = Array.Empty<object>() });
-        if (await _access.RoleAsync(User, projectId.Value) == null) return StatusCode(403, new { reply = "Bạn không có quyền xem dự án này." });
+        if (!WigoRoles.CanView(await _access.RoleAsync(User, projectId.Value))) return StatusCode(403, new { reply = "Bạn không có quyền xem dự án này." });
 
         if (!string.IsNullOrWhiteSpace(request.ImageBase64))
         {

@@ -273,11 +273,30 @@ public class WigoAuditEntry
 public class WigoMember
 {
     public int Id { get; set; }
-    public string Email { get; set; } = string.Empty;
+    public string? Email { get; set; }
+    public string? Phone { get; set; }
     public string? DisplayName { get; set; }
-    /// <summary>owner | approver | viewer</summary>
+    /// <summary>owner | approver | viewer | submitter | sponsor</summary>
     public string Role { get; set; } = "viewer";
     public string RoleLabel => WigoRoles.Label(Role);
+    /// <summary>false = cấp trước theo email, chưa có ai đăng ký bằng email này.</summary>
+    public bool HasAccount { get; set; } = true;
+    /// <summary>Các vai trò dự án được phép cấp cho tài khoản này (xem <see cref="WigoRoles.AllowedFor"/>).</summary>
+    public List<string> AllowedRoles { get; set; } = new();
+    /// <summary>Email, hoặc số điện thoại khi tài khoản không có email.</summary>
+    public string Contact => !string.IsNullOrWhiteSpace(Email) ? Email! : Phone ?? "—";
+}
+
+/// <summary>Dự án mà người dùng được nộp chứng từ vào (form nộp giao dịch).</summary>
+public record WigoSubmitProject(int Id, string Name);
+
+/// <summary>Dự án mà người dùng có vai trò Nhà tài trợ (trang SponsorWelcome).</summary>
+public class WigoSponsorProject
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public bool PublicEnabled { get; set; }
+    public List<WigoFundingSource> Sources { get; set; } = new();
 }
 
 public static class WigoRoles
@@ -285,18 +304,56 @@ public static class WigoRoles
     public const string Owner = "owner";
     public const string Approver = "approver";
     public const string Viewer = "viewer";
+    public const string Submitter = "submitter";
+    public const string Sponsor = "sponsor";
+
+    /// <summary>Thứ tự hiển thị / ưu tiên: quyền cao đứng trước.</summary>
+    public static readonly string[] All = { Owner, Approver, Viewer, Submitter, Sponsor };
+
+    /// <summary>Vai trò dự án cần quyền quản lý hệ thống (FinanceLead / Admin / SuperAdmin): không bao giờ cấp cho tài khoản chỉ đăng nhập bằng số điện thoại.</summary>
+    public static bool IsManagement(string? role) => role is Owner or Approver or Viewer;
 
     public static string Label(string? role) => role switch
     {
         Owner => "Trưởng dự án",
         Approver => "Người duyệt",
         Viewer => "Người xem",
+        Submitter => "Thành viên nộp",
+        Sponsor => "Nhà tài trợ",
         "admin" => "Quản trị",
         _ => "—",
     };
 
+    public static string Description(string role) => role switch
+    {
+        Owner => "Toàn quyền: ngân sách, chia sẻ, phân quyền, duyệt",
+        Approver => "Xem và duyệt / yêu cầu bổ sung / từ chối",
+        Viewer => "Chỉ xem số liệu, chứng từ và báo cáo",
+        Submitter => "Chỉ nộp chứng từ vào dự án; không xem trang quản lý",
+        Sponsor => "Chỉ xem báo cáo nhà tài trợ và cổng công khai",
+        _ => "",
+    };
+
+    /// <summary>Xem trang nội bộ của dự án (tổng quan, hàng chờ, chi tiết giao dịch, thành viên, xuất báo cáo, hỏi đáp sổ).</summary>
+    public static bool CanView(string? role) => role is Owner or Approver or Viewer or "admin";
     public static bool CanApprove(string? role) => role is Owner or Approver or "admin";
     public static bool CanManage(string? role) => role is Owner or "admin";
+    /// <summary>Nộp chứng từ vào dự án (nhà tài trợ thì không).</summary>
+    public static bool CanSubmit(string? role) => role is Owner or Approver or Viewer or Submitter or "admin";
+    /// <summary>Mở báo cáo nhà tài trợ: người xem nội bộ hoặc chính nhà tài trợ.</summary>
+    public static bool CanSeeSponsorReport(string? role) => CanView(role) || role == Sponsor;
+
+    /// <summary>
+    /// Vai trò dự án được phép cấp cho một tài khoản theo vai trò hệ thống của họ:
+    /// FinanceLead / Admin / SuperAdmin → cả 5; chỉ Member → nộp hoặc tài trợ; chỉ Sponsor → tài trợ.
+    /// </summary>
+    public static string[] AllowedFor(IEnumerable<string> systemRoles)
+    {
+        var set = systemRoles.ToHashSet();
+        if (set.Contains(SystemRoles.FinanceLead) || set.Contains(SystemRoles.Admin) || set.Contains(SystemRoles.SuperAdmin)) return All;
+        if (set.Contains(SystemRoles.Sponsor) && !set.Contains(SystemRoles.Member)) return new[] { Sponsor };
+        return new[] { Submitter, Sponsor };
+    }
 }
 
 public class WigoNotification

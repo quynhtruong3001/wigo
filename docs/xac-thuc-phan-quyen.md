@@ -74,51 +74,78 @@ Thành viên chỉ dùng được các màn hình nộp và theo dõi: `Create`,
 | Tầng | Giá trị | Lưu ở | Quyết định điều gì |
 |---|---|---|---|
 | Role hệ thống | `FinanceLead`, `Admin`, `SuperAdmin`, `Member`, `Sponsor` | Identity (`AspNetUserRoles`) | Có vào được khu quản lý hay khu thành viên không (attribute `[Authorize(Roles = ...)]` và `RequireMember`). |
-| Vai trò theo dự án | `owner` (Trưởng dự án), `approver` (Người duyệt), `viewer` (Người xem) | `ProjectMembers` (khớp theo email) | Người đó làm được gì trong từng dự án cụ thể. |
+| Vai trò theo dự án | `owner` (Trưởng dự án), `approver` (Người duyệt), `viewer` (Người xem), `submitter` (Thành viên nộp), `sponsor` (Nhà tài trợ) | `ProjectMembers` (khớp theo `UserId` hoặc email) | Người đó làm được gì trong từng dự án cụ thể. Từ 1w1 đợt C đây là NGUỒN DUY NHẤT cho quyền vào dự án. |
 
-Role hệ thống là điều kiện cần; vai trò theo dự án thu hẹp thêm trong khu quản lý. Hai tầng độc lập: một tài khoản `FinanceLead` vẫn có thể chỉ là Người xem của một dự án.
+Role hệ thống là điều kiện cần; vai trò theo dự án thu hẹp thêm. Hai tầng độc lập: một tài khoản `FinanceLead` vẫn có thể chỉ là Người xem của một dự án.
 
 ### Cách xác định vai trò theo dự án
 
 `ProjectAccessService.RoleAsync(user, projectId)` trả về theo thứ tự:
 
 1. Chưa đăng nhập: không có quyền (`null`).
-2. Role `Admin` (hoặc `SuperAdmin`): vai trò `admin` (toàn quyền với mọi dự án).
-3. Dự án không tồn tại: `null`.
-4. Dòng `ProjectMember` có email trùng email của người dùng (không phân biệt hoa thường) quyết định vai trò. Nếu không có dòng nào khớp mà người dùng là người tạo dự án (`Project.CreatedByUserId`) thì là `owner`, còn lại `null`.
+2. Role `Admin` (hoặc `SuperAdmin`): vai trò `admin` (toàn quyền với mọi dự án có thật; dự án không tồn tại thì `null`).
+3. Các dòng `ProjectMember` của dự án khớp `UserId` của người dùng, hoặc email (claim email, không có thì lấy từ `AspNetUsers`; so khớp không phân biệt hoa thường). Nhiều dòng khớp thì vai trò cao nhất thắng (thứ tự `owner` > `approver` > `viewer` > `submitter` > `sponsor`).
+4. Phòng thủ: dòng `owner`/`approver`/`viewer` chỉ có hiệu lực khi tài khoản có role hệ thống `FinanceLead`, `Admin` hoặc `SuperAdmin`; ngược lại coi như không có dòng đó. Điều này chặn cả trường hợp cấp trước theo email rồi người đó đăng ký thành `Member`.
+5. Không có dòng nào hiệu lực mà người dùng là `FinanceLead` tạo dự án (`Project.CreatedByUserId`) và dự án chưa có dòng nào cho họ: `owner`. Còn lại `null`.
 
-Từ 1w1 không còn quy tắc "dự án chưa có thành viên thì mọi `FinanceLead` là owner": role hệ thống `FinanceLead` không tự cho quyền vào dự án nào. Migration `AccountAdmin1w1A` (và `DbInitializer` mỗi lần khởi động, cho dự án mới thiếu owner) gán cho dự án chưa có dòng thành viên nào một `owner`: người tạo nếu tài khoản còn, nếu không thì `lead@wigo.vn`, nếu không có nữa thì bỏ qua (chỉ Admin thấy). Dòng chuyển đổi có `AddedBy = "Chuyển đổi 1w1"`.
+Dòng cấp trước theo email (`UserId` = null) được gắn lười vào tài khoản (`UserId`) ở lần đầu `ProjectAccessService` thấy người đó đăng nhập với email khớp (không gắn nếu tài khoản đã có dòng khác trong cùng dự án).
 
-Email lấy từ claim email, nếu không có thì từ bảng `AspNetUsers`. Cấp quyền cho một email không gửi lời mời; người đó phải đăng nhập bằng tài khoản có đúng email này.
+Role hệ thống `FinanceLead` không tự cho quyền vào dự án nào. Migration `AccountAdmin1w1A` (và `DbInitializer` mỗi lần khởi động, cho dự án mới thiếu owner) gán cho dự án chưa có dòng thành viên nào một `owner`: người tạo nếu tài khoản còn, nếu không thì `lead@wigo.vn`, nếu không có nữa thì bỏ qua (chỉ Admin thấy). Dòng chuyển đổi có `AddedBy = "Chuyển đổi 1w1"`. Migration `ProjectMembers1w1C` thêm `UserId`, gắn các dòng cũ theo email và tạo dòng `submitter` (`AddedBy = "Tự động (1w1 đợt C)"`) cho mọi tài khoản `Member` đã từng nộp giao dịch vào dự án đó, để thành viên đang dùng không mất quyền nộp.
 
-`VisibleProjectIdsAsync` dùng cùng quy tắc để lọc danh sách dự án (trang `/Projects`, sidebar, thông báo). `Admin`/`SuperAdmin` thấy tất cả. `ReportsController` (xuất Excel/PDF) và các action cũ `Expenses/Edit`, `Delete`, `Review` cũng kiểm vai trò theo dự án; xuất báo cáo "mọi dự án" (không có `projectId`) chỉ dành cho Admin.
+Các hàm lọc theo dự án (đều dựa trên cùng quy tắc trên; `Admin`/`SuperAdmin` nhận `null` = tất cả):
 
-Quy tắc khi sửa danh sách thành viên (`AddMember`, `ChangeMemberRole`, `RemoveMember`):
+| Hàm | Trả về | Dùng cho |
+|---|---|---|
+| `VisibleProjectIdsAsync` | dự án có vai trò `owner`/`approver`/`viewer` | trang `/Projects`, sidebar, thông báo |
+| `SubmittableProjectIdsAsync` | `owner`/`approver`/`viewer`/`submitter` | form nộp giao dịch (`Expenses/Create`) |
+| `ApprovableProjectIdsAsync` | `owner`/`approver` | danh sách dự án ở `Expenses/Edit` |
+| `SponsorProjectIdsAsync` | vai trò `sponsor` | `Account/SponsorWelcome` |
 
-- Email phải hợp lệ, vai trò thuộc `owner`/`approver`/`viewer`, mỗi email chỉ một dòng trong một dự án.
-- Nếu dự án chưa có dòng thành viên nào (không còn xảy ra với dữ liệu đã chuyển đổi), lần cấp quyền đầu tiên thêm người cấp làm `owner` (nếu có email và khác email được cấp).
+Mọi chỗ gọi `RoleAsync` KHÔNG được coi `role != null` là "xem được trang nội bộ" nữa: dùng `WigoRoles.CanView` (xem nội bộ), `CanApprove`, `CanManage`, `CanSubmit`, `CanSeeSponsorReport`. `ReportsController` (xuất Excel/PDF), `ChatController`, `Expenses/Index|Details|Evidence` và các action cũ `Expenses/Edit`, `Delete`, `Review` kiểm vai trò theo dự án; xuất báo cáo "mọi dự án" (không có `projectId`) chỉ dành cho Admin.
+
+### Cấp quyền thành viên (`AddMember`, `ChangeMemberRole`, `RemoveMember`)
+
+Chỉ `owner` và `admin` (`WigoRoles.CanManage`). Ô nhập nhận email HOẶC số điện thoại di động Việt Nam:
+
+- Email có tài khoản: lưu `UserId` (và `Email`). Email chưa có tài khoản: cấp trước, lưu `Email` với `UserId` = null, có hiệu lực khi người đó đăng ký bằng đúng email (giao diện hiện nhãn "Chưa có tài khoản"). Số điện thoại có tài khoản: lưu `UserId`, `Email` chỉ lưu nếu tài khoản có email. Số điện thoại chưa có tài khoản: từ chối ("Chưa có tài khoản với SĐT này...", link mời sẽ làm ở đợt sau).
+- Vai trò dự án cho phép theo role hệ thống của tài khoản (`WigoRoles.AllowedFor`): `FinanceLead`/`Admin`/`SuperAdmin` được cả 5 vai trò; tài khoản chỉ có `Member` chỉ được `submitter` hoặc `sponsor`; tài khoản chỉ có `Sponsor` chỉ được `sponsor`. Kiểm ở cả `AddMember` và `ChangeMemberRole`; ô chọn vai trò trong danh sách chỉ liệt kê vai trò được phép. Email cấp trước chưa có tài khoản được chọn đủ 5 vai trò (nếu sau đó đăng ký là `Member`, quy tắc phòng thủ ở trên vô hiệu hóa quyền quản lý).
+- Mỗi tài khoản/email chỉ một dòng trong một dự án.
+- Nếu dự án chưa có dòng thành viên nào, lần cấp quyền đầu tiên thêm người cấp làm `owner`.
 - Không thể hạ vai trò hoặc xóa Trưởng dự án cuối cùng.
 - Người tạo dự án qua giao diện được thêm làm `owner` ngay khi tạo.
+- Nhật ký `access_granted` / `access_changed` / `access_removed` ghi email hoặc số điện thoại và nhãn vai trò.
 
 ### Ma trận quyền
 
-| Thao tác | Trưởng dự án | Người duyệt | Người xem | Admin |
-|---|---|---|---|---|
-| Xem tổng quan, ngân sách, báo cáo, chia sẻ, hàng chờ, chi tiết giao dịch | Có | Có | Có | Có |
-| Hỏi WIGO (`/api/Chat`) về dự án | Có | Có | Có | Có |
-| Xuất PDF/Excel báo cáo dự án, xem báo cáo nhà tài trợ | Có | Có | Có | Có |
-| Duyệt, yêu cầu bổ sung, từ chối giao dịch (`Decide`) | Có | Có | Không | Có |
-| Sửa dự án (tên, thời gian, ngưỡng duyệt) | Có | Không | Không | Có |
-| Thêm hạng mục ngân sách, nguồn tài trợ | Có | Không | Không | Có |
-| Bật/tắt cổng công khai, bật/tắt nhận chứng từ | Có | Không | Không | Có |
-| Lưu logo, con dấu, người ký (`SaveBranding`) | Có | Không | Không | Có |
-| Cấp, đổi, thu hồi quyền thành viên | Có | Không | Không | Có |
-| Đóng sổ, mở lại, xóa dự án | Có (và phải có role hệ thống `FinanceLead` hoặc `Admin`) | Không | Không | Có |
+| Thao tác | Trưởng dự án | Người duyệt | Người xem | Thành viên nộp | Nhà tài trợ | Admin |
+|---|---|---|---|---|---|---|
+| Xem tổng quan, ngân sách, báo cáo, chia sẻ, hàng chờ, chi tiết giao dịch, thông báo | Có | Có | Có | Không | Không | Có |
+| Hỏi WIGO (`/api/Chat`) về dự án | Có | Có | Có | Không | Không | Có |
+| Xuất PDF/Excel báo cáo dự án | Có | Có | Có | Không | Không | Có |
+| Mở báo cáo nhà tài trợ (`SponsorReport`) và logo/con dấu | Có | Có | Có | Không | Có | Có |
+| Nộp chứng từ vào dự án (khu thành viên, cần role hệ thống `Member`) | Có | Có | Có | Có | Không | Không (không phải `Member`) |
+| Duyệt, yêu cầu bổ sung, từ chối giao dịch (`Decide`) | Có | Có | Không | Không | Không | Có |
+| Sửa dự án (tên, thời gian, ngưỡng duyệt) | Có | Không | Không | Không | Không | Có |
+| Thêm hạng mục ngân sách, nguồn tài trợ | Có | Không | Không | Không | Không | Có |
+| Bật/tắt cổng công khai, bật/tắt nhận chứng từ | Có | Không | Không | Không | Không | Có |
+| Lưu logo, con dấu, người ký (`SaveBranding`) | Có | Không | Không | Không | Không | Có |
+| Cấp, đổi, thu hồi quyền thành viên | Có | Không | Không | Không | Không | Có |
+| Đóng sổ, mở lại, xóa dự án | Có (và phải có role hệ thống `FinanceLead` hoặc `Admin`) | Không | Không | Không | Không | Có |
+
+Cổng công khai `/p/{id}` (khi dự án bật công khai) ai cũng mở được nên Nhà tài trợ mở được như mọi người.
+
+### Cổng nộp chứng từ (khu thành viên)
+
+`Expenses/Create` (GET và POST) yêu cầu role hệ thống `Member` (`RequireMember`) và thêm điều kiện vai trò dự án:
+
+- GET: danh sách dự án = `SubmittableProjectIdsAsync` giao với dự án chưa lưu trữ và đang nhận chứng từ. Không có dự án nào: trang "Bạn chưa thuộc dự án nào đang nhận chứng từ" (`Views/Expenses/NoProject.cshtml`). `projectId` trên URL chỉ được dùng nếu người đó được phép nộp vào dự án đó, nếu không thì lấy dự án đầu tiên trong danh sách; có từ hai dự án thì form hiện ô chọn dự án (đổi dự án = tải lại form với `?projectId=`).
+- POST `Create` và `SaveDraft`: server kiểm lại `ProjectId` bằng `RoleAsync` + `WigoRoles.CanSubmit`; sai thì chuyển về form kèm thông báo (POST) hoặc HTTP 403 JSON (nháp). `ExtractOcr`/`ExtractOcrBatch` không nhận `projectId` nên không cần kiểm.
+- Không có đường nộp ẩn danh (không đăng nhập): mọi đường nộp đều qua `RequireMember`. Mã theo dõi `/track/...` chỉ để xem trạng thái.
 
 Hai điểm bổ sung:
 
-- Tạo dự án mới (`/Projects/Create`) không kiểm tra vai trò theo dự án vì dự án chưa tồn tại; người tạo trở thành Trưởng dự án.
-- Khu công khai (`/Portal/...`, `/track/...`, `/org/...`) và các màn hình thành viên không dùng vai trò theo dự án.
+- Tạo dự án mới (`/Projects/Create`) không kiểm tra vai trò theo dự án vì dự án chưa tồn tại; người tạo trở thành Trưởng dự án (nếu là `FinanceLead`/`Admin`, xem quy tắc phòng thủ).
+- Khu công khai (`/Portal/...`, `/track/...`, `/org/...`) không dùng vai trò theo dự án. `Account/SponsorWelcome` liệt kê các dự án mà người dùng có vai trò `sponsor` (liên kết tới cổng công khai nếu bật và tới `SponsorReport` của từng nguồn tài trợ).
 
 ## Mã theo dõi và cookie
 

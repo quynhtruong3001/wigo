@@ -70,10 +70,10 @@ public class ExpensesController : Controller
         projectId ??= Request.ActiveProjectId() ?? await _ui.DefaultProjectIdAsync();
         if (projectId == null) return RedirectToAction("Index", "Projects");
         var role = await _access.RoleAsync(User, projectId.Value);
-        if (role == null) { Response.Cookies.Delete("wigo_project"); return NoAccess(); }
+        if (!WigoRoles.CanView(role)) { Response.Cookies.Delete("wigo_project"); return NoAccess(); }
         var vm = await _ui.GetProjectPageAsync(projectId.Value);
         if (vm == null) return NotFound();
-        vm.Role = role;
+        vm.Role = role!;
         this.RememberProject(vm.Project.Id);
         return View(vm);
     }
@@ -86,8 +86,8 @@ public class ExpensesController : Controller
         var vm = await _ui.GetExpenseAsync(id.Value);
         if (vm == null) return NotFound();
         var role = await _access.RoleAsync(User, vm.Project.Id);
-        if (role == null) return NoAccess();
-        vm.Role = role;
+        if (!WigoRoles.CanView(role)) return NoAccess();
+        vm.Role = role!;
         this.RememberProject(vm.Project.Id);
         return View(vm);
     }
@@ -99,7 +99,7 @@ public class ExpensesController : Controller
     {
         var vm = await _ui.GetExpenseAsync(id);
         if (vm == null) return NotFound();
-        if (await _access.RoleAsync(User, vm.Project.Id) == null) return NotFound();
+        if (!WigoRoles.CanView(await _access.RoleAsync(User, vm.Project.Id))) return NotFound();
         var file = UploadedFiles.Resolve(env.WebRootPath, vm.Expense.EvidenceUrls.ElementAtOrDefault(index));
         return this.PrivateFile(file);
     }
@@ -141,9 +141,16 @@ public class ExpensesController : Controller
     public async Task<IActionResult> Create(int? projectId, Guid? draftId, string? type, string? activity, string? purpose, string? payer, string? fundingSource)
     {
         if (RequireMember() is { } login) return login;
-        projectId ??= await _ui.DefaultProjectIdAsync();
-        var project = projectId == null ? null : await _ui.GetProjectAsync(projectId.Value);
-        if (project == null) return NotFound();
+        // 1w1 đợt C: chỉ nộp được vào dự án mà mình có vai trò từ Thành viên nộp trở lên.
+        var allowed = await _access.SubmittableProjectIdsAsync(User);
+        var choices = await _ui.GetSubmittableProjectsAsync(allowed);
+        // Đúng dự án được yêu cầu nếu được phép (kể cả đã dừng nhận: trang báo "đã dừng nhận chứng từ"); nếu không thì dự án đầu tiên đang nhận.
+        var requested = projectId != null && (allowed == null || allowed.Contains(projectId.Value)) ? projectId : null;
+        var chosen = requested ?? choices.FirstOrDefault()?.Id;
+        if (chosen == null) return View("NoProject");
+        var project = await _ui.GetProjectAsync(chosen.Value);
+        if (project == null) return View("NoProject");
+        ViewData["SubmitProjects"] = choices;
         if (draftId != null)
         {
             var draft = await _drafts.GetAsync(draftId.Value, UserId() ?? "");
@@ -178,6 +185,11 @@ public class ExpensesController : Controller
     public async Task<IActionResult> Create(WigoSubmitInput input)
     {
         if (RequireMember() is { } login) return login;
+        if (!await CanSubmitToAsync(input.ProjectId))
+        {
+            this.Toast("Bạn chưa thuộc dự án này", "Liên hệ Trưởng dự án để được thêm vào dự án trước khi nộp chứng từ.", "warning");
+            return RedirectToAction(nameof(Create));
+        }
         var (success, error, expenseId) = await _ui.SubmitAsync(input, UserId());
         if (!success)
         {
@@ -214,6 +226,9 @@ public class ExpensesController : Controller
 
     private string? UserId() => User.FindFirstValue(ClaimTypes.NameIdentifier);
 
+    /// <summary>Server kiểm lại ProjectId nhận từ form: vai trò dự án phải từ Thành viên nộp trở lên (nhà tài trợ và người ngoài dự án thì không).</summary>
+    private async Task<bool> CanSubmitToAsync(int projectId) => WigoRoles.CanSubmit(await _access.RoleAsync(User, projectId));
+
     // ---------------------------------------------------------------- nháp giao dịch trên server (ảnh ở App_Data/drafts, chỉ chủ nháp xem được)
 
     /// <summary>Endpoint JSON của nháp chỉ dành cho thành viên đã đăng nhập (như trang Create); null khi được phép.</summary>
@@ -232,6 +247,7 @@ public class ExpensesController : Controller
         if (DraftAuthGuard() is { } denied) return denied;
         var project = await _ui.GetProjectAsync(projectId);
         if (project == null) return NotFound(new { success = false, message = "Dự án không tồn tại." });
+        if (!await CanSubmitToAsync(projectId)) return StatusCode(403, new { success = false, message = "Bạn chưa thuộc dự án này." });
         if (!project.SubmissionsOpen) return Conflict(new { success = false, message = "Dự án đã dừng nhận chứng từ." });
         var uploads = (files ?? new()).Select((f, i) => (File: f, Slot: slots?.ElementAtOrDefault(i) ?? "invoice")).ToList();
         var (draft, added, error) = await _drafts.SaveAsync(draftId, projectId, UserId()!, string.IsNullOrWhiteSpace(formJson) ? "{}" : formJson, uploads,
@@ -353,7 +369,7 @@ public class ExpensesController : Controller
     {
         if (id == null) return NotFound();
         if (!WigoRoles.CanApprove(await ExpenseProjectRoleAsync(id.Value))) return NoAccess();
-        var result = await _expenseService.GetExpenseForEditAsync(id);
+        var result = await _expenseService.GetExpenseForEditAsync(id, await _access.ApprovableProjectIdsAsync(User));
         if (result == null) return NotFound();
         (ExpenseEditViewModel vm, List<object> projects)? tuple = result;
         if (tuple.HasValue)
@@ -374,7 +390,7 @@ public class ExpensesController : Controller
         if (!WigoRoles.CanApprove(await ExpenseProjectRoleAsync(id)) || !WigoRoles.CanApprove(await _access.RoleAsync(User, model.ProjectId))) return NoAccess();
         if (!ModelState.IsValid)
         {
-            ViewData["Projects"] = await _expenseService.GetProjectsForDropdownAsync();
+            ViewData["Projects"] = await _expenseService.GetProjectsForDropdownAsync(await _access.ApprovableProjectIdsAsync(User));
             return View(model);
         }
         if (await _expenseService.UpdateExpenseAsync(id, model)) return RedirectToAction(nameof(Index));
