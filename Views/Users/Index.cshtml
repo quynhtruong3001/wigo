@@ -44,7 +44,9 @@
                 @foreach (var u in Model.Users)
                 {
                     <tr class="border-t align-top">
-                        <td class="py-3 pr-3"><p class="font-medium text-brand-ink">@(u.FullName ?? "—")@if (u.IsSelf) { <span class="ml-1 text-[11px] text-muted-foreground">(bạn)</span> }</p><p class="text-xs text-muted-foreground">@u.Email</p></td>
+                        <td class="py-3 pr-3"><p class="font-medium text-brand-ink">@(u.FullName ?? "—")@if (u.IsSelf) { <span class="ml-1 text-[11px] text-muted-foreground">(bạn)</span> }</p><p class="text-xs text-muted-foreground">@u.Email</p>
+                            @if (!u.HasEmail) { <span class="mt-1 inline-block rounded-full bg-warning/10 px-2 py-0.5 text-[11px] text-warning">Chưa có email</span> }
+                            @if (!u.HasPassword) { <span class="mt-1 inline-block rounded-full bg-warning/10 px-2 py-0.5 text-[11px] text-warning">Chưa có mật khẩu</span> }</td>
                         <td class="py-3 pr-3">@(u.PhoneNumber ?? "—")</td>
                         <td class="py-3 pr-3">@u.RolesLabel</td>
                         <td class="py-3 pr-3">

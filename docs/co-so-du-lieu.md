@@ -319,7 +319,7 @@ Bảng có trong schema (`Name`, `Format`, `GeneratedDate`, `GeneratedByUserId`,
 
 ### AspNetUsers (`User`)
 
-`User` kế thừa `IdentityUser` và thêm `FullName` (nvarchar(100), có thể null) và `MustChangePassword` (bit, mặc định 0; bật khi quản trị viên tạo tài khoản hoặc đặt mật khẩu tạm, tắt sau khi người dùng đổi mật khẩu). Các cột `UserName`, `Email`, `NormalizedUserName`, `NormalizedEmail` được khai báo `[Required]` (nvarchar(256), không null). `PasswordHash`, `SecurityStamp`, `ConcurrencyStamp` cho phép null từ migration `AddFullNameAndDocumentType`; tài khoản tạo bằng số điện thoại không có mật khẩu. Các bảng `AspNetRoles`, `AspNetUserRoles`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, `AspNetRoleClaims` là bảng chuẩn của Identity.
+`User` kế thừa `IdentityUser` và thêm `FullName` (nvarchar(100), có thể null) và `MustChangePassword` (bit, mặc định 0; bật khi quản trị viên tạo tài khoản hoặc đặt mật khẩu tạm, tắt sau khi người dùng đổi mật khẩu) và `LoginCount` (int, mặc định 0; tăng sau mỗi lần đăng nhập thành công, đăng ký tính là 1; từ lần 2 mà `Email` trống thì bắt buộc bổ sung email). Các cột `UserName`, `Email`, `NormalizedUserName`, `NormalizedEmail` được khai báo `[Required]` (nvarchar(256), không null). `PasswordHash`, `SecurityStamp`, `ConcurrencyStamp` cho phép null từ migration `AddFullNameAndDocumentType`; tài khoản thành viên tạo bằng số điện thoại trước batch 1w1 B không có mật khẩu (bước đặt mật khẩu ở lần đăng nhập kế tiếp), từ batch B có mật khẩu; email có thể rỗng cho tới lần đăng nhập thứ 2. Các bảng `AspNetRoles`, `AspNetUserRoles`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, `AspNetRoleClaims` là bảng chuẩn của Identity.
 
 ### ExpenseDrafts (`ExpenseDraft`)
 
@@ -381,6 +381,7 @@ Cấu hình khác: `Projects.Organization` có default `Nhóm Nắng Ấm`, `Pro
 | `20261218115300_GeneralInvoiceAdjustments` | 1w29: thêm `ExpenseInvoices.AdjustmentsJson` (nvarchar(max)) và `AmountEditReason` (nvarchar(300)), cả hai cho phép null. Chuyển dữ liệu: mỗi hóa đơn có `DiscountAmount` > 0 và `AdjustmentsJson` null được ghi một dòng `discount` (nhãn = `DiscountNote` đã cắt khoảng trắng hoặc "Giảm giá", `STRING_ESCAPE` cho JSON, số tiền âm). Các cột giảm giá cũ giữ nguyên. `Down` xóa hai cột mới. |
 | `20261218130424_DropInvoiceDiscountColumns` | 1w29 đợt 3: xóa `ExpenseInvoices.DiscountAmount` và `DiscountNote`. Trước khi xóa, hóa đơn có `DiscountAmount` > 0 mà `AdjustmentsJson` null/rỗng được ghi một dòng `discount` (nhãn = `DiscountNote` hoặc "Giảm giá", `STRING_ESCAPE` cho JSON, số tiền âm). `Subtotal` giữ nguyên (tạm tính in trên hóa đơn). `Down` thêm lại hai cột (null, không chuyển ngược dữ liệu). |
 | `20261218142509_AccountAdmin1w1A` | 1w1 batch A: thêm `AspNetUsers.MustChangePassword`; SQL chuyển đổi gán owner (người tạo, nếu không có thì `lead@wigo.vn`, `AddedBy = "Chuyển đổi 1w1"`) cho dự án chưa có dòng `ProjectMembers` nào. |
+| `20261218143700_MemberPassword1w1B` | 1w1 batch B: thêm `AspNetUsers.LoginCount` (int, mặc định 0). |
 
 Thêm migration mới và lệnh áp dụng thủ công xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#migration).
 

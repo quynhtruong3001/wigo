@@ -37,8 +37,9 @@ Action không có attribute HTTP method nhận mọi method; cột "Method" ghi 
 | `Register` | POST | `/Account/Register` | Công khai | Chỉ nhận `Role` thuộc `FinanceLead`/`Member`/`Sponsor` (giá trị khác bị từ chối, không tạo role mới); tạo tài khoản, đăng nhập luôn, chuyển về `/Projects`, `/Expenses/Create` hoặc `/Account/SponsorWelcome` theo role. |
 | `SponsorWelcome` | GET | `/Account/SponsorWelcome` | Đã đăng nhập | Trang chờ cho nhà tài trợ (khu nhà tài trợ chưa có). |
 | `ChangePassword` | GET, POST | `/Account/ChangePassword` | Đã đăng nhập | Đổi mật khẩu (hiện tại, mới, nhập lại); bắt buộc với tài khoản `MustChangePassword`. |
-| `MemberLogin` | GET | `/Account/MemberLogin` | Công khai | Form đăng nhập bằng số điện thoại cho thành viên. Đã có role `Member` thì chuyển thẳng đến `returnUrl`. |
-| `MemberLogin` | POST | `/Account/MemberLogin` | Công khai | Chuẩn hóa số điện thoại, tạo tài khoản nếu là số mới (hỏi thêm họ tên), đăng nhập và gán role `Member`. |
+| `MemberLogin` | GET | `/Account/MemberLogin` | Công khai | Form đăng nhập thành viên (số điện thoại hoặc email). Đã có role `Member` thì chuyển thẳng đến `returnUrl`. |
+| `MemberLogin` | POST | `/Account/MemberLogin` | Công khai | Các bước identify / login / register / setpassword (xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#đăng-nhập-thành-viên-số-điện-thoại-hoặc-email--mật-khẩu)); lockout 5 lần sai; chỉ gán role `Member`. |
+| `AddEmail` | GET, POST | `/Account/AddEmail` | Đã đăng nhập | Bổ sung email (hợp lệ, duy nhất); bắt buộc từ lần đăng nhập thứ 2 với tài khoản chưa có email. |
 
 Không có action `ForgotPassword` dù tồn tại `Views/Account/ForgotPassword.cshtml` và link "Quên mật khẩu?" trên trang đăng nhập; URL đó trả 404.
 

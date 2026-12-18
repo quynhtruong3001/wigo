@@ -39,7 +39,7 @@ Mọi khóa được đọc qua `IConfiguration` (file `appsettings*.json`, bi�
 | `Sms:Twilio:AccountSid`, `Sms:Twilio:AuthToken` | `TwilioSmsSender` | Trống | Thông tin tài khoản Twilio. |
 | `Sms:Twilio:MessagingServiceSid`, `Sms:Twilio:From` | `TwilioSmsSender` | Trống | Dùng `MessagingServiceSid` nếu có, ngược lại dùng số gửi `From`. |
 
-Toàn bộ nhóm `Sms:*` hiện không có hiệu lực vì đăng nhập bằng số điện thoại chưa có bước OTP (xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#đăng-nhập-bằng-số-điện-thoại-thành-viên)).
+Toàn bộ nhóm `Sms:*` hiện không có hiệu lực vì đăng nhập bằng số điện thoại chưa có bước OTP (xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#đăng-nhập-thành-viên-số-điện-thoại-hoặc-email--mật-khẩu)).
 
 OCR chọn model được chỉ định cho lần gọi nếu có; luồng nộp chứng từ dùng khóa `Ocr:DefaultModel` trong bảng `AppSettings`. Khóa DB hợp lệ → model trong danh mục; không có hoặc khóa cũ không còn hợp lệ → `RouterAi:VisionModel` và provider cấu hình cũ. Khóa chỉ định tường minh không hợp lệ trả kết quả nhập thủ công. Admin đổi mặc định tại `/OcrLab` không cần triển khai lại; provider thiếu khóa API vẫn được chọn nhưng OCR chuyển sang nhập thủ công. Chat giữ nguyên cấu hình cũ. Đổi khóa API trên production vẫn phải cập nhật secret `APPSETTINGS_PRODUCTION` và triển khai cấu hình.
 
@@ -168,7 +168,7 @@ Danh sách các điểm đã xác nhận trong code và cần biết khi dùng h
 
 **File tải lên và static file.** `Program.cs` gọi `MapStaticAssets()` mà không có `UseStaticFiles()`. Trong một ứng dụng tối giản thử riêng với cùng cách cấu hình, một file thêm vào `wwwroot/uploads` sau khi publish trả 404 ở cả môi trường Production và Development. Chưa kiểm tra bằng `dotnet run` hay trên chính ứng dụng này, nên chưa kết luận được. Cần biết vì ảnh chứng từ trên trang quản lý (`Views/Shared/_EvidenceCard.cshtml`) và logo, con dấu trong báo cáo nhà tài trợ (`Views/Projects/SponsorReport.cshtml`) dùng trực tiếp URL `/uploads/...`. Riêng cổng công khai không phụ thuộc điều này vì `Portal/Evidence/{id}/{index}` tự đọc và trả file.
 
-**Đăng nhập số điện thoại chưa có OTP.** Xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#đăng-nhập-bằng-số-điện-thoại-thành-viên). `MemberOtpService`, `PublicPortalService` và các `ISmsSender` được đăng ký nhưng không có caller, nên `Sms:*` không có tác dụng. Đăng nhập Google chưa được nối: các nút chỉ hiện thông báo và `Authentication:Google:*` không được đọc.
+**Đăng nhập thành viên bằng mật khẩu; bước đặt mật khẩu cho thành viên cũ chưa có OTP.** Xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#đăng-nhập-thành-viên-số-điện-thoại-hoặc-email--mật-khẩu). `MemberOtpService`, `PublicPortalService` và các `ISmsSender` được đăng ký nhưng không có caller, nên `Sms:*` không có tác dụng. Đăng nhập Google chưa được nối: các nút chỉ hiện thông báo và `Authentication:Google:*` không được đọc.
 
 **Sửa giao dịch kiểu cũ.** `ExpenseEditViewModel.Amount` có `[Range(0.01, ...)]` trong khi khoản chi lưu số âm, và `UpdateExpenseAsync` lưu đúng giá trị nhập. Hệ quả: form `Expenses/Edit` mở một khoản chi sẽ hiện số âm và không qua được validation; muốn lưu phải nhập số dương, và khi đó giao dịch trở thành khoản thu. Hiện không view nào có liên kết tới `Expenses/Edit`, `Expenses/Delete` hay `Expenses/Review`, nên chỉ truy cập được bằng cách gõ URL. `Review` và `Edit` còn đặt trạng thái trực tiếp, không ghi `AuditLog` và không điền người duyệt. Luồng duyệt chính thức là `Expenses/Decide`.
 

@@ -112,7 +112,7 @@ public class UserAdminService : IUserAdminService
             {
                 Id = u.Id, FullName = u.FullName, Email = u.Email, PhoneNumber = u.PhoneNumber,
                 Roles = RolePriority.Where(roles.Contains).Concat(roles.Except(RolePriority)).ToList(),
-                IsLocked = IsLocked(u), MustChangePassword = u.MustChangePassword, IsSelf = u.Id == self,
+                IsLocked = IsLocked(u), MustChangePassword = u.MustChangePassword, HasPassword = !string.IsNullOrEmpty(u.PasswordHash), HasEmail = !string.IsNullOrWhiteSpace(u.Email), IsSelf = u.Id == self,
                 CanManage = WhyCannotManage(actor, u.Id, roles) == null, CurrentRole = HighestRole(roles),
             });
         }

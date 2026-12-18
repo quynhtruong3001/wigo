@@ -1,6 +1,6 @@
 # Xác thực và phân quyền
 
-WIGO có hai cách đăng nhập: tài khoản quản lý (email và mật khẩu) và thành viên nộp chứng từ (số điện thoại). Quyền được chia hai tầng: role hệ thống của ASP.NET Core Identity, và vai trò theo từng dự án lưu trong bảng `ProjectMembers`. Ngoài ra người nộp có thể xem giao dịch của mình bằng mã theo dõi mà không cần tài khoản.
+WIGO có hai cách đăng nhập: tài khoản quản lý (email và mật khẩu) và thành viên nộp chứng từ (số điện thoại hoặc email, kèm mật khẩu). Quyền được chia hai tầng: role hệ thống của ASP.NET Core Identity, và vai trò theo từng dự án lưu trong bảng `ProjectMembers`. Ngoài ra người nộp có thể xem giao dịch của mình bằng mã theo dõi mà không cần tài khoản.
 
 Danh sách URL và quyền của từng action xem ở [route.md](route.md).
 
@@ -8,14 +8,14 @@ Danh sách URL và quyền của từng action xem ở [route.md](route.md).
 
 Trong `Program.cs`:
 
-- `AddIdentity<User, IdentityRole>` với lưu trữ EF Core (`WigoDbContext`) và token provider mặc định. `User` kế thừa `IdentityUser`, thêm `FullName` và `MustChangePassword` (xem [co-so-du-lieu.md](co-so-du-lieu.md#aspnetusers-user)).
+- `AddIdentity<User, IdentityRole>` với lưu trữ EF Core (`WigoDbContext`) và token provider mặc định. `User` kế thừa `IdentityUser`, thêm `FullName`, `MustChangePassword` và `LoginCount` (xem [co-so-du-lieu.md](co-so-du-lieu.md#aspnetusers-user)).
 - Không yêu cầu xác nhận tài khoản hay email (`RequireConfirmedAccount = false`, `RequireConfirmedEmail = false`).
 - Mật khẩu: tối thiểu 6 ký tự, không bắt buộc chữ số, chữ hoa, chữ thường hay ký tự đặc biệt.
 - Cookie đăng nhập: `LoginPath = /Account/Login`, `LogoutPath = /Account/Logout`, `AccessDeniedPath = /Account/Login`.
 - Khi cần đăng nhập, request tới `/Expenses/MyExpenses`, `/Expenses/Resubmit` và `/Expenses/Create` được chuyển sang `/Account/MemberLogin`; mọi đường dẫn khác chuyển sang `/Account/Login`.
 - `PasswordSignInAsync` được gọi với `lockoutOnFailure: false`, nên ứng dụng không tự khóa khi nhập sai mật khẩu. Tài khoản bị quản trị viên khóa (`LockoutEnd` ở tương lai) vẫn bị từ chối đăng nhập, form báo "Tài khoản của bạn đã bị khóa".
 - `SecurityStampValidatorOptions.ValidationInterval = 1 phút`: mỗi lần quản trị viên khóa, mở khóa, đổi role hoặc đặt mật khẩu tạm đều gọi `UpdateSecurityStampAsync`, nên cookie của người đó hết hiệu lực trong vòng một phút (họ phải đăng nhập lại, lúc đó role mới có hiệu lực).
-- `WigoClaimsPrincipalFactory` thêm claim `wigo:must_change_password` khi `User.MustChangePassword = true`; `MustChangePasswordMiddleware` (đứng sau `UseAuthentication`) chuyển mọi request của phiên đó về `/Account/ChangePassword`, trừ chính trang đó, `/Account/Logout` và file tĩnh (đường dẫn có đuôi file).
+- `WigoClaimsPrincipalFactory` thêm claim `wigo:must_change_password` khi `User.MustChangePassword = true`; `MustChangePasswordMiddleware` (đứng sau `UseAuthentication`) chuyển mọi request của phiên đó về `/Account/ChangePassword`, trừ chính trang đó, `/Account/Logout` và file tĩnh (đường dẫn có đuôi file). Cùng middleware chặn thành viên chưa có email từ lần đăng nhập thứ 2 (claim `wigo:needs_email`, trang `/Account/AddEmail`, xem mục đăng nhập thành viên).
 
 Role Identity được tạo lúc khởi động (`DbInitializer`): `FinanceLead`, `Member`, `Admin`, `Sponsor`, `SuperAdmin`. Role `Sponsor` chưa được code nào kiểm tra (đăng ký xong chỉ tới trang `Account/SponsorWelcome`). `SuperAdmin` luôn đồng thời giữ `Admin`, nên mọi `[Authorize(Roles = "Admin")]` có sẵn vẫn đúng. Lúc khởi động `lead@wigo.vn` được tạo nếu cấu hình có `Seed:LeadPassword` (thiếu thì không tạo); nếu chưa có ai là `SuperAdmin` thì `lead@wigo.vn` (nếu tồn tại) được thêm vào `SuperAdmin` và `Admin` (giữ `FinanceLead`). Bước này, việc ép mọi `SuperAdmin` có `Admin` và việc gán owner cho dự án chưa có thành viên (xem bên dưới) đều chạy lại mỗi lần khởi động nên idempotent.
 
@@ -45,17 +45,27 @@ Phòng thử OCR vẫn dùng `[Authorize(Roles = "Admin")]` (SuperAdmin cũng qu
 
 Phòng thử OCR (`GET /OcrLab`, `POST /OcrLab/SetDefault`) chỉ cho role `Admin`, không cho `FinanceLead`. Link sidebar chỉ hiện với Admin; POST đổi model mặc định kiểm tra anti-forgery và ghi log người đổi cùng khóa model.
 
-## Đăng nhập bằng số điện thoại (thành viên)
+## Đăng nhập thành viên (số điện thoại hoặc email + mật khẩu)
 
-Dành cho người nộp chứng từ, tại `/Account/MemberLogin`:
+Dành cho người nộp chứng từ, tại `/Account/MemberLogin`. Một ô nhập "số điện thoại hoặc email" rồi đi qua các bước (`MemberLoginViewModel.Step`):
 
-1. Người dùng nhập số điện thoại. Số được chuẩn hóa về dạng `0xxxxxxxxx` (chấp nhận khoảng trắng, dấu gạch, đầu `+84` hoặc `84`, hoặc thiếu số 0 đầu). Chỉ nhận số di động Việt Nam có đầu `03`, `05`, `07`, `08`, `09` cộng 8 chữ số, nếu không báo lỗi.
-2. Số đã có tài khoản (khớp `PhoneNumber` hoặc `UserName`, kể cả số lưu dạng khác như `0768 738 714` hay `+84...`): đăng nhập luôn. Nếu tài khoản chưa có họ tên và form có điền thì cập nhật họ tên.
-3. Số mới: form hỏi thêm họ tên (tối thiểu 2 ký tự), rồi tạo tài khoản `UserName = PhoneNumber = số điện thoại`, không có mật khẩu và không có email (cột `Email` để giá trị rỗng mặc định).
-4. Tài khoản khớp số mà đang giữ role `FinanceLead`, `Admin` hoặc `SuperAdmin` bị từ chối: "Tài khoản quản lý đăng nhập bằng email và mật khẩu" kèm liên kết tới `/Account/Login`; tài khoản bị khóa cũng bị từ chối. Với các tài khoản còn lại, mọi lần đăng nhập bằng số điện thoại đều thêm role `Member`, đăng xuất phiên hiện tại của trình duyệt rồi đăng nhập lại với cookie bền (`isPersistent: true`). (Bước mật khẩu cho thành viên là việc của batch kế tiếp.)
-5. Sau đó chuyển về `returnUrl` cục bộ, mặc định `/Expenses/Create`.
+1. **identify**: có `@` thì coi là email, ngược lại chuẩn hóa số về `0xxxxxxxxx` (chấp nhận khoảng trắng, dấu gạch, đầu `+84`/`84`, thiếu số 0 đầu; chỉ nhận số di động `03/05/07/08/09`). Tìm tài khoản theo `Email` hoặc theo `PhoneNumber`/`UserName` (kể cả số lưu dạng khác).
+2. **Tài khoản quản lý** (`FinanceLead`/`Admin`/`SuperAdmin`): gõ số điện thoại thì bị từ chối ("Tài khoản quản lý đăng nhập bằng email và mật khẩu"); gõ email thì được chuyển sang `/Account/Login`. Tài khoản bị khóa (hoặc tạm khóa) bị từ chối.
+3. **Đã có mật khẩu** → bước **login**: nhập mật khẩu, kiểm tra bằng `CheckPasswordSignInAsync(lockoutOnFailure: true)`. Lockout mặc định của Identity: 5 lần sai thì khóa 5 phút (số điện thoại dễ đoán nên bật ở đây; trang `/Account/Login` của quản lý không bật).
+4. **Số mới** → bước **register**: số + họ tên (tối thiểu 2 ký tự) + mật khẩu + nhập lại; tạo `UserName = PhoneNumber = số`, `Email` rỗng, role `Member`, đăng nhập luôn (đăng ký tính là lần đăng nhập 1). Email mới (chưa có tài khoản) không đăng ký ở đây: dùng `/Account/Register`.
+5. **Thành viên cũ chưa có mật khẩu** (tạo trước batch 1w1 B) → bước **setpassword** chỉ cho số điện thoại: đặt mật khẩu (`AddPasswordAsync`) rồi đăng nhập. **Bước này không có OTP**: ai biết số của tài khoản chưa có mật khẩu đều chiếm được nó (mức rủi ro bằng cách đăng nhập không mật khẩu trước đây); SMS OTP là mục backlog 1w4. Khi đã có mật khẩu, bước này không còn dùng được (bước `setpassword` gửi lên tài khoản đã có mật khẩu bị đưa về bước `login`) và đăng nhập chỉ bằng số điện thoại bị đóng. Đăng nhập bằng email cho tài khoản chưa có mật khẩu bị từ chối với hướng dẫn dùng số điện thoại.
+6. Mọi đường chỉ gán role `Member` (số điện thoại luôn thêm `Member`; email chỉ thêm khi tài khoản chưa có role nào), không bao giờ cấp quyền quản lý. Đăng nhập xong: đăng xuất phiên hiện tại của trình duyệt rồi đăng nhập lại với cookie bền, chuyển về `returnUrl` cục bộ (mặc định `/Expenses/Create`).
 
-Phiên bản hiện tại không có bước xác minh OTP: comment trong `AccountController` ghi "No SMS / OTP for now". `Services/MemberOtpService.cs` (mã 6 số, hiệu lực 5 phút, tối đa 5 lần nhập sai, gửi lại sau 60 giây, tối đa 5 SMS mỗi số và 15 SMS mỗi IP mỗi giờ, trạng thái lưu trong `IMemoryCache` nên chỉ đúng với một instance) và các `ISmsSender` đã được đăng ký trong DI nhưng chưa có nơi nào gọi. Do đó các khóa `Sms:*` hiện không ảnh hưởng đến đăng nhập (xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#khóa-cấu-hình)).
+### Email bắt buộc, muộn nhất ở lần đăng nhập thứ 2
+
+- `User.LoginCount` tăng sau mỗi lần đăng nhập thành công ở mọi đường (đăng nhập thành viên, `/Account/Login`; đăng ký bằng email hoặc bằng số điện thoại đặt sẵn 1).
+- Lần 1 chưa có email: toast cảnh báo "lần sau cần có email", dùng `/Account/AddEmail` để bổ sung ngay.
+- Từ lần 2 mà `Email` trống: `WigoClaimsPrincipalFactory` thêm claim `wigo:needs_email`, `MustChangePasswordMiddleware` chuyển mọi request về `/Account/AddEmail` (trừ trang đó, `/Account/ChangePassword`, `/Account/Logout`, file tĩnh) cho tới khi lưu email. Cổng mật khẩu tạm được xét trước.
+- Email phải hợp lệ và duy nhất không phân biệt hoa thường (kiểm tra cả `Email` lẫn `UserName` của tài khoản khác; `RequireUniqueEmail` không bật vì tài khoản số điện thoại có `Email` rỗng). Lưu vào `Email` (UserName vẫn là số điện thoại), không gửi email xác nhận (chưa có dịch vụ mail), `EmailConfirmed` giữ nguyên.
+- `/Account/Login` tìm tài khoản theo `Email` (không theo `UserName`), nên thành viên đăng ký bằng số điện thoại sau khi thêm email vẫn đăng nhập được ở đó.
+- Trang `/Users` hiện nhãn "Chưa có email" / "Chưa có mật khẩu" cạnh mỗi tài khoản.
+
+`Services/MemberOtpService.cs` và các `ISmsSender` vẫn được đăng ký trong DI nhưng không có nơi nào gọi, nên các khóa `Sms:*` không ảnh hưởng đến đăng nhập (xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#khóa-cấu-hình)).
 
 Thành viên chỉ dùng được các màn hình nộp và theo dõi: `Create`, `MyExpenses`, `Resubmit`. Các action này là `[AllowAnonymous]` ở cấp attribute nhưng tự gọi `RequireMember()` (đã đăng nhập và có role `Member`), vì controller `ExpensesController` đặt `[Authorize]` ở cấp class và các action quản lý bên trong yêu cầu role `FinanceLead`/`Admin`.
 

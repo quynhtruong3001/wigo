@@ -11,7 +11,13 @@ public static class MustChangePasswordClaim
     public const string Type = "wigo:must_change_password";
 }
 
-/// <summary>Thêm claim <see cref="MustChangePasswordClaim.Type"/> khi đăng nhập / làm mới phiên (SecurityStamp, 1 phút một lần).</summary>
+/// <summary>Claim đánh dấu phiên của thành viên đã đăng nhập từ lần thứ 2 mà vẫn chưa có email (phải bổ sung email).</summary>
+public static class NeedsEmailClaim
+{
+    public const string Type = "wigo:needs_email";
+}
+
+/// <summary>Thêm claim <see cref="MustChangePasswordClaim.Type"/> / <see cref="NeedsEmailClaim.Type"/> khi đăng nhập / làm mới phiên (SecurityStamp, 1 phút một lần).</summary>
 public class WigoClaimsPrincipalFactory : UserClaimsPrincipalFactory<User, IdentityRole>
 {
     public WigoClaimsPrincipalFactory(UserManager<User> userManager, RoleManager<IdentityRole> roleManager, IOptions<IdentityOptions> options)
@@ -21,33 +27,49 @@ public class WigoClaimsPrincipalFactory : UserClaimsPrincipalFactory<User, Ident
     {
         var identity = await base.GenerateClaimsAsync(user);
         if (user.MustChangePassword) identity.AddClaim(new Claim(MustChangePasswordClaim.Type, "1"));
+        if (user.LoginCount >= 2 && string.IsNullOrWhiteSpace(user.Email)) identity.AddClaim(new Claim(NeedsEmailClaim.Type, "1"));
         return identity;
     }
 }
 
 /// <summary>
-/// Người đã đăng nhập bằng mật khẩu tạm chỉ được vào trang đổi mật khẩu (và đăng xuất) cho tới khi đổi xong.
+/// Hai "cổng" sau đăng nhập: mật khẩu tạm chỉ được vào trang đổi mật khẩu; thành viên đăng nhập từ lần 2 mà chưa có email
+/// chỉ được vào trang bổ sung email (và đổi mật khẩu); cả hai luôn được đăng xuất. Cổng mật khẩu tạm được xét trước.
 /// </summary>
 public class MustChangePasswordMiddleware
 {
     public const string ChangePasswordPath = "/Account/ChangePassword";
+    public const string AddEmailPath = "/Account/AddEmail";
     private readonly RequestDelegate _next;
 
     public MustChangePasswordMiddleware(RequestDelegate next) => _next = next;
 
     public async Task InvokeAsync(HttpContext context)
     {
-        if (context.User.Identity?.IsAuthenticated == true && context.User.HasClaim(MustChangePasswordClaim.Type, "1") && !IsAllowed(context.Request.Path))
+        if (context.User.Identity?.IsAuthenticated == true)
         {
-            context.Response.Redirect(ChangePasswordPath);
-            return;
+            var path = context.Request.Path;
+            if (context.User.HasClaim(MustChangePasswordClaim.Type, "1"))
+            {
+                if (!IsAllowed(path, ChangePasswordPath))
+                {
+                    context.Response.Redirect(ChangePasswordPath);
+                    return;
+                }
+            }
+            else if (context.User.HasClaim(NeedsEmailClaim.Type, "1") && !IsAllowed(path, AddEmailPath, ChangePasswordPath))
+            {
+                context.Response.Redirect(AddEmailPath);
+                return;
+            }
         }
         await _next(context);
     }
 
-    private static bool IsAllowed(PathString path)
+    private static bool IsAllowed(PathString path, params string[] pages)
     {
-        if (path.StartsWithSegments(ChangePasswordPath, StringComparison.OrdinalIgnoreCase)) return true;
+        foreach (var page in pages)
+            if (path.StartsWithSegments(page, StringComparison.OrdinalIgnoreCase)) return true;
         if (path.StartsWithSegments("/Account/Logout", StringComparison.OrdinalIgnoreCase)) return true;
         // static files (css, js, images, fonts, favicon) carry an extension
         return Path.HasExtension(path.Value);

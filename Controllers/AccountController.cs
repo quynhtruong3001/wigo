@@ -43,17 +43,22 @@ public class AccountController : Controller
             return View(model);
         }
 
-        var result = await _signInManager.PasswordSignInAsync(model.Email, model.Password, model.RememberMe, lockoutOnFailure: false);
+        // Sign in by the Email field, not by UserName: members registered by phone have the phone as UserName and may add an email later.
+        var account = await _userManager.FindByEmailAsync(model.Email.Trim());
+        var result = account == null
+            ? Microsoft.AspNetCore.Identity.SignInResult.Failed
+            : await _signInManager.PasswordSignInAsync(account, model.Password, model.RememberMe, lockoutOnFailure: false);
 
         if (result.Succeeded)
         {
-            var signedIn = await _userManager.FindByEmailAsync(model.Email);
-            if (signedIn?.MustChangePassword == true)
+            var signedIn = account!;
+            await RecordLoginAsync(signedIn);
+            if (signedIn.MustChangePassword)
             {
                 this.Toast("Hãy đổi mật khẩu", "Bạn đang dùng mật khẩu tạm do quản trị viên đặt; đổi mật khẩu để tiếp tục.", "warning");
                 return RedirectToAction(nameof(ChangePassword));
             }
-            this.Toast("Đăng nhập thành công", $"Chào mừng {(string.IsNullOrWhiteSpace(signedIn?.FullName) ? model.Email : signedIn!.FullName)} quay lại Nhóm Nắng Ấm.");
+            this.Toast("Đăng nhập thành công", $"Chào mừng {(string.IsNullOrWhiteSpace(signedIn.FullName) ? model.Email : signedIn.FullName)} quay lại Nhóm Nắng Ấm.");
             if (!string.IsNullOrEmpty(model.ReturnUrl) && model.ReturnUrl != "/" && Url.IsLocalUrl(model.ReturnUrl))
                 return Redirect(model.ReturnUrl);
             return await HomeAfterSignInAsync(signedIn);
@@ -98,6 +103,8 @@ public class AccountController : Controller
         // Allow-list: the public form may only create these roles; never trust (or create) a role from the request body.
         if (!SystemRoles.PublicRegistration.Contains(model.Role))
             ModelState.AddModelError(nameof(model.Role), "Vui lòng chọn một trong các vai trò: Trưởng tài chính, Thành viên hoặc Nhà tài trợ.");
+        if (ModelState.IsValid && await EmailTakenAsync(model.Email, null))
+            ModelState.AddModelError(nameof(model.Email), "Email này đã được dùng bởi một tài khoản khác.");
         if (!ModelState.IsValid)
             return View(model);
 
@@ -106,7 +113,8 @@ public class AccountController : Controller
             UserName = model.Email,
             Email = model.Email,
             FullName = model.Name,
-            EmailConfirmed = true
+            EmailConfirmed = true,
+            LoginCount = 1   // registering counts as the first sign-in
         };
 
         var result = await _userManager.CreateAsync(user, model.Password);
@@ -177,8 +185,11 @@ public class AccountController : Controller
         return await HomeAfterSignInAsync(user);
     }
 
-    // ---------------------------------------------------------------- member sign-in: phone number → name (first time) → submit page
-    // No SMS / OTP for now (see Services/MemberOtpService.cs to add it back later).
+    // ---------------------------------------------------------------- member sign-in: phone or email + password → submit page
+    // Phone + name + password registers a member. Members created before 1w1 batch B have no password: their next phone sign-in goes
+    // through a "set password" step. That step has NO OTP (same exposure as the old password-less login: whoever knows the number can claim an
+    // unclaimed account); SMS OTP is a postponed backlog item (Services/MemberOtpService.cs is not wired in). Once a password exists the
+    // phone-only path is closed. Phone + password is rate-limited by Identity lockout (5 wrong attempts → 5 minutes).
 
     private string SafeReturn(string? returnUrl) =>
         !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Action("Create", "Expenses")!;
@@ -196,9 +207,17 @@ public class AccountController : Controller
     [AllowAnonymous]
     public IActionResult MemberLogin(string? returnUrl = null)
     {
-        // Only a member who already signed in by phone skips this page; a manager session still sees the phone login.
+        // Only a member who already signed in skips this page; a manager session still sees the member login.
         if (User.Identity?.IsAuthenticated == true && User.IsInRole("Member")) return LocalRedirect(SafeReturn(returnUrl));
         return View(new MemberLoginViewModel { ReturnUrl = returnUrl });
+    }
+
+    private IActionResult MemberStep(MemberLoginViewModel model, string step, bool clearErrors = false)
+    {
+        if (clearErrors) ModelState.Clear();
+        model.Step = step;
+        model.Password = model.ConfirmPassword = null;
+        return View("MemberLogin", model);
     }
 
     [AllowAnonymous]
@@ -206,64 +225,129 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> MemberLogin(MemberLoginViewModel model)
     {
-        if (!ModelState.IsValid) return View(model);
-
-        var phone = NormalizePhone(model.PhoneNumber);
-        if (phone == null)
+        model.Identifier = (model.Identifier ?? string.Empty).Trim();
+        if (model.Identifier.Length == 0)
         {
-            ModelState.AddModelError(nameof(model.PhoneNumber), "Số điện thoại di động không hợp lệ (ví dụ 0768 738 714).");
-            model.IsNewUser = false;
-            return View(model);
+            ModelState.AddModelError(nameof(model.Identifier), "Vui lòng nhập số điện thoại hoặc email.");
+            return MemberStep(model, MemberLoginViewModel.StepIdentify);
         }
-        model.PhoneNumber = phone;
 
-        var user = await FindByPhoneAsync(phone);
+        var isEmail = model.Identifier.Contains('@');
+        string? phone = null;
+        if (isEmail)
+        {
+            if (!new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(model.Identifier))
+            {
+                ModelState.AddModelError(nameof(model.Identifier), "Email không hợp lệ.");
+                return MemberStep(model, MemberLoginViewModel.StepIdentify);
+            }
+        }
+        else
+        {
+            phone = NormalizePhone(model.Identifier);
+            if (phone == null)
+            {
+                ModelState.AddModelError(nameof(model.Identifier), "Nhập số điện thoại di động (ví dụ 0768 738 714) hoặc email.");
+                return MemberStep(model, MemberLoginViewModel.StepIdentify);
+            }
+            model.Identifier = phone;
+        }
+
+        var user = isEmail ? await _userManager.FindByEmailAsync(model.Identifier) : await FindByPhoneAsync(phone!);
+        var step = model.Step;
+
         if (user != null)
         {
-            // Management rights never come with a phone number: managers sign in with email + password.
+            // Management rights never come with a phone number: managers sign in with email + password on /Account/Login.
             if (SystemRoles.IsManager(await _userManager.GetRolesAsync(user)))
             {
+                if (isEmail)
+                {
+                    this.Toast("Tài khoản quản lý", "Hãy đăng nhập bằng email và mật khẩu ở trang này.", "warning");
+                    return RedirectToAction(nameof(Login));
+                }
                 ModelState.AddModelError(string.Empty, "Tài khoản quản lý đăng nhập bằng email và mật khẩu.");
                 ViewData["ManagerLogin"] = true;
-                model.IsNewUser = false;
-                return View(model);
+                return MemberStep(model, MemberLoginViewModel.StepIdentify);
             }
             if (await _userManager.IsLockedOutAsync(user))
             {
-                ModelState.AddModelError(string.Empty, "Tài khoản này đã bị khóa. Vui lòng liên hệ quản trị viên.");
-                model.IsNewUser = false;
-                return View(model);
+                ModelState.AddModelError(string.Empty, "Tài khoản này đã bị khóa hoặc tạm khóa do nhập sai mật khẩu nhiều lần. Vui lòng thử lại sau hoặc liên hệ quản trị viên.");
+                return MemberStep(model, MemberLoginViewModel.StepIdentify);
             }
-            if (string.IsNullOrWhiteSpace(user.FullName) && !string.IsNullOrWhiteSpace(model.FullName))
+
+            if (!await _userManager.HasPasswordAsync(user))
             {
-                user.FullName = model.FullName.Trim();
-                await _userManager.UpdateAsync(user);
+                if (isEmail)
+                {
+                    ModelState.AddModelError(string.Empty, "Tài khoản này chưa có mật khẩu. Hãy đăng nhập bằng số điện thoại để đặt mật khẩu.");
+                    return MemberStep(model, MemberLoginViewModel.StepIdentify);
+                }
+                if (step != MemberLoginViewModel.StepSetPassword)
+                    return MemberStep(model, MemberLoginViewModel.StepSetPassword, clearErrors: true);
+
+                if (!PasswordPairOk(model)) return MemberStep(model, MemberLoginViewModel.StepSetPassword);
+                var added = await _userManager.AddPasswordAsync(user, model.Password!);
+                if (!added.Succeeded)
+                {
+                    foreach (var error in added.Errors) ModelState.AddModelError(nameof(model.Password), error.Description);
+                    return MemberStep(model, MemberLoginViewModel.StepSetPassword);
+                }
+                return await CompleteMemberSignInAsync(user, phone != null, model.ReturnUrl);
             }
-            return await SignInMemberAsync(user, model.ReturnUrl);
+
+            // The account has a password: the set-password / register steps are never honoured here (cannot overwrite a password).
+            if (step != MemberLoginViewModel.StepLogin)
+                return MemberStep(model, MemberLoginViewModel.StepLogin, clearErrors: true);
+            if (string.IsNullOrEmpty(model.Password))
+            {
+                ModelState.AddModelError(nameof(model.Password), "Vui lòng nhập mật khẩu.");
+                return MemberStep(model, MemberLoginViewModel.StepLogin);
+            }
+            var check = await _signInManager.CheckPasswordSignInAsync(user, model.Password, lockoutOnFailure: true);
+            if (check.Succeeded) return await CompleteMemberSignInAsync(user, phone != null, model.ReturnUrl);
+            ModelState.AddModelError(string.Empty, check.IsLockedOut
+                ? "Bạn đã nhập sai mật khẩu quá nhiều lần, tài khoản tạm khóa 5 phút."
+                : "Mật khẩu không chính xác.");
+            return MemberStep(model, MemberLoginViewModel.StepLogin);
         }
 
-        // First time with this number: show the name field, then create the account.
-        if (!model.IsNewUser)
+        // No account with this identifier.
+        if (isEmail)
         {
-            ModelState.Clear();
-            model.IsNewUser = true;
-            return View(model);
+            ModelState.AddModelError(string.Empty, "Chưa có tài khoản với email này. Hãy đăng ký, hoặc đăng nhập bằng số điện thoại.");
+            ViewData["RegisterLink"] = true;
+            return MemberStep(model, MemberLoginViewModel.StepIdentify);
         }
+
+        // First time with this number: ask for name + password, then create the account (role Member only).
+        if (step != MemberLoginViewModel.StepRegister)
+            return MemberStep(model, MemberLoginViewModel.StepRegister, clearErrors: true);
         var name = (model.FullName ?? string.Empty).Trim();
         if (name.Length < 2)
         {
             ModelState.AddModelError(nameof(model.FullName), "Vui lòng cho WIGO biết tên của bạn để tiếp tục.");
-            return View(model);
+            return MemberStep(model, MemberLoginViewModel.StepRegister);
         }
+        if (!PasswordPairOk(model)) return MemberStep(model, MemberLoginViewModel.StepRegister);
 
         user = new User { UserName = phone, PhoneNumber = phone, FullName = name, EmailConfirmed = true };
-        var created = await _userManager.CreateAsync(user);
+        var created = await _userManager.CreateAsync(user, model.Password!);
         if (!created.Succeeded)
         {
-            foreach (var error in created.Errors) ModelState.AddModelError(string.Empty, error.Description);
-            return View(model);
+            foreach (var error in created.Errors) ModelState.AddModelError(nameof(model.Password), error.Description);
+            return MemberStep(model, MemberLoginViewModel.StepRegister);
         }
-        return await SignInMemberAsync(user, model.ReturnUrl);
+        return await CompleteMemberSignInAsync(user, true, model.ReturnUrl);
+    }
+
+    private bool PasswordPairOk(MemberLoginViewModel model)
+    {
+        if (string.IsNullOrEmpty(model.Password))
+            ModelState.AddModelError(nameof(model.Password), "Vui lòng nhập mật khẩu.");
+        else if (model.Password != model.ConfirmPassword)
+            ModelState.AddModelError(nameof(model.ConfirmPassword), "Mật khẩu và xác nhận không khớp.");
+        return ModelState.ErrorCount == 0;
     }
 
     private async Task<User?> FindByPhoneAsync(string phone)
@@ -276,14 +360,88 @@ public class AccountController : Controller
         return match == null ? null : await _userManager.FindByIdAsync(match.Id);
     }
 
-    private async Task<IActionResult> SignInMemberAsync(User user, string? returnUrl)
+    /// <summary>Counts a successful sign-in (LoginCount) and re-issues the cookie so its claims reflect the new count.</summary>
+    private async Task RecordLoginAsync(User user)
     {
-        // Every phone sign-in carries the Member role (managers are refused earlier in MemberLogin).
-        if (!await _userManager.IsInRoleAsync(user, "Member"))
-            await _userManager.AddToRoleAsync(user, "Member");
+        user.LoginCount++;
+        await _userManager.UpdateAsync(user);
+        await _signInManager.RefreshSignInAsync(user);
+    }
+
+    /// <summary>True when another account already uses this email (as Email or UserName, case-insensitive).</summary>
+    private async Task<bool> EmailTakenAsync(string email, string? exceptUserId)
+    {
+        var byEmail = await _userManager.FindByEmailAsync(email);
+        if (byEmail != null && byEmail.Id != exceptUserId) return true;
+        var byName = await _userManager.FindByNameAsync(email);
+        return byName != null && byName.Id != exceptUserId;
+    }
+
+    /// <summary>Member sign-in after the credentials were verified. Only the Member role is ever granted here.</summary>
+    private async Task<IActionResult> CompleteMemberSignInAsync(User user, bool byPhone, string? returnUrl)
+    {
+        var roles = await _userManager.GetRolesAsync(user);
+        if (!roles.Contains(SystemRoles.Member) && (byPhone || roles.Count == 0))
+            await _userManager.AddToRoleAsync(user, SystemRoles.Member);
+
+        user.LoginCount++;
+        await _userManager.UpdateAsync(user);
         await _signInManager.SignOutAsync();          // replaces any manager session in this browser
-        await _signInManager.SignInAsync(user, isPersistent: true);
-        this.Toast("Đăng nhập thành công", $"Xin chào {user.FullName ?? user.PhoneNumber}!");
-        return LocalRedirect(SafeReturn(returnUrl));
+        await _signInManager.SignInAsync(user, isPersistent: true);   // claims are built after LoginCount was incremented
+
+        var noEmail = string.IsNullOrWhiteSpace(user.Email);
+        if (user.MustChangePassword)
+        {
+            this.Toast("Hãy đổi mật khẩu", "Bạn đang dùng mật khẩu tạm do quản trị viên đặt; đổi mật khẩu để tiếp tục.", "warning");
+            return RedirectToAction(nameof(ChangePassword));
+        }
+        if (noEmail && user.LoginCount >= 2)
+        {
+            this.Toast("Bổ sung email", "Hãy thêm email để tiếp tục sử dụng WIGO.", "warning");
+            return RedirectToAction(nameof(AddEmail));
+        }
+        if (noEmail)
+            this.Toast("Đăng nhập thành công", $"Xin chào {user.FullName ?? user.PhoneNumber}! Lần đăng nhập sau bạn cần có email: hãy bổ sung ngay tại /Account/AddEmail.", "warning");
+        else
+            this.Toast("Đăng nhập thành công", $"Xin chào {user.FullName ?? user.PhoneNumber}!");
+
+        return roles.Contains(SystemRoles.Member) || byPhone || roles.Count == 0 ? LocalRedirect(SafeReturn(returnUrl)) : await HomeAfterSignInAsync(user);
+    }
+
+    [HttpGet]
+    [Authorize]
+    public async Task<IActionResult> AddEmail()
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return RedirectToAction(nameof(Login));
+        if (!string.IsNullOrWhiteSpace(user.Email)) return await HomeAfterSignInAsync(user);
+        return View(new AddEmailViewModel());
+    }
+
+    [HttpPost]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddEmail(AddEmailViewModel model)
+    {
+        var user = await _userManager.GetUserAsync(User);
+        if (user == null) return RedirectToAction(nameof(Login));
+        if (!string.IsNullOrWhiteSpace(user.Email)) return await HomeAfterSignInAsync(user);
+        model.Email = (model.Email ?? string.Empty).Trim();
+        if (ModelState.IsValid && await EmailTakenAsync(model.Email, user.Id))
+            ModelState.AddModelError(nameof(model.Email), "Email này đã được dùng bởi một tài khoản khác.");
+        if (!ModelState.IsValid) return View(model);
+
+        // Not SetEmailAsync: it would reset EmailConfirmed and rotate the security stamp. No confirmation mail is sent (no mail provider).
+        user.Email = model.Email;
+        await _userManager.UpdateNormalizedEmailAsync(user);
+        var result = await _userManager.UpdateAsync(user);
+        if (!result.Succeeded)
+        {
+            foreach (var error in result.Errors) ModelState.AddModelError(nameof(model.Email), error.Description);
+            return View(model);
+        }
+        await _signInManager.RefreshSignInAsync(user);   // new cookie without the "needs email" claim
+        this.Toast("Đã lưu email", "Từ giờ bạn có thể đăng nhập bằng email hoặc số điện thoại.");
+        return await HomeAfterSignInAsync(user);
     }
 }

@@ -5,7 +5,7 @@ Tài liệu này mô tả cách một giao dịch Thu · Chi đi từ lúc nộp
 Thuật ngữ dùng xuyên suốt:
 
 - Giao dịch: một dòng `Expense`. Giao dịch âm là **khoản chi**, dương là **khoản thu**. Mã hiển thị là `UII-0001`.
-- **Thành viên**: người nộp chứng từ, đăng nhập bằng số điện thoại (role `Member`).
+- **Thành viên**: người nộp chứng từ, đăng nhập bằng số điện thoại hoặc email kèm mật khẩu (role `Member`).
 - **Trưởng dự án**, **Người duyệt**, **Người xem**: vai trò theo từng dự án (`owner`, `approver`, `viewer`).
 - **Cổng minh bạch**: trang công khai của dự án, chỉ hiện giao dịch đã ghi nhận.
 - **Mã theo dõi**: chuỗi `tk_...` để người nộp xem trạng thái giao dịch mà không cần tài khoản.

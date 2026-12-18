@@ -38,6 +38,8 @@ public class UserAdminRow
     public List<string> Roles { get; set; } = new();
     public bool IsLocked { get; set; }
     public bool MustChangePassword { get; set; }
+    public bool HasPassword { get; set; } = true;
+    public bool HasEmail { get; set; } = true;
     public bool IsSelf { get; set; }
     /// <summary>Người đang xem được phép thao tác lên tài khoản này (khóa, mật khẩu tạm, đổi vai trò).</summary>
     public bool CanManage { get; set; }

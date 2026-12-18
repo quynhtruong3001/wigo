@@ -1252,6 +1252,9 @@ namespace Wigo.Migrations
                     b.Property<DateTimeOffset?>("LockoutEnd")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<int>("LoginCount")
+                        .HasColumnType("int");
+
                     b.Property<bool>("MustChangePassword")
                         .HasColumnType("bit");
 
