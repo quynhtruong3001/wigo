@@ -87,12 +87,7 @@ namespace Wigo.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
-            migrationBuilder.UpdateData(
-                table: "Expenses",
-                keyColumn: "Id",
-                keyValue: 1,
-                columns: new[] { "DateFrom", "DateTo" },
-                values: new object[] { null, null });
+            // 1w41: bỏ dữ liệu mẫu cũ (HasData) — database mới không còn hàng mẫu; database đã chạy migration này không bị ảnh hưởng.
 
             migrationBuilder.CreateIndex(
                 name: "IX_Expenses_ProjectId_DateTo",

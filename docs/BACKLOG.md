@@ -18,7 +18,6 @@ Model cần so: `gemini-3.8-flash`, `gemini-3.5-flash-lite` (gọi thẳng Googl
 1w31. **Cổng minh bạch — việc còn lại (19/12/2026):** gợi ý che bằng AI đã thử với GPT-6 Luna (OpenRouter), production cũng dùng GPT-6 Luna (người dùng chốt 19/12/2026). Nếu sau này đổi sang Gemini: thử lại tọa độ `box_2d`.
 
 ### Khác
-1w41. **Database trống vẫn nhận 5 dự án mẫu cũ (19/12/2026):** migration `InitialCreate` chèn dữ liệu mẫu (5 dự án, 7 giao dịch) và `RemovePristineLegacySampleAsync` chỉ dọn khi có đúng 1 dự án, nên `Seed:Demo` bỏ qua bộ demo trên database mới; phải chạy `reset-demo`. Sửa: nhận diện đúng bộ mẫu của `InitialCreate` trên database chưa có tài khoản nào ngoài `lead@wigo.vn` rồi xóa trước khi nạp demo.
 1w33. **Cảnh báo file không phải chứng từ — việc còn lại, làm TRƯỚC KHI DÙNG DỮ LIỆU THẬT, không chặn deploy demo (xong 19/12/2026, CHỈ LOCAL trên `dev`, chi tiết ở SESSION-LOG):** production cần khóa OpenRouter trong `RouterAi:Providers:openrouter` (thiếu thì bỏ qua lặng lẽ) và kiểm điều khoản ZDR của TypeSafe; thử với ảnh chụp thật bằng điện thoại (mới thử ảnh vẽ bằng máy) rồi chỉnh ngưỡng `RouterAi:DocumentCheck:*`; thêm lần gọi làm form chậm hơn khoảng 1 giây mỗi lượt đọc.
 1w14. **Dọn nhỏ khi chạy local:** `cau-hinh-trien-khai.md` chỉ hướng dẫn LocalDB, thêm cách chạy SQL Server bằng Docker và khóa `Seed:LeadPassword` vào mẫu `appsettings.Development.json`; sửa 3 cảnh báo nullable CS8602 (`ExpensesController.cs:39`, `Views/Public/Portal.cshtml:89`, `:165`).
 1w5. **Domain riêng (nếu có):** gắn domain, SSL, cập nhật redirect URI của Google.

@@ -396,7 +396,7 @@ Cấu hình khác: `Projects.Organization` có default `Nhóm Nắng Ấm`, `Pro
 
 | Migration | Nội dung |
 |---|---|
-| `20261104091706_InitialCreate` | Bảng Identity, `Projects`, `Reports`, `Expenses`, `TrackingTokens`; dữ liệu `HasData`: dự án Id 1, giao dịch Id 1, token Id 1. |
+| `20261104091706_InitialCreate` | Bảng Identity, `Projects`, `Reports`, `Expenses`, `TrackingTokens`; (1w41: các lệnh `InsertData` cũ — dự án Id 1, giao dịch Id 1, token Id 1 — đã bị gỡ khỏi file migration). |
 | `20261110102812_AddFullNameAndDocumentType` | Thêm `Expenses.DocumentType`, `AspNetUsers.FullName`; cho phép null ở `PasswordHash`, `SecurityStamp`, `ConcurrencyStamp`. |
 | `20261115142557_AddProjectArchiving` | Thêm `Projects.IsArchived`, `Projects.ArchivedAt`. |
 | `20261117180306_AddWigoUiFields` | Các cột của giao diện WIGO trên `Projects` và `Expenses`; tạo `BudgetCategories`, `FundingSources`. |
@@ -413,7 +413,7 @@ Cấu hình khác: `Projects.Organization` có default `Nhóm Nắng Ấm`, `Pro
 | `20261219052346_TransferParties1w25` | 1w25: thêm 6 cột nullable vào `ExpenseTransfers` (`SenderName/Account/Bank`, `ReceiverName/Account/Bank`). |
 | `20261219060002_GuideTour1w39` | 1w39: thêm `AspNetUsers.TourSeenAt` (datetime2, cho phép null): lúc người dùng xem xong hoặc bỏ qua tour chào mừng; null = tour tự mở ở trang làm việc kế tiếp. Không có chuyển dữ liệu (mọi tài khoản hiện có sẽ thấy tour chào mừng một lần). `reset-demo` đặt lại về null cho tài khoản demo. |
 | `OrgPageOptIn1w42` | 1w42: thêm `Projects.ListedOnOrgPage` (bit, mặc định 0). Không chuyển dữ liệu: mọi dự án hiện có thôi hiện trên `/org` cho tới khi Trưởng dự án bật công tắc. |
-| `20261219040836_DemoSeed1w36` | 1w36: thêm `AspNetUsers.IsDemo` (bool, mặc định 0); tạo `DemoUsageCounters` (`Id`, `UserId` (450), `Date` (date, ngày giờ Việt Nam), `AiCalls`, `Submissions`, `Files`, `Bytes` (bigint); unique `(UserId, Date)`): bộ đếm dùng trong ngày của tài khoản demo. Bỏ dữ liệu `HasData` khỏi model (dự án Id 1, giao dịch Id 1, token Id 1): migration CỐ Ý không có lệnh `DeleteData` / `InsertData`, nên database đã chạy (production) giữ nguyên ba dòng đó; database mới tạo từ migration cũ vẫn có chúng cho tới khi demo seed dọn (xem dưới). |
+| `20261219040836_DemoSeed1w36` | 1w36: thêm `AspNetUsers.IsDemo` (bool, mặc định 0); tạo `DemoUsageCounters` (`Id`, `UserId` (450), `Date` (date, ngày giờ Việt Nam), `AiCalls`, `Submissions`, `Files`, `Bytes` (bigint); unique `(UserId, Date)`): bộ đếm dùng trong ngày của tài khoản demo. Bỏ dữ liệu `HasData` khỏi model (dự án Id 1, giao dịch Id 1, token Id 1): migration CỐ Ý không có lệnh `DeleteData` / `InsertData`, nên database đã chạy (production) giữ nguyên ba dòng đó. Từ 1w41 các migration cũ không còn chèn / sửa hàng mẫu nữa (xem mục 1 dưới). |
 
 Thêm migration mới và lệnh áp dụng thủ công xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#migration).
 
@@ -421,9 +421,9 @@ Thêm migration mới và lệnh áp dụng thủ công xem [cau-hinh-trien-khai
 
 Có bốn nguồn dữ liệu có sẵn, hoạt động khác nhau.
 
-### 1. `HasData` trong migration (đã bỏ từ 1w36)
+### 1. `HasData` trong migration (đã bỏ từ 1w36; gỡ khỏi file migration ở 1w41)
 
-Migration `InitialCreate` từng chèn một dự án (Id 1, "ttce-2026"), một giao dịch chờ duyệt (Id 1, "Sample pending expense") và một token theo dõi (`tk_7R2K9M`). Từ 1w36 model không còn `HasData`; migration `DemoSeed1w36` không xóa các dòng này khỏi database đã có (production có thể đã dùng chúng). Database mới tạo từ đầu vẫn nhận ba dòng đó khi chạy `InitialCreate`; khi `Seed:Demo` bật, `DbInitializer` xóa chúng nếu còn nguyên (dự án Id 1 là dự án duy nhất và giao dịch vẫn là "Sample pending expense") trước khi nạp demo.
+Migration `InitialCreate` từng chèn một dự án (Id 1, "ttce-2026"), một giao dịch chờ duyệt (Id 1, "Sample pending expense") và một token theo dõi (`tk_7R2K9M`); các migration sau đó có thêm `UpdateData` cho đúng ba dòng này. Từ 1w36 model không còn `HasData`; từ 1w41 mọi lệnh `InsertData` / `UpdateData` của dữ liệu mẫu đã được gỡ khỏi file migration (mỗi chỗ gỡ có comment `1w41`; các file `.Designer.cs` và snapshot không đổi vì chỉ mô tả model). Kết quả: database mới tạo từ đầu không còn hàng nghiệp vụ nào, nên khi `Seed:Demo` = `true` app tự nạp bộ demo (đã kiểm: database trống → 27 migration → 4 dự án, 29 giao dịch, 8 tài khoản demo + `lead@wigo.vn`). Cách này an toàn với database đã có (production, `WigoDev`) vì EF Core chỉ ghi nhận id migration đã chạy trong `__EFMigrationsHistory` và không chạy lại nội dung file cũ; ba dòng mẫu cũ nếu còn trong database cũ thì vẫn còn (xóa bằng `reset-demo`). Các lệnh SQL chuyển dữ liệu tổng quát trong migration (chép cột hóa đơn sang `ExpenseInvoices`, tạo `ProjectMembers` từ chủ dự án...) được giữ vì chạy trên bất kỳ hàng nào đang có, kể cả không có hàng.
 
 ### 2. `DbInitializer.SeedAsync` (mỗi lần khởi động)
 

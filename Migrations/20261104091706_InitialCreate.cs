@@ -268,20 +268,11 @@ namespace Wigo.Migrations
                         onDelete: ReferentialAction.SetNull);
                 });
 
-            migrationBuilder.InsertData(
-                table: "Projects",
-                columns: new[] { "Id", "Budget", "CreatedByUserId", "CreatedDate", "Description", "Name", "Status" },
-                values: new object[] { 1, 50000000m, null, new DateTime(2026, 11, 4, 12, 0, 0, 0, DateTimeKind.Utc), null, "ttce-2026 – Trung thu cho em 2026", 1 });
+            // 1w41: bỏ dữ liệu mẫu cũ (HasData) — database mới không còn hàng mẫu; database đã chạy migration này không bị ảnh hưởng.
 
-            migrationBuilder.InsertData(
-                table: "Expenses",
-                columns: new[] { "Id", "Amount", "CreatedByUserId", "CreatedDate", "Currency", "Description", "OcrData", "ProjectId", "ReceiptUrl", "Status" },
-                values: new object[] { 1, 125000m, null, new DateTime(2026, 11, 4, 12, 0, 0, 0, DateTimeKind.Utc), "VNĐ", "Sample pending expense", null, 1, null, 1 });
+            // 1w41: bỏ dữ liệu mẫu cũ (HasData) — database mới không còn hàng mẫu; database đã chạy migration này không bị ảnh hưởng.
 
-            migrationBuilder.InsertData(
-                table: "TrackingTokens",
-                columns: new[] { "Id", "ExpenseId", "ExpiresAt", "IpAddress", "Token", "UsedAt", "UserAgent", "UserId" },
-                values: new object[] { 1, 1, new DateTime(2026, 11, 5, 12, 0, 0, 0, DateTimeKind.Utc), null, "tk_7R2K9M", null, null, null });
+            // 1w41: bỏ dữ liệu mẫu cũ (HasData) — database mới không còn hàng mẫu; database đã chạy migration này không bị ảnh hưởng.
 
             migrationBuilder.CreateIndex(
                 name: "IX_AspNetRoleClaims_RoleId",

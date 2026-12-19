@@ -198,19 +198,9 @@ namespace Wigo.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
-            migrationBuilder.UpdateData(
-                table: "Expenses",
-                keyColumn: "Id",
-                keyValue: 1,
-                columns: new[] { "Activity", "Category", "EvidenceKinds", "EvidenceUrls", "FundingSourceName", "InvoiceNumber", "ItemsJson", "PayerName", "ReviewNote", "Risk", "SubmitterName", "TransactionDate", "Vendor" },
-                values: new object[] { null, null, null, null, null, null, null, null, null, null, null, null, null });
+            // 1w41: bỏ dữ liệu mẫu cũ (HasData) — database mới không còn hàng mẫu; database đã chạy migration này không bị ảnh hưởng.
 
-            migrationBuilder.UpdateData(
-                table: "Projects",
-                keyColumn: "Id",
-                keyValue: 1,
-                columns: new[] { "EndDate", "ImpactItems", "ImpactNote", "Location", "Organization", "PublicEnabled", "StartDate", "SubmissionsOpen" },
-                values: new object[] { null, null, null, null, "Nhóm Nắng Ấm", true, null, true });
+            // 1w41: bỏ dữ liệu mẫu cũ (HasData) — database mới không còn hàng mẫu; database đã chạy migration này không bị ảnh hưởng.
 
             migrationBuilder.CreateIndex(
                 name: "IX_BudgetCategories_ProjectId",

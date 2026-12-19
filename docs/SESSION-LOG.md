@@ -280,3 +280,9 @@ Mỗi phiên một mục ở cuối file, không sửa mục cũ. Mẫu: ngày �
 - **Việc:** `Views/Shared/_DemoAccounts.cshtml` ở `/`, `/Account/Login`, `/Account/MemberLogin` (chỉ khi `Seed:Demo` bật và có `Seed:DemoPassword`; mật khẩu đọc từ cấu hình; danh sách từ `DemoSeeder.Accounts`, không có `lead@wigo.vn`; bấm tài khoản điền sẵn ô đăng nhập); `DemoSeeder` gắn 8 tài khoản vào 4 dự án, nhà tài trợ gắn nguồn ở mỗi dự án, bỏ vô hiệu hóa Huy và yêu cầu của Khoa; tài liệu kịch bản viết lại 2 màn đó thành thao tác trực tiếp.
 - **Lệnh:** `dotnet build` 0 lỗi; `reset-demo` trên `WigoDev` đạt; hộp hiện / ẩn đúng theo `Seed:Demo`. Chưa xem hộp trên trình duyệt ở 390px, chưa bấm thử điền sẵn trên trình duyệt thật.
 - **Deploy:** `98f4787` lên production, `reset-demo` production đạt (8 tài khoản demo × 4 dự án, không ai bị vô hiệu hóa); hộp demo hiện ở trang chủ và trang đăng nhập.
+
+## 19/12/2026 — 1w41: bỏ dữ liệu mẫu cũ khỏi migration
+- **Người dùng chốt:** gỡ dữ liệu mẫu (HasData cũ) khỏi các migration thay vì dọn lúc khởi động; sau đó xóa sạch lại database production để kiểm. Người làm: Sonnet 5.5, Opus review.
+- **Việc:** bỏ 16 lệnh `InsertData`/`UpdateData` của hàng mẫu (dự án 1, giao dịch 1, mã `tk_7R2K9M`) trong 10 migration, mỗi chỗ có comment `1w41`; không đụng `.Designer.cs`, snapshot, lệnh schema hay `Sql()` chuyển dữ liệu chung. Bỏ `DbInitializer.RemovePristineLegacySampleAsync` (hết tác dụng). Thực tế chỉ có 1 dự án mẫu trong migration (5 dự án thấy trước đó là do các migration `UpdateData` + seed cũ; database mới nay trống).
+- **An toàn:** EF chỉ ghi tên migration đã chạy, không chạy lại, nên production và `WigoDev` không bị ảnh hưởng.
+- **Lệnh:** `dotnet build` 0 lỗi; `has-pending-model-changes` không có thay đổi; database trống `WigoFresh1w41`: 27 migration chạy, tự nạp demo (4 dự án, 29 giao dịch, 9 tài khoản), `reset-demo` đạt, đã xóa database thử; `WigoDev` khởi động bình thường.

@@ -48,12 +48,7 @@ namespace Wigo.Migrations
                 maxLength: 100,
                 nullable: true);
 
-            migrationBuilder.UpdateData(
-                table: "Expenses",
-                keyColumn: "Id",
-                keyValue: 1,
-                column: "DocumentType",
-                value: "Hóa đơn / biên nhận");
+            // 1w41: bỏ dữ liệu mẫu cũ (HasData) — database mới không còn hàng mẫu; database đã chạy migration này không bị ảnh hưởng.
         }
 
         /// <inheritdoc />

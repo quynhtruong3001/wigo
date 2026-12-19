@@ -60,10 +60,10 @@ public static class DbInitializer
         var copied = DemoAssets.InstallToUploads(env.ContentRootPath, env.WebRootPath);
         if (copied > 0) logger.LogInformation("Đã chép {Count} ảnh demo vào wwwroot/uploads/demo.", copied);
 
-        // 1w36: dữ liệu demo chỉ nạp khi bật Seed:Demo và database chưa có dự án nào (HasData cũ đã bỏ; xem DemoSeed1w36).
+        // 1w36/1w41: dữ liệu demo chỉ nạp khi bật Seed:Demo và database chưa có dự án nào. Các migration không còn chèn hàng mẫu (HasData cũ đã bỏ),
+        // nên database mới tạo từ đầu luôn trống và tự nạp demo; database đã có dự án thì giữ nguyên.
         if (configuration.GetValue("Seed:Demo", false))
         {
-            await RemovePristineLegacySampleAsync(context);
             if (!await context.Projects.AnyAsync())
                 await services.GetRequiredService<IDemoSeeder>().SeedAsync();
             else
@@ -116,20 +116,6 @@ public static class DbInitializer
                 Role = "owner", CreatedAt = DateTime.UtcNow, AddedBy = "Chuyển đổi 1w1",
             });
         }
-        await context.SaveChangesAsync();
-    }
-
-    /// <summary>
-    /// Database mới tạo từ các migration cũ vẫn có 3 hàng mẫu (dự án 1 "ttce-2026", giao dịch 1 "Sample pending expense", mã tk_7R2K9M) do HasData cũ chèn vào.
-    /// Nếu chúng còn nguyên (chưa ai sửa) thì xóa để database được coi là trống trước khi nạp demo. Hàng đã bị sửa (production) thì giữ nguyên.
-    /// </summary>
-    private static async Task RemovePristineLegacySampleAsync(WigoDbContext context)
-    {
-        var sample = await context.Projects.Include(p => p.Expenses).Where(p => p.Id == 1 && p.Name == "ttce-2026 – Trung thu cho em 2026").FirstOrDefaultAsync();
-        if (sample == null || await context.Projects.CountAsync() != 1) return;
-        if (sample.Expenses.Any(e => e.Description != "Sample pending expense")) return;
-        context.TrackingTokens.RemoveRange(context.TrackingTokens.Where(t => t.Token == "tk_7R2K9M"));
-        context.Projects.Remove(sample); // giao dịch mẫu xóa theo (cascade)
         await context.SaveChangesAsync();
     }
 }

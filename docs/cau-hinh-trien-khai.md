@@ -66,7 +66,7 @@ Yêu cầu: .NET SDK 9 (project nhắm `net9.0`) và một instance SQL Server m
 3. Chạy `dotnet run --launch-profile https` trong thư mục project.
 4. Mở `https://localhost:7050`. Đăng nhập quản lý bằng tài khoản `FinanceLead` mặc định, khai báo trong `Data/DbInitializer.cs`.
 
-Lần chạy đầu trên database trống, ứng dụng áp dụng toàn bộ migration, tạo role và tài khoản `lead@wigo.vn` (nếu có `Seed:LeadPassword`). Bộ dữ liệu demo chỉ được nạp khi cấu hình `Seed:Demo` = `true` và chưa có dự án nào, xem [co-so-du-lieu.md](co-so-du-lieu.md#seed-lúc-khởi-động-và-script-sql-mẫu). Vì việc này diễn ra mỗi lần khởi động, hãy chắc rằng chuỗi kết nối trỏ đúng database bạn muốn trước khi chạy.
+Lần chạy đầu trên database trống, ứng dụng áp dụng toàn bộ migration, tạo role và tài khoản `lead@wigo.vn` (nếu có `Seed:LeadPassword`). Bộ dữ liệu demo chỉ được nạp khi cấu hình `Seed:Demo` = `true` và chưa có dự án nào (database mới tạo từ migration luôn trống nghiệp vụ nên tự nạp demo; các migration cũ đã được gỡ dữ liệu mẫu ở 1w41, an toàn với database đã chạy vì EF chỉ theo dõi id migration), xem [co-so-du-lieu.md](co-so-du-lieu.md#seed-lúc-khởi-động-và-script-sql-mẫu). Vì việc này diễn ra mỗi lần khởi động, hãy chắc rằng chuỗi kết nối trỏ đúng database bạn muốn trước khi chạy.
 
 Mẫu `appsettings.Development.json`:
 

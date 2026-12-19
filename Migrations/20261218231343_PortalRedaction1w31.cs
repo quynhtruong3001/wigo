@@ -59,19 +59,9 @@ namespace Wigo.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
-            migrationBuilder.UpdateData(
-                table: "Expenses",
-                keyColumn: "Id",
-                keyValue: 1,
-                column: "IsPublic",
-                value: false);
+            // 1w41: bỏ dữ liệu mẫu cũ (HasData) — database mới không còn hàng mẫu; database đã chạy migration này không bị ảnh hưởng.
 
-            migrationBuilder.UpdateData(
-                table: "Projects",
-                keyColumn: "Id",
-                keyValue: 1,
-                columns: new[] { "PortalHiddenSections", "PublicEnabled", "PublicToken" },
-                values: new object[] { null, false, null });
+            // 1w41: bỏ dữ liệu mẫu cũ (HasData) — database mới không còn hàng mẫu; database đã chạy migration này không bị ảnh hưởng.
 
             migrationBuilder.Sql("UPDATE Projects SET PublicEnabled = 0;");
             migrationBuilder.Sql("UPDATE Projects SET PublicToken = LOWER(REPLACE(CONVERT(varchar(36), NEWID()), '-', '')) WHERE PublicToken IS NULL;");
@@ -118,12 +108,7 @@ namespace Wigo.Migrations
                 name: "IsPublic",
                 table: "Expenses");
 
-            migrationBuilder.UpdateData(
-                table: "Projects",
-                keyColumn: "Id",
-                keyValue: 1,
-                column: "PublicEnabled",
-                value: true);
+            // 1w41: bỏ dữ liệu mẫu cũ (HasData) — database mới không còn hàng mẫu; database đã chạy migration này không bị ảnh hưởng.
         }
     }
 }
