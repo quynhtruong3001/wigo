@@ -262,6 +262,49 @@ namespace Wigo.Migrations
                     b.ToTable("BudgetCategories");
                 });
 
+            modelBuilder.Entity("Wigo.Models.DocumentCheck", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FileSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ModelId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<double>("PEvidence")
+                        .HasColumnType("float");
+
+                    b.Property<double>("POther")
+                        .HasColumnType("float");
+
+                    b.Property<bool>("Suspicious")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FileSha256", "ModelId")
+                        .IsUnique();
+
+                    b.ToTable("DocumentChecks");
+                });
+
             modelBuilder.Entity("Wigo.Models.EvidenceRedaction", b =>
                 {
                     b.Property<int>("Id")
@@ -620,6 +663,19 @@ namespace Wigo.Migrations
 
                     b.Property<decimal?>("Amount")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<double?>("DocEvidence")
+                        .HasColumnType("float");
+
+                    b.Property<string>("DocKind")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<double?>("DocOther")
+                        .HasColumnType("float");
+
+                    b.Property<bool?>("DocSuspicious")
+                        .HasColumnType("bit");
 
                     b.Property<int>("ExpenseId")
                         .HasColumnType("int");

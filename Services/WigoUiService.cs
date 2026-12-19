@@ -71,10 +71,12 @@ public class WigoUiService : IWigoUiService
     private readonly IHttpContextAccessor _http;
     private readonly IExpenseDraftService _drafts;
     private readonly ICachedOcrService _ocrCache;
+    private readonly IDocumentCheckService _docCheck;
 
-    public WigoUiService(WigoDbContext ctx, IWebHostEnvironment env, IHttpContextAccessor http, IExpenseDraftService drafts, ICachedOcrService ocrCache)
+    public WigoUiService(WigoDbContext ctx, IWebHostEnvironment env, IHttpContextAccessor http, IExpenseDraftService drafts, ICachedOcrService ocrCache, IDocumentCheckService docCheck)
     {
         _ocrCache = ocrCache;
+        _docCheck = docCheck;
         _ctx = ctx;
         _env = env;
         _http = http;
@@ -233,7 +235,8 @@ public class WigoUiService : IWigoUiService
             Invoices = invoices,
             Transfers = (e.Transfers ?? new List<ExpenseTransfer>()).OrderBy(t => t.SortOrder).Select(t => new WigoTransfer
             {
-                Id = t.Id, FileUrl = t.FileUrl, FileName = t.FileName, Amount = t.Amount, TransferDate = t.TransferDate,
+                Id = t.Id, FileUrl = t.FileUrl, FileSha256 = t.FileSha256, FileName = t.FileName, Amount = t.Amount, TransferDate = t.TransferDate,
+                DocKind = t.DocKind, DocOther = t.DocOther, DocEvidence = t.DocEvidence, DocSuspicious = t.DocSuspicious,
             }).ToList(),
             SubmittedAt = submitted,
             Category = e.Category ?? (e.Amount > 0 ? "Khoản thu" : "Chưa phân hạng mục"),
@@ -689,10 +692,19 @@ public class WigoUiService : IWigoUiService
         IReadOnlyDictionary<string, OcrExtractionResult> hits = new Dictionary<string, OcrExtractionResult>();
         try { hits = await _ocrCache.LookupByHashAsync(list.Select(x => x.Hash).ToList()); }
         catch (Exception) { /* không có kết quả AI để so */ }
-        return list.Select(x => hits.TryGetValue(x.Hash, out var r)
-            ? new OcrFileEntry(x.Hash, x.Kind, x.Name, r.ModelKey, true, r.TotalAmount, r.TransactionDate, r.MerchantName, r.InvoiceNumber, r.AmountConfidence, r.Subtotal, r.DiscountAmount, r.DiscountNote,
-                r.Adjustments != null ? InvoiceMath.AdjustmentsTotal(r.Adjustments) : r.DiscountAmount is > 0 ? -r.DiscountAmount : null)
-            : new OcrFileEntry(x.Hash, x.Kind, x.Name, null, false)).ToList();
+        IReadOnlyDictionary<string, DocumentCheckResult> checks = new Dictionary<string, DocumentCheckResult>();
+        try { checks = await _docCheck.LookupByHashAsync(list.Select(x => x.Hash).ToList()); }
+        catch (Exception) { }
+        return list.Select(x =>
+        {
+            var entry = hits.TryGetValue(x.Hash, out var r)
+                ? new OcrFileEntry(x.Hash, x.Kind, x.Name, r.ModelKey, true, r.TotalAmount, r.TransactionDate, r.MerchantName, r.InvoiceNumber, r.AmountConfidence, r.Subtotal, r.DiscountAmount, r.DiscountNote,
+                    r.Adjustments != null ? InvoiceMath.AdjustmentsTotal(r.Adjustments) : r.DiscountAmount is > 0 ? -r.DiscountAmount : null)
+                : new OcrFileEntry(x.Hash, x.Kind, x.Name, null, false);
+            return checks.TryGetValue(x.Hash, out var c)
+                ? entry with { DocKind = c.Kind, DocOther = Math.Round(c.POther, 3), DocEvidence = Math.Round(c.PEvidence, 3), DocSuspicious = c.Suspicious }
+                : entry;
+        }).ToList();
     }
 
     private record CardItem(string Name, int Quantity, decimal UnitPrice, List<InvoiceItemDiscount>? Discounts = null, decimal? VatRate = null, decimal? LineTotal = null);
@@ -1004,6 +1016,7 @@ public class WigoUiService : IWigoUiService
         foreach (var t in savedTransfers)
         {
             var hit = ocrFiles.FirstOrDefault(o => o.Sha256 == t.Hash && o.Found);
+            var entry = ocrFiles.FirstOrDefault(o => o.Sha256 == t.Hash);
             expense.Transfers.Add(new ExpenseTransfer
             {
                 SortOrder = order++,
@@ -1013,6 +1026,10 @@ public class WigoUiService : IWigoUiService
                 Amount = hit?.Amount,
                 TransferDate = ParseDate(hit?.Date),
                 OcrModelKey = hit?.ModelKey,
+                DocKind = entry?.DocKind,
+                DocOther = entry?.DocOther,
+                DocEvidence = entry?.DocEvidence,
+                DocSuspicious = entry?.DocSuspicious,
             });
         }
         var invDates = expense.Invoices.Where(i => i.InvoiceDate.HasValue).Select(i => i.InvoiceDate!.Value).ToList();

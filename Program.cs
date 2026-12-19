@@ -111,6 +111,7 @@ builder.Services.AddScoped<IPublicPortalService, PublicPortalService>();
 builder.Services.AddScoped<IReportExportService, ReportExportService>();
 builder.Services.AddScoped<IRouterAiService, RouterAiService>();
 builder.Services.AddScoped<ICachedOcrService, CachedOcrService>();
+builder.Services.AddScoped<IDocumentCheckService, DocumentCheckService>();
 builder.Services.AddScoped<IExpenseDraftService, ExpenseDraftService>();
 builder.Services.AddSingleton<OcrCatalogSettings>();
 builder.Services.AddScoped<IOcrModelCatalog, OcrModelCatalog>();

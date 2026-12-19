@@ -105,10 +105,15 @@ public class WigoTransfer
 {
     public int Id { get; set; }
     public string FileUrl { get; set; } = string.Empty;
+    public string? FileSha256 { get; set; }
     public string? FileName { get; set; }
     /// <summary>Số tiền AI đọc từ ảnh; null = chưa đọc được.</summary>
     public decimal? Amount { get; set; }
     public DateTime? TransferDate { get; set; }
+    public string? DocKind { get; set; }
+    public double? DocOther { get; set; }
+    public double? DocEvidence { get; set; }
+    public bool? DocSuspicious { get; set; }
 }
 
 public class WigoExpense

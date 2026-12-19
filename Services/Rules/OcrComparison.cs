@@ -5,11 +5,13 @@ using System.Text.Json.Serialization;
 
 namespace Wigo.Services.Rules;
 
-/// <summary>Một file chứng từ trong <see cref="OcrData"/>: kết quả AI đọc (nếu bộ đệm có) theo SHA-256 do SERVER tính.</summary>
+/// <summary>Một file chứng từ trong <see cref="OcrData"/>: kết quả AI đọc (nếu bộ đệm có) theo SHA-256 do SERVER tính.
+/// Doc*: kết quả phân loại 'có phải chứng từ' (1w33), null nếu chưa kiểm.</summary>
 public record OcrFileEntry(string Sha256, string Kind, string? FileName, string? ModelKey, bool Found,
     decimal? Amount = null, string? Date = null, string? Vendor = null, string? InvoiceNumber = null, int? Confidence = null,
     decimal? Subtotal = null, decimal? DiscountAmount = null, string? DiscountNote = null,
-    decimal? AdjustmentsTotal = null);
+    decimal? AdjustmentsTotal = null,
+    string? DocKind = null, double? DocOther = null, double? DocEvidence = null, bool? DocSuspicious = null);
 
 /// <summary>Giá trị AI đọc, gộp từ các file (chứng từ hóa đơn trước, rồi chứng từ chuyển khoản; lấy giá trị không rỗng đầu tiên).</summary>
 public record OcrAiValues(decimal? Amount = null, string? Date = null, string? Vendor = null, string? InvoiceNumber = null,

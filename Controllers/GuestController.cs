@@ -21,10 +21,11 @@ public class GuestController : Controller
     private readonly IWigoUiService _ui;
     private readonly ICachedOcrService _ocr;
     private readonly IOcrModelCatalog _ocrCatalog;
+    private readonly IDocumentCheckService _docCheck;
 
-    public GuestController(ISubmitLinkService links, IWigoUiService ui, ICachedOcrService ocr, IOcrModelCatalog ocrCatalog)
+    public GuestController(ISubmitLinkService links, IWigoUiService ui, ICachedOcrService ocr, IOcrModelCatalog ocrCatalog, IDocumentCheckService docCheck)
     {
-        _links = links; _ui = ui; _ocr = ocr; _ocrCatalog = ocrCatalog;
+        _links = links; _ui = ui; _ocr = ocr; _ocrCatalog = ocrCatalog; _docCheck = docCheck;
     }
 
     [HttpGet("g/{token}")]
@@ -103,7 +104,9 @@ public class GuestController : Controller
             var read = await _ocr.ExtractBatchAsync(okIndexes.Select(i => batch[i]).ToList(), HttpContext.RequestAborted);
             for (var k = 0; k < okIndexes.Count; k++) results[okIndexes[k]] = read[k] with { FileIndex = okIndexes[k] };
         }
-        return Ok(new { success = true, items = results, dropped });
+        var previews = batch.Select((_, i) => Request.Form.Files.GetFile($"preview_{i}")).ToList();
+        var checks = await _docCheck.CheckBatchAsync(batch, previews, HttpContext.RequestAborted);
+        return Ok(new { success = true, items = results, dropped, checks = checks.Select(c => c == null ? null : new { kind = c.Kind, pOther = c.POther, pEvidence = c.PEvidence, suspicious = c.Suspicious }) });
     }
 
     /// <summary>Đọc ảnh mã QR tài khoản ngân hàng (VietQR) để điền sẵn ngân hàng, số tài khoản, tên chủ tài khoản.</summary>

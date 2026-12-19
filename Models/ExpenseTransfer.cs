@@ -35,4 +35,10 @@ public class ExpenseTransfer
 
     [StringLength(100)]
     public string? OcrModelKey { get; set; }
+
+    /// <summary>Phân loại "có phải chứng từ" của file (1w33): receipt | bank_transfer | other; null nếu chưa kiểm.</summary>
+    [MaxLength(20)] public string? DocKind { get; set; }
+    public double? DocOther { get; set; }
+    public double? DocEvidence { get; set; }
+    public bool? DocSuspicious { get; set; }
 }

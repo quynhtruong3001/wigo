@@ -136,6 +136,32 @@ public static class AnomalyRules
                 flags.Add(new("items_mismatch", "Tổng món không khớp", Pre(i) + string.Join(" ", findings.Select(f => f.Message)), "medium"));
         }
 
+        // 2e. File có thể không phải chứng từ (1w33): AI phân loại ảnh là "khác" hoặc không giống bằng chứng thanh toán. Chỉ cảnh báo.
+        var suspicious = new List<(string? Sha, string? Name, string? Kind, double? Other, double? Evidence)>();
+        if (target.Ocr?.Files != null)
+            suspicious.AddRange(target.Ocr.Files.Where(f => f != null && f.DocSuspicious == true)
+                .Select(f => ((string?)f.Sha256, f.FileName, f.DocKind, f.DocOther, f.DocEvidence)));
+        for (var i = 0; i < target.Invoices.Count; i++)
+            if (target.Invoices[i].Ocr?.Files != null)
+                suspicious.AddRange(target.Invoices[i].Ocr!.Files.Where(f => f != null && f.DocSuspicious == true)
+                    .Select(f => ((string?)f.Sha256, f.FileName, f.DocKind, f.DocOther, f.DocEvidence)));
+        suspicious.AddRange(target.Transfers.Where(t => t.DocSuspicious == true)
+            .Select(t => (t.FileSha256, t.FileName, t.DocKind, t.DocOther, t.DocEvidence)));
+        var suspiciousFiles = suspicious.DistinctBy(x => x.Sha?.ToLowerInvariant() ?? x.Name ?? "").ToList();
+        if (suspiciousFiles.Count > 0)
+        {
+            static string DocLabel(string? kind) => kind switch
+            {
+                "receipt" => "hóa đơn",
+                "bank_transfer" => "ảnh chuyển khoản",
+                _ => "ảnh khác",
+            };
+            var reason = string.Join("; ", suspiciousFiles.Select(f =>
+                    $"“{f.Name ?? "file"}”: AI xếp loại {DocLabel(f.Kind)} (khả năng là ảnh khác {(f.Other ?? 0).ToString("P0", Vi)}, khả năng là bằng chứng thanh toán {(f.Evidence ?? 0).ToString("P0", Vi)})"))
+                + ". Người duyệt nên mở file để kiểm tra.";
+            flags.Add(new("not_document", "Có thể không phải chứng từ", reason, "medium"));
+        }
+
         if (!target.IsIncome)
         {
             var category = project.Categories.FirstOrDefault(c => string.Equals(c.Name, target.Category, StringComparison.OrdinalIgnoreCase));

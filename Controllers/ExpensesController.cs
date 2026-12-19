@@ -22,13 +22,15 @@ public class ExpensesController : Controller
     private readonly IProjectAccessService _access;
     private readonly IOcrModelCatalog _ocrCatalog;
     private readonly IProjectInviteService _invites;
+    private readonly IDocumentCheckService _docCheck;
 
     /// <summary>Giới hạn request quét OCR (tổng) và từng file; ảnh đã được trình duyệt thu nhỏ nên thường chỉ vài trăm KB mỗi ảnh.</summary>
     public const int MaxOcrRequestBytes = 40_000_000;
     public const long MaxOcrFileBytes = 10 * 1024 * 1024;
 
-    public ExpensesController(IExpenseService expenseService, ICachedOcrService ocr, IExpenseDraftService drafts, IWigoUiService ui, UserManager<User> userManager, IProjectAccessService access, IOcrModelCatalog ocrCatalog, IProjectInviteService invites)
+    public ExpensesController(IExpenseService expenseService, ICachedOcrService ocr, IExpenseDraftService drafts, IWigoUiService ui, UserManager<User> userManager, IProjectAccessService access, IOcrModelCatalog ocrCatalog, IProjectInviteService invites, IDocumentCheckService docCheck)
     {
+        _docCheck = docCheck;
         _invites = invites;
         _ocrCatalog = ocrCatalog;
         _expenseService = expenseService;
@@ -522,6 +524,8 @@ public class ExpensesController : Controller
             var read = await _ocr.ExtractBatchAsync(okIndexes.Select(i => batch[i]).ToList(), HttpContext.RequestAborted);
             for (var k = 0; k < okIndexes.Count; k++) results[okIndexes[k]] = read[k] with { FileIndex = okIndexes[k] };
         }
-        return Ok(new { success = true, items = results, dropped });
+        var previews = batch.Select((_, i) => Request.Form.Files.GetFile($"preview_{i}")).ToList();
+        var checks = await _docCheck.CheckBatchAsync(batch, previews, HttpContext.RequestAborted);
+        return Ok(new { success = true, items = results, dropped, checks = checks.Select(c => c == null ? null : new { kind = c.Kind, pOther = c.POther, pEvidence = c.PEvidence, suspicious = c.Suspicious }) });
     }
 }

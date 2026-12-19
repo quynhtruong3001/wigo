@@ -35,6 +35,7 @@ public class WigoDbContext : IdentityDbContext<User>
     public DbSet<ExpenseTransfer> ExpenseTransfers { get; set; } = null!;
     public DbSet<ExpenseDraft> ExpenseDrafts { get; set; } = null!;
     public DbSet<OcrCacheEntry> OcrCacheEntries { get; set; } = null!;
+    public DbSet<DocumentCheck> DocumentChecks { get; set; } = null!;
     public DbSet<EvidenceRedaction> EvidenceRedactions { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -42,6 +43,7 @@ public class WigoDbContext : IdentityDbContext<User>
         base.OnModelCreating(modelBuilder);
         modelBuilder.Entity<AppSetting>().ToTable("AppSettings");
         modelBuilder.Entity<OcrCacheEntry>().HasIndex(c => new { c.ImageSha256, c.ModelKey }).IsUnique();
+        modelBuilder.Entity<DocumentCheck>().HasIndex(c => new { c.FileSha256, c.ModelId }).IsUnique();
         modelBuilder.Entity<ExpenseDraft>().HasIndex(d => new { d.UserId, d.UpdatedAt });
         modelBuilder.Entity<ExpenseDraft>().HasOne(d => d.Project).WithMany()
             .HasForeignKey(d => d.ProjectId).OnDelete(DeleteBehavior.Cascade);

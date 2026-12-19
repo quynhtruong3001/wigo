@@ -245,10 +245,45 @@
         promise.then(function () { inflight.delete(promise); refreshButton(); }, function () { inflight.delete(promise); });
         return promise;
     }
+    // Tải pdf.js một lần (giống wigo-redact.js) để render trang 1 của PDF thành ảnh JPEG cho máy chủ phân loại.
+    var pdfjsPromise = null;
+    function pdfJs() {
+        if (!pdfjsPromise) {
+            pdfjsPromise = import('/lib/pdfjs/pdf.min.mjs').then(function (pdfjs) {
+                pdfjs.GlobalWorkerOptions.workerSrc = '/lib/pdfjs/pdf.worker.min.mjs';
+                return pdfjs;
+            });
+        }
+        return pdfjsPromise;
+    }
+    async function pdfPreview(file) {
+        var doc = null;
+        try {
+            var pdfjs = await pdfJs();
+            var buf = await file.arrayBuffer();
+            doc = await pdfjs.getDocument({ data: buf, isEvalSupported: false }).promise;
+            var page = await doc.getPage(1);
+            var base = page.getViewport({ scale: 1 });
+            var viewport = page.getViewport({ scale: Math.min(2, 1536 / Math.max(base.width, base.height)) }); // Jev nhận cạnh dài ≤ 1536 px
+            var canvas = document.createElement('canvas');
+            canvas.width = Math.ceil(viewport.width);
+            canvas.height = Math.ceil(viewport.height);
+            var ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            await page.render({ canvas: canvas, canvasContext: ctx, viewport: viewport }).promise;
+            var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', 0.85); });
+            return blob || null;
+        } catch (e) {
+            return null;
+        } finally {
+            if (doc) { try { await doc.destroy(); } catch (e) { /* bỏ qua */ } }
+        }
+    }
     function runOcr(items) {
         items = items.filter(function (it) { return !it.removed; });
         if (!items.length) return Promise.resolve();
-        var jobs = items.map(function (it) { it.state = 'reading'; it.msg = ''; it.token = ++tokenSeq; renderState(it); return { it: it, token: it.token }; });
+        var jobs = items.map(function (it) { it.state = 'reading'; it.msg = ''; it.docCheck = null; it.token = ++tokenSeq; renderState(it); return { it: it, token: it.token }; });
         refreshButton();
         var chunks = [], cur = [], size = 0;
         jobs.forEach(function (j) {
@@ -265,7 +300,13 @@
         var res = null, data = null, results = null, failMsg = '';
         try {
             var body = new FormData();
-            chunk.forEach(function (j) { body.append('files', j.it.file); });
+            for (var k = 0; k < chunk.length; k++) {
+                body.append('files', chunk[k].it.file);
+                if (isPdf(chunk[k].it.file)) {
+                    var pv = await pdfPreview(chunk[k].it.file);
+                    if (pv) body.append('preview_' + k, pv, 'preview-' + k + '.jpg');
+                }
+            }
             body.append('__RequestVerificationToken', csrf());
             res = await fetch(URLS.ocr, { method: 'POST', body: body });
             try { data = await res.json(); } catch (je) { data = null; }
@@ -274,18 +315,23 @@
                 : (data && data.message) || 'Chưa đọc được chứng từ, vui lòng nhập thủ công.';
         } catch (e) { failMsg = 'Lỗi kết nối khi đọc chứng từ, bấm “Đọc lại” hoặc nhập thủ công.'; }
         if (failMsg) toast('Chưa đọc được chứng từ', failMsg);
+        var checks = data && Array.isArray(data.checks) ? data.checks : null;
         chunk.forEach(function (j, i) {
             if (j.it.token !== j.token || j.it.removed) return; // thẻ đã xóa / đổi ảnh / đọc lại trong lúc chờ: bỏ kết quả cũ
-            applyOcr(j.it, results ? results[i] : null, failMsg);
+            applyOcr(j.it, results ? results[i] : null, failMsg, checks ? checks[i] : null);
         });
+        if (checks && checks.some(function (c) { return c && c.suspicious; })) {
+            toast('Có file có thể không phải chứng từ', 'Xem dòng cảnh báo màu vàng dưới file. Bạn vẫn gửi được.', 'warning');
+        }
         refreshButton();
         refreshTotals();
         if (autosaveOn) scheduleSave();
     }
-    function applyOcr(it, r, failMsg) {
+    function applyOcr(it, r, failMsg, check) {
         var ok = !!(r && r.success && !r.isFallback);
         it.state = ok ? 'done' : 'error';
         it.msg = ok ? '' : failMsg || (r && r.message) || 'Chưa đọc được tự động, hãy nhập tay.';
+        it.docCheck = check || null;
         if (it.kind === 'invoice') applyCardOcr(it, ok ? r : {}, ok);
         else {
             it.amount = ok && r.totalAmount ? Number(r.totalAmount) : null;
@@ -372,6 +418,23 @@
     function cardVal(card, key) { var i = cardInput(card, key); return i ? i.value.trim() : ''; }
     function cardAmount(card) { return parseMoney(cardVal(card, 'amount')); }
 
+    function renderDocWarn(it, host) {
+        var el = it.el.querySelector('[data-docwarn]');
+        var dc = it.docCheck;
+        if (dc && dc.suspicious) {
+            if (!el) {
+                el = document.createElement('p');
+                el.setAttribute('data-docwarn', '');
+                el.className = 'mt-1 text-[11px] leading-5 text-warning [overflow-wrap:anywhere]';
+                host.appendChild(el);
+            }
+            var pct = (dc.pOther || 0) >= 0.5 ? Math.round((dc.pOther || 0) * 100) + '%' : '';
+            el.textContent = 'Ảnh này có vẻ không phải hóa đơn hay ảnh chuyển khoản' + (pct ? ' (khả năng là ảnh khác ' + pct + ')' : '') + '. Hãy kiểm tra lại file; bạn vẫn gửi được, người duyệt sẽ thấy cảnh báo này.';
+        } else if (el) {
+            el.remove();
+        }
+    }
+
     function renderState(it) {
         if (!it.el) return;
         var st = it.state, el = it.el;
@@ -382,6 +445,7 @@
             else line.textContent = (it.amount ? money(it.amount) : 'Không thấy số tiền') + (it.date ? ' · ' + it.date : '');
             line.className = 'mt-0.5 text-[11px] ' + (st === 'error' ? 'text-warning' : 'text-muted-foreground');
             el.querySelector('[data-act=reread]').disabled = st === 'reading';
+            renderDocWarn(it, line.parentElement);
             return;
         }
         var badge = el.querySelector('[data-status]');
@@ -394,6 +458,7 @@
         msg.textContent = it.msg || ''; msg.classList.toggle('hidden', !it.msg);
         el.querySelector('[data-act=reread]').disabled = st === 'reading';
         el.querySelectorAll('input[data-cf]').forEach(function (i) { i.disabled = st === 'reading'; });
+        renderDocWarn(it, msg.parentElement);
         icons();
     }
 

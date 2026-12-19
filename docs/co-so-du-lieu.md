@@ -215,7 +215,7 @@ Hóa đơn của một giao dịch (1w23). FK `ExpenseId` tới `Expenses` (casc
 
 ### ExpenseTransfers (`ExpenseTransfer`)
 
-Ảnh chuyển khoản của một giao dịch (1w23). FK `ExpenseId` (cascade), index `(ExpenseId, SortOrder)`. Cột: `Id`, `ExpenseId`, `SortOrder`, `FileUrl` (nvarchar(200), bắt buộc), `FileSha256` (64), `FileName` (260), `Amount` (decimal(18,2), số tiền AI đọc từ bộ đệm OCR, null nếu chưa có), `TransferDate` (datetime2, ngày chuyển khoản AI đọc), `OcrModelKey` (100). Không gọi AI lúc nộp: chỉ tra `OcrCacheEntries`.
+Ảnh chuyển khoản của một giao dịch (1w23). FK `ExpenseId` (cascade), index `(ExpenseId, SortOrder)`. Cột: `Id`, `ExpenseId`, `SortOrder`, `FileUrl` (nvarchar(200), bắt buộc), `FileSha256` (64), `FileName` (260), `Amount` (decimal(18,2), số tiền AI đọc từ bộ đệm OCR, null nếu chưa có), `TransferDate` (datetime2, ngày chuyển khoản AI đọc), `OcrModelKey` (100), `DocKind` (20), `DocOther`, `DocEvidence` (float), `DocSuspicious` (bit): kết quả phân loại "có phải chứng từ" (1w33) chép từ `DocumentChecks` lúc nộp, null nếu chưa kiểm. Không gọi AI lúc nộp: chỉ tra `OcrCacheEntries`.
 
 ### BudgetCategories (`BudgetCategory`)
 
@@ -352,6 +352,10 @@ Giao dịch đang nhập dở của thành viên (xem [luong-nghiep-vu.md](luong
 
 Giới hạn: 10 nháp mỗi người, 60 MB ảnh mỗi nháp, xóa sau 60 ngày kể từ `UpdatedAt` (hằng số ở `ExpenseDraftService`). Xóa dự án xóa dòng nháp; thư mục ảnh mồ côi được dọn ở lần `CleanupAsync` sau.
 
+### DocumentChecks (`DocumentCheck`)
+
+Kết quả phân loại "có phải chứng từ" của file tải lên form nộp (1w33), theo SHA-256 của FILE GỐC (PDF: phân loại ảnh trang 1 do trình duyệt gửi). Cột: `Id`, `FileSha256` (64), `ModelId` (100, vd `typesafe/jev-1.16`), `Kind` (20: `receipt` / `bank_transfer` / `other`), `POther`, `PEvidence` (float), `Suspicious` (bit, theo ngưỡng lúc kiểm), `CreatedAt`. Index duy nhất `(FileSha256, ModelId)`; đọc lại thì tính lại `Suspicious` theo ngưỡng hiện hành. Lúc nộp, kết quả được chép vào `OcrData.files[].doc*` (hóa đơn) và cột `Doc*` của `ExpenseTransfers`.
+
 ### OcrCacheEntries (`OcrCacheEntry`)
 
 Bộ nhớ đệm kết quả OCR thành công cho form nộp giao dịch (xem [kien-truc.md](kien-truc.md#tích-hợp-ai)): `Id`, `ImageSha256` (64), `ModelKey` (100), `ResultJson` (nvarchar(max), `OcrExtractionResult` dạng JSON), `CreatedAt` (UTC). Không có FK. Phòng thử OCR không dùng bảng này.
@@ -379,6 +383,7 @@ Index khai báo trong `WigoDbContext` (ngoài index FK mặc định của EF):
 | `ProjectMembers` | `(ProjectId, Email)` (unique, lọc `Email IS NOT NULL`), `(ProjectId, UserId)` (unique, lọc `UserId IS NOT NULL`), `UserId` |
 | `ExpenseDrafts` | `(UserId, UpdatedAt)` |
 | `OcrCacheEntries` | `(ImageSha256, ModelKey)` (unique) |
+| `DocumentChecks` | `(FileSha256, ModelId)` (unique) |
 | `Expenses` | `(ProjectId, DateTo)` (thay index `ProjectId` mặc định của EF) |
 | `ExpenseInvoices`, `ExpenseTransfers` | `(ExpenseId, SortOrder)` |
 | `AuditLogs` | `(ProjectId, CreatedAt)`, `ExpenseId` |

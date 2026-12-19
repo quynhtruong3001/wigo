@@ -23,6 +23,9 @@ Mọi khóa được đọc qua `IConfiguration` (file `appsettings*.json`, bi�
 | `RouterAi:JsonMode` | `RouterAiService` | `true` | Thêm `response_format: json_object` vào yêu cầu OCR. Đặt `false` nếu nhà cung cấp không hỗ trợ tham số này. |
 | `RouterAi:OcrPerMinute` | `Program.cs` | `10` | Số lần gọi `ExtractOcr` / `ExtractOcrBatch` tối đa mỗi phút cho mỗi tài khoản (cửa sổ cố định 1 phút); vượt quá trả HTTP 429. |
 | `RouterAi:RedactSuggestPerMinute` | `Program.cs` | `40` | Số lần gọi `RedactionSuggest` (gợi ý vùng che bằng AI, mỗi trang một lần) tối đa mỗi phút cho mỗi tài khoản (1w31). |
+| `RouterAi:DocumentCheck:Enabled` | `DocumentCheckService` | `true` | Bật kiểm tra "có phải chứng từ" khi đọc OCR ở form nộp (1w33). Cần nhà cung cấp có khóa; thiếu thì bỏ qua lặng lẽ. |
+| `RouterAi:DocumentCheck:Model` / `:Provider` | `DocumentCheckService` | `typesafe/jev-1.16` / `openrouter` | Model "decisions" và tên nhà cung cấp trong `RouterAi:Providers` (gọi `{BaseUrl}/decisions`, luôn gửi `provider: { zdr: true, data_collection: "deny" }`). |
+| `RouterAi:DocumentCheck:OtherThreshold` / `:EvidenceThreshold` | `DocumentCheckService` | `0.5` / `0.2` | Cảnh báo khi loại là `other`, hoặc xác suất "ảnh khác" ≥ ngưỡng 1, hoặc xác suất "bằng chứng thanh toán" < ngưỡng 2. |
 | `RouterAi:Providers:<tên>:BaseUrl` | `OcrModelCatalog` | Bắt buộc cho provider | URL API tương thích OpenAI, bỏ khoảng trắng và dấu `/` cuối. Tên provider không phân biệt hoa thường. |
 | `RouterAi:Providers:<tên>:ApiKey` | `OcrModelCatalog` | Trống | Chuẩn hóa giống khóa cũ; trống hoặc `YOUR_ROUTER_AI_API_KEY` thì chuyển sang nhập thủ công. |
 | `RouterAi:Providers:<tên>:JsonMode` | `OcrModelCatalog` | `true` | Mặc định gửi `response_format: json_object` cho model thuộc provider. |
