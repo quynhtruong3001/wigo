@@ -23,6 +23,9 @@ public class User : IdentityUser
     /// </summary>
     public bool IsDemo { get; set; }
 
+    /// <summary>1w39: thời điểm người dùng xem xong hoặc bỏ qua tour chào mừng (null = chưa xem, tour tự mở ở trang tiếp theo). reset-demo đặt lại về null cho tài khoản demo.</summary>
+    public DateTime? TourSeenAt { get; set; }
+
     [Required]
     [EmailAddress]
     public override string? Email { get; set; } = string.Empty;

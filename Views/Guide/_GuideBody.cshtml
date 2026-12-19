@@ -1,0 +1,16 @@
+@model Wigo.ViewModels.GuidePageVm
+<div class="flex flex-col justify-between gap-4 border-b border-primary/10 pb-6 lg:flex-row lg:items-end">
+    <div class="max-w-3xl">
+        <h1 class="text-balance text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink sm:text-[34px]">Hướng dẫn sử dụng</h1>
+        <p class="mt-2 max-w-2xl text-[13px] leading-5 text-muted-foreground">Chọn một tính năng, WIGO sẽ dẫn bạn đi qua từng bước ngay trên màn hình thật: làm tối nền, khoanh vùng phần cần xem và chú thích. Tour chỉ chuyển trang và khoanh vùng, không gửi hay thay đổi dữ liệu của bạn. Nhấn Esc hoặc "Bỏ qua" để dừng bất kỳ lúc nào.</p>
+    </div>
+    <div class="flex shrink-0 flex-wrap items-center gap-2">
+        @if (Model.Projects.Count > 1)
+        {
+            <label class="sr-only" for="guideProject">Dự án để xem hướng dẫn</label>
+            <select id="guideProject" class="h-10 max-w-[260px] rounded-xl border border-input bg-card px-3 text-sm"></select>
+        }
+        <button type="button" id="guideWelcome" class="btn btn-outline"><i data-lucide="sparkles"></i> Xem lại tour chào mừng</button>
+    </div>
+</div>
+<div id="guideList" data-tour="guide-list"></div>

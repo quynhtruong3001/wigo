@@ -5,7 +5,7 @@
 @{
     const string selectClass = "h-11 w-full rounded-xl border border-input bg-card/90 px-3.5 text-sm text-brand-ink shadow-[0_3px_12px_rgb(55_27_92/3%)] outline-none transition-all focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15";
 }
-<div class="mt-6 rounded-2xl border border-primary/12 bg-brand-lavender/40 p-4 sm:p-5" id="memberRefund" data-qr-url="@Url.Action("ReadRefundQr", "Expenses")">
+<div class="mt-6 rounded-2xl border border-primary/12 bg-brand-lavender/40 p-4 sm:p-5" id="memberRefund" data-tour="refund-choice" data-qr-url="@Url.Action("ReadRefundQr", "Expenses")">
     <div class="flex items-start gap-3"><span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><i data-lucide="wallet"></i></span><div><h3 class="text-sm font-semibold text-brand-ink">Nguồn tiền chi</h3><p class="mt-1 text-[11px] leading-5 text-muted-foreground">Chọn đúng để người duyệt biết có cần hoàn tiền cho bạn không.</p></div></div>
     <div class="mt-4 grid gap-3 sm:grid-cols-2">
         <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-input bg-card/90 p-3 has-[:checked]:border-primary has-[:checked]:bg-secondary">

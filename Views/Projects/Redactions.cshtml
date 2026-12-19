@@ -44,7 +44,7 @@
     </div>
 </div>
 
-<div class="mt-5 flex flex-wrap gap-2">
+<div data-tour="redact-filters" class="mt-5 flex flex-wrap gap-2">
     @foreach (var f in filters)
     {
         <a href="@Url.Action("Redactions", "Projects", new { id = p.Id, filter = f.Value })" class="@Chip(Model.Filter == f.Value)">@f.Label@(f.Count != null ? $" ({f.Count})" : "")</a>
@@ -53,7 +53,7 @@
 
 @if (Model.Filter == "pending" && Model.Rows.Any(r => r.Status == RedactionStatus.Pending))
 {
-    <form id="bulkNotNeededForm" method="post" action="@Url.Action("RedactionBulkNotNeeded", "Projects", new { id = p.Id })" class="mt-4 flex flex-wrap items-center gap-3">
+    <form data-tour="redact-bulk" id="bulkNotNeededForm" method="post" action="@Url.Action("RedactionBulkNotNeeded", "Projects", new { id = p.Id })" class="mt-4 flex flex-wrap items-center gap-3">
         @Html.AntiForgeryToken()
         <label class="flex items-center gap-2 text-xs font-semibold text-brand-ink"><input type="checkbox" id="bulkAll" class="size-4" onchange="document.querySelectorAll('.bulk-rid').forEach(c => c.checked = this.checked)" /> Chọn tất cả</label>
         <button type="submit" class="btn btn-outline btn-sm"><i data-lucide="check-check"></i> Đánh dấu "Không cần che" cho các dòng đã chọn</button>
@@ -62,7 +62,7 @@
 }
 
 <div class="mt-4 overflow-hidden rounded-lg border bg-card">
-    <div class="ui-table-wrap">
+    <div data-tour="redact-list" class="ui-table-wrap">
         <table class="ui-table">
             <thead class="bg-[#faf9f7]">
                 <tr class="hover:bg-[#faf9f7]">

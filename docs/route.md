@@ -162,6 +162,16 @@ Controller đặt `[Authorize(Roles = "FinanceLead,Admin")]`. Nhóm này là b�
 | `ExportExcel` | GET | `/Reports/ExportExcel?projectId=&status=&type=` | FinanceLead, Admin (có quyền với dự án; thiếu `projectId` chỉ Admin) | Bảng kê Excel; `status` là `ExpenseStatus` (1 đến 4), `type` là `thu` hoặc `chi`. |
 | `ExportPdf` | GET | `/Reports/ExportPdf?projectId=` | FinanceLead, Admin (có quyền với dự án; thiếu `projectId` chỉ Admin) | Sao kê PDF của dự án, gồm mọi trạng thái. |
 
+## GuideController (1w39)
+
+Controller đặt `[Authorize]`: mọi tài khoản đã đăng nhập. Tour nào chạy được do `wigo-tour.js` quyết định theo ngữ cảnh; mỗi trang mà tour mở vẫn tự kiểm quyền. Xem [kien-truc.md](kien-truc.md#wigo-tourjs-và-tour-hướng-dẫn-1w39).
+
+| Action | Method | URL | Truy cập | Mục đích |
+|---|---|---|---|---|
+| `Index` | GET | `/Guide` | Đã đăng nhập | Trang "Hướng dẫn": thẻ tour theo vai trò, nút "Xem lại tour chào mừng". Layout theo vai trò: quản lý dùng `_DashboardLayout`, thành viên / nhà tài trợ dùng `_Layout` với `_MemberHeader` / `_SponsorHeader`. |
+| `Context` | GET | `/Guide/Context` | Đã đăng nhập | JSON `{ systemRoles, welcomeTour, projects[{ id, name, role, expenseId, refundExpenseId, guestToken }] }`: ngữ cảnh để engine chọn dự án và id mẫu khi tour bắt đầu ở trang khác (tự mở lần đầu). Chỉ dự án người dùng có vai trò. |
+| `Seen` | POST | `/Guide/Seen` | Đã đăng nhập + antiforgery | Đặt `AspNetUsers.TourSeenAt` = hiện tại nếu đang null; trả `{ ok: true }`. Gọi khi xong hoặc bỏ qua tour chào mừng. |
+
 ## UsersController
 
 Controller đặt `[Authorize(Roles = "Admin,SuperAdmin")]`; quy tắc chi tiết (Admin không thao tác lên Admin/SuperAdmin, không tự thao tác, luôn còn một SuperAdmin) ở `UserAdminService`, xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#quản-lý-người-dùng-users). Mọi POST kiểm token chống CSRF.

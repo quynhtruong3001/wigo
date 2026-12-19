@@ -18,7 +18,7 @@
     <div role="alert" class="mt-5 rounded-lg bg-warning-soft p-4 text-sm text-warning">@error</div>
 }
 
-<section class="soft-card mt-6 p-5 sm:p-6">
+<section data-tour="ocr-default" class="soft-card mt-6 p-5 sm:p-6">
     <h2 class="text-lg font-semibold text-brand-ink">Model mặc định cho luồng nộp chứng từ</h2>
     @if (!string.IsNullOrEmpty(Model.DefaultModelKey) && !Model.IsDefaultModelValid)
     {
@@ -35,7 +35,7 @@
     </form>
 </section>
 
-<section class="soft-card mt-5 p-5 sm:p-6">
+<section data-tour="ocr-quick" class="soft-card mt-5 p-5 sm:p-6">
     <h2 class="text-lg font-semibold text-brand-ink">Thử nhanh một ảnh</h2>
     <p class="mt-2 text-sm text-muted-foreground">Không lưu file hoặc kết quả. Model có PdfInput=none sẽ trả kết quả nhập thủ công cho PDF. Trần mỗi lần thử: $@Model.CostCapUsd.ToString("0.######").</p>
     <form id="quickForm" asp-action="QuickTest" method="post" enctype="multipart/form-data" class="mt-4 space-y-4">

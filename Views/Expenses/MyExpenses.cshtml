@@ -10,7 +10,7 @@
     <div class="mx-auto max-w-xl px-4 py-6 sm:py-10">
         <section class="soft-card p-5 sm:p-7">
             <div><p class="text-xs font-semibold tracking-[0.06em] text-primary uppercase">Theo dõi</p><h1 class="mt-2 text-3xl font-semibold tracking-[-0.05em] text-brand-ink">Giao dịch của tôi</h1><p class="mt-2 text-sm leading-6 text-muted-foreground">@Model.MemberName<br />Dự án <strong class="text-brand-ink">@Model.Project.Name</strong></p></div>
-            <div class="mt-6 rounded-2xl bg-secondary/70 p-4 text-sm leading-6 text-secondary-foreground">@expenses.Count giao dịch · @expenses.Count(e => e.Status == ExpenseStatus.Recorded) đã ghi nhận · @expenses.Count(e => e.Status == ExpenseStatus.Pending) chờ duyệt · @expenses.Count(e => e.Status == ExpenseStatus.NeedsMore) cần bổ sung</div>
+            <div data-tour="my-summary" class="mt-6 rounded-2xl bg-secondary/70 p-4 text-sm leading-6 text-secondary-foreground">@expenses.Count giao dịch · @expenses.Count(e => e.Status == ExpenseStatus.Recorded) đã ghi nhận · @expenses.Count(e => e.Status == ExpenseStatus.Pending) chờ duyệt · @expenses.Count(e => e.Status == ExpenseStatus.NeedsMore) cần bổ sung</div>
             @if (Model.Drafts.Count > 0)
             {
                 <div class="mt-5">
@@ -35,7 +35,7 @@
                     </div>
                 </div>
             }
-            <div class="mt-5 space-y-3">
+            <div data-tour="my-list" class="mt-5 space-y-3">
                 @foreach (var e in expenses)
                 {
                     <article class="lift-card rounded-2xl border border-primary/9 bg-card p-4 shadow-[0_10px_26px_rgb(55_27_92/5%)] @(e.Status == ExpenseStatus.NeedsMore ? "border-[#edcf91]" : "")">
@@ -57,7 +57,7 @@
                     </article>
                 }
             </div>
-            <a asp-action="Create" asp-route-projectId="@Model.Project.Id" class="btn btn-primary btn-lg mt-6 w-full"><i data-lucide="plus"></i> Nộp giao dịch mới</a>
+            <a asp-action="Create" asp-route-projectId="@Model.Project.Id" data-tour="my-new" class="btn btn-primary btn-lg mt-6 w-full"><i data-lucide="plus"></i> Nộp giao dịch mới</a>
             @if (Model.Project.PublicEnabled && Model.Project.PublicToken != null)
             {
                 <a href="@Url.Action("Project", "Portal", new { token = Model.Project.PublicToken })" class="mt-4 flex w-full items-center justify-between rounded-lg bg-brand-cream p-4 text-left"><span><strong class="block text-sm text-brand-ink">Xem cổng minh bạch</strong><span class="mt-1 block text-xs text-muted-foreground">Số liệu công khai của dự án</span></span><i data-lucide="eye" class="size-[18px] shrink-0 text-primary"></i></a>

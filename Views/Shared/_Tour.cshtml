@@ -1,0 +1,46 @@
+@inject Wigo.Services.IGuideService Guide
+@using Wigo.ViewModels
+@*
+    1w39: nạp engine tour hướng dẫn, MỘT chỗ duy nhất (được _Layout và _DashboardLayout gọi ở cuối <body>).
+      - Tài khoản đã đăng nhập: nạp driver.js + wigo-tours.js + wigo-tour.js; tự mở tour chào mừng nếu User.TourSeenAt == null
+        (chỉ ở các trang làm việc, không ở trang chủ, cổng công khai hay trang đăng nhập).
+      - Người ngoài (không tài khoản) ở form /g/{token}: nạp cùng bộ nhưng không có bước "đã xem" (không có tài khoản để lưu).
+    driver.js ghim đúng phiên bản trên jsDelivr kèm SRI. Đổi phiên bản thì phải tính lại hash:
+      curl -sL <url> | openssl dgst -sha384 -binary | openssl base64 -A
+*@
+@{
+    var authed = User.Identity?.IsAuthenticated == true;
+    var guest = !authed && ViewData["Guest"] is WigoGuestLinkVm;
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var autoPages = new[] { "Projects", "Expenses", "Sponsor", "SponsorAdmin", "Reports", "Users", "OcrLab", "Guide" };
+    string? autoStart = null;
+    if (authed && autoPages.Contains(ctrl, StringComparer.OrdinalIgnoreCase) && await Guide.NeedsWelcomeAsync(User))
+    {
+        autoStart = "welcome-" + Wigo.Services.GuideService.WelcomeKind(User);
+    }
+    var uid = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
+}
+@if (authed || guest)
+{
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.14.0/dist/driver.css" integrity="sha384-BJfO5/tOobs3YQKlK7AV19ilZxd21Hf8EaBcHREEzsJqlntNPqPWP27BSUqHQ45G" crossorigin="anonymous" />
+    <link rel="stylesheet" href="~/css/wigo-tour.css" asp-append-version="true" />
+    <script src="https://cdn.jsdelivr.net/npm/driver.js@1.14.0/dist/driver.js.iife.js" integrity="sha384-0fSBYDd+zN+yo/szH/rAT0tN30dPGCDcfyS9XXEQtz/tXLMqBh/ewu0KDMlZQKjQ" crossorigin="anonymous"></script>
+    <script src="~/js/wigo-tours.js" asp-append-version="true"></script>
+    <script src="~/js/wigo-tour.js" asp-append-version="true"></script>
+    @if (authed)
+    {
+        <form id="wigoTourToken" hidden>@Html.AntiForgeryToken()</form>
+    }
+    <script>
+        if (window.WigoTour) {
+            WigoTour.init({
+                authenticated: @(authed ? "true" : "false"),
+                uid: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(uid)),
+                autoStart: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(autoStart)),
+                seenUrl: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Url.Action("Seen", "Guide"))),
+                contextUrl: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Url.Action("Context", "Guide"))),
+                guideUrl: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Url.Action("Index", "Guide")))
+            });
+        }
+    </script>
+}

@@ -39,7 +39,7 @@
     <div class="space-y-6">
         @if (e.Invoices.Count > 0)
         {
-            <section>
+            <section data-tour="invoices">
                 <div class="flex items-end justify-between gap-4"><div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Hóa đơn (@e.Invoices.Count)</h2><p class="mt-1 text-xs leading-5 text-muted-foreground">Ngày hóa đơn: @e.DateRangeText</p></div></div>
                 <div class="mt-4 space-y-4">
                     @foreach (var inv in e.Invoices)
@@ -161,7 +161,7 @@
         @if (e.Invoices.Count == 0)
         {
         @* Đối chiếu AI đọc / người nộp ghi: dữ liệu AI do server tra từ SHA-256 file đã nộp, không lấy từ trình duyệt. *@
-        <section>
+        <section data-tour="ai-compare">
             <div class="flex items-end justify-between gap-4"><div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Đối chiếu với AI</h2>
                 @if (ocr != null && ocr.HasAiResult)
                 {
@@ -214,11 +214,11 @@
         }
     </div>
 
-    <aside class="xl:sticky xl:top-36 xl:self-start">
+    <aside data-tour="decision-panel" class="xl:sticky xl:top-36 xl:self-start">
         <div class="soft-card p-5">
             <div class="flex items-start justify-between gap-3"><div><p class="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">Phê duyệt</p><h2 class="mt-2 text-lg font-semibold text-brand-ink">@(resolved ? "Giao dịch đã xử lý" : "Xử lý giao dịch")</h2></div><span class="grid h-10 w-10 place-items-center rounded-lg bg-secondary text-primary"><i data-lucide="clipboard-check"></i></span></div>
 
-            <div class="mt-5 rounded-lg border p-4 @(safe ? "border-[#bbdfd1] bg-success-soft" : "border-[#edcf91] bg-warning-soft")">
+            <div data-tour="anomaly-box" class="mt-5 rounded-lg border p-4 @(safe ? "border-[#bbdfd1] bg-success-soft" : "border-[#edcf91] bg-warning-soft")">
                 <div class="flex gap-2">
                     <i data-lucide="@(safe ? "shield-check" : "shield-alert")" class="mt-0.5 size-[17px] shrink-0 @(safe ? "text-success" : "text-warning")"></i>
                     <div class="min-w-0">
@@ -275,7 +275,7 @@
                     {
                         <div class="mt-5 flex items-start gap-3 rounded-lg border border-destructive/25 bg-danger-soft p-4 text-destructive"><i data-lucide="octagon-alert" class="mt-0.5 size-4 shrink-0"></i><p class="text-xs leading-5"><strong>Giao dịch đang bị giữ.</strong> Người nộp đã bị vô hiệu hóa trong dự án (@WigoMemberStatus.ReasonLabel(e.SubmitterDisabledReason)). Không thể duyệt cho tới khi mở lại người này ở trang Chia sẻ; vẫn có thể từ chối hoặc yêu cầu bổ sung.</p></div>
                     }
-                    <div class="mt-5 grid grid-cols-3 gap-2">
+                    <div data-tour="decision-buttons" class="mt-5 grid grid-cols-3 gap-2">
                         <button type="button" data-decision="approve" disabled="@e.SubmitterDisabled" class="@(e.SubmitterDisabled ? "cursor-not-allowed opacity-40" : "")"><i data-lucide="check"></i>Duyệt</button>
                         <button type="button" data-decision="more"><i data-lucide="upload"></i>Bổ sung</button>
                         <button type="button" data-decision="reject" data-danger="1"><i data-lucide="x"></i>Từ chối</button>
@@ -290,7 +290,7 @@
         @if (ViewData["Refund"] is Wigo.ViewModels.WigoRefund refund)
         {
             var today = Wigo.Helpers.WigoUi.NowLocal().ToString("yyyy-MM-dd");
-            <section class="soft-card mt-5 p-5" id="refund">
+            <section class="soft-card mt-5 p-5" id="refund" data-tour="refund-panel">
                 <div class="flex items-start justify-between gap-3">
                     <div>
                         <p class="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">@(refund.IsGuest ? "Người ngoài · nhận hoàn tiền" : "Thành viên ứng trước · cần hoàn")</p>

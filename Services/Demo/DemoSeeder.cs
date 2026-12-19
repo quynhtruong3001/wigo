@@ -386,6 +386,7 @@ public class DemoSeeder : IDemoSeeder
                 if (!reset.Succeeded)
                     throw new InvalidOperationException($"Không đặt lại được mật khẩu tài khoản demo {acc.Email ?? acc.Phone}: {string.Join("; ", reset.Errors.Select(e => e.Description))}");
                 user.IsDemo = true; user.MustChangePassword = false; user.FullName = acc.Name; user.LockoutEnabled = true;
+                user.TourSeenAt = null;   // 1w39: mỗi lần reset demo, tour chào mừng hiện lại ở lần đăng nhập đầu
                 await _users.UpdateAsync(user);
             }
             await _users.SetLockoutEndDateAsync(user, null);

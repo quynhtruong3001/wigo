@@ -145,6 +145,7 @@ builder.Services.AddScoped<IProjectAccessService, ProjectAccessService>();
 builder.Services.AddScoped<IProjectInviteService, ProjectInviteService>();
 builder.Services.AddScoped<ISubmitLinkService, SubmitLinkService>();
 builder.Services.AddScoped<IRefundService, RefundService>();
+builder.Services.AddScoped<IGuideService, GuideService>();   // 1w39: trang Hướng dẫn + tour
 builder.Services.AddScoped<ISponsorService, SponsorService>();
 builder.Services.AddScoped<IRedactionService, RedactionService>();
 builder.Services.AddScoped<IRedactionSuggestService, RedactionSuggestService>();

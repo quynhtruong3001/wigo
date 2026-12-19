@@ -74,6 +74,8 @@ public static class DemoReset
             await Wipe("Reports", db.Reports);
             await Wipe("Projects", db.Projects);
             await Wipe("DemoUsageCounters", db.DemoUsageCounters);
+            // 1w39: tour chào mừng hiện lại ở lần đăng nhập đầu của mỗi tài khoản demo (kể cả khi seed bỏ qua tài khoản vì thiếu Seed:DemoPassword).
+            deleted.Add(("Users.TourSeenAt (đặt lại)", await db.Users.Where(u => u.IsDemo).ExecuteUpdateAsync(s => s.SetProperty(u => u.TourSeenAt, (DateTime?)null))));
             db.ChangeTracker.Clear();
 
             summary = await services.GetRequiredService<IDemoSeeder>().SeedAsync();

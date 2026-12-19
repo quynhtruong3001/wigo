@@ -410,6 +410,7 @@ Cấu hình khác: `Projects.Organization` có default `Nhóm Nắng Ấm`, `Pro
 | `20261218181348_ProjectMembers1w1C` | 1w1 batch C: `ProjectMembers.UserId` (FK `AspNetUsers`, SET NULL) + hai unique index có lọc, `Email` thành nullable. Backfill: gắn `UserId` theo email; thêm dòng `submitter` (`AddedBy = "Tự động (1w1 đợt C)"`) cho mỗi cặp (dự án, tài khoản `Member`) đã có giao dịch (`Expenses.CreatedByUserId`). `Down` xóa các dòng backfill và dòng không có email. |
 | `20261219025744_Sponsors1w32` | 1w32: `LeadNotifications.TargetUserId` (+ index); bảng `SponsorSourceLinks`, `SponsorBenefits`, `SponsorContributions`, `SponsorQuestions`. Không có chuyển dữ liệu. |
 | `20261219052346_TransferParties1w25` | 1w25: thêm 6 cột nullable vào `ExpenseTransfers` (`SenderName/Account/Bank`, `ReceiverName/Account/Bank`). |
+| `20261219060002_GuideTour1w39` | 1w39: thêm `AspNetUsers.TourSeenAt` (datetime2, cho phép null): lúc người dùng xem xong hoặc bỏ qua tour chào mừng; null = tour tự mở ở trang làm việc kế tiếp. Không có chuyển dữ liệu (mọi tài khoản hiện có sẽ thấy tour chào mừng một lần). `reset-demo` đặt lại về null cho tài khoản demo. |
 | `20261219040836_DemoSeed1w36` | 1w36: thêm `AspNetUsers.IsDemo` (bool, mặc định 0); tạo `DemoUsageCounters` (`Id`, `UserId` (450), `Date` (date, ngày giờ Việt Nam), `AiCalls`, `Submissions`, `Files`, `Bytes` (bigint); unique `(UserId, Date)`): bộ đếm dùng trong ngày của tài khoản demo. Bỏ dữ liệu `HasData` khỏi model (dự án Id 1, giao dịch Id 1, token Id 1): migration CỐ Ý không có lệnh `DeleteData` / `InsertData`, nên database đã chạy (production) giữ nguyên ba dòng đó; database mới tạo từ migration cũ vẫn có chúng cho tới khi demo seed dọn (xem dưới). |
 
 Thêm migration mới và lệnh áp dụng thủ công xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#migration).
@@ -452,6 +453,10 @@ Script T-SQL độc lập, không được ứng dụng gọi. Nó dành cho vi�
 - Chạy lại được: mọi dòng mẫu được đánh dấu `SubmitterIp = 'seed-demo'` (giao dịch) hoặc `IpAddress = 'seed-demo'` (nhật ký) và bị xóa trước khi chèn lại. Script không tạo token theo dõi và không tạo `LeadNotifications`.
 
 Lưu ý `.gitignore` có dòng `*.sql` nhưng file này đã được commit từ trước, nên nó vẫn được theo dõi. File `.sql` mới thêm vào sẽ bị bỏ qua nếu không dùng `git add -f`.
+## Tour hướng dẫn (1w39)
+
+- `AspNetUsers.TourSeenAt` (datetime2, null): thời điểm người dùng xem xong hoặc bỏ qua tour chào mừng. Null thì `Views/Shared/_Tour.cshtml` tự mở tour chào mừng ở trang làm việc kế tiếp. Chỉ `POST /Guide/Seen` ghi cột này (đặt khi đang null); `DemoSeeder.EnsureAccountsAsync` đặt lại về null cho tài khoản demo mỗi lần `reset-demo`. Trạng thái tour đang chạy không lưu ở database mà ở `sessionStorage` của trình duyệt.
+
 ## Giới hạn tài khoản demo (1w36)
 
 - `AspNetUsers.IsDemo` (bool): tài khoản thuộc bộ demo, chịu các giới hạn ở [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#tài-khoản-demo-1w36).

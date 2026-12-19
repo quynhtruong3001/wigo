@@ -51,7 +51,7 @@
 <main class="app-canvas min-h-screen" id="stepSubmit">
     <partial name="_MemberHeader" model='"Bước 1 / 2"' />
     <div class="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-6 sm:px-5 lg:grid-cols-[300px_minmax(0,1fr)] lg:px-8 lg:py-10">
-        <aside class="lg:sticky lg:top-8 lg:self-start">
+        <aside data-tour="submit-aside" class="lg:sticky lg:top-8 lg:self-start">
             @if (isGuest)
             {
                 <span class="badge badge-outline rounded-md border-primary/15 bg-brand-lavender text-primary"><i data-lucide="link-2"></i> @guest!.Label</span>
@@ -86,7 +86,7 @@
             <div class="warm-gradient mt-3 flex items-start gap-3 rounded-2xl border border-brand-orange/15 px-4 py-3 text-[11px] leading-5 text-[#6b3a08]"><i data-lucide="lock-keyhole" class="mt-0.5 size-[15px] shrink-0"></i><p>Ảnh gốc chỉ người phụ trách xem. Bản công khai luôn che dữ liệu nhạy cảm.</p></div>
         </aside>
 
-        <section class="soft-card p-5 sm:p-7">
+        <section data-tour="submit-form" class="soft-card p-5 sm:p-7">
             <div class="border-b pb-5"><h2 class="text-xl font-semibold tracking-[-0.03em] text-brand-ink">Thông tin giao dịch</h2><div class="mt-4 grid grid-cols-2 rounded-xl bg-muted/70 p-1"><button type="button" id="tabChi" class="rounded-lg px-4 py-2.5 text-sm font-semibold transition bg-card text-primary shadow-sm" onclick="wigoMember.setType('chi')">Khoản chi</button><button type="button" id="tabThu" class="@(isGuest ? "hidden " : "")rounded-lg px-4 py-2.5 text-sm font-semibold transition text-muted-foreground" onclick="wigoMember.setType('thu')">Khoản thu</button></div></div>
             @if (isGuest)
             {
@@ -114,7 +114,7 @@
                 {
                     <p class="mt-2 text-xs text-muted-foreground">Model đọc chứng từ đang chọn chưa đọc được PDF: file PDF vẫn nộp được nhưng bạn cần nhập thông tin thủ công.</p>
                 }
-                <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                <div data-tour="submit-upload" class="mt-4 grid gap-4 sm:grid-cols-2">
                     @foreach (var (id, name, label, detail, instruction, icon, accept) in new[] {
                         ("transfer-upload", "TransferFiles", "Ảnh chuyển khoản", "Chọn nhiều ảnh cùng lúc", "Chụp màn hình biên lai, thấy rõ số tiền và thời gian.", "camera", "image/*"),
                         ("invoice-upload", "InvoiceFiles", "Hóa đơn / biên nhận", "Ảnh, PDF hoặc ảnh đơn TMĐT (mỗi file một hóa đơn)", "Chụp trọn tờ hóa đơn, từ tên cửa hàng đến dòng tổng tiền.", "file-image", "image/*,.pdf,application/pdf") })
@@ -199,7 +199,7 @@
                 </div>
             </section>
 
-            <section id="ocrPanel" class="min-w-0 lg:col-span-2">
+            <section data-tour="ocr-panel" id="ocrPanel" class="min-w-0 lg:col-span-2">
                 <div class="flex flex-wrap items-center justify-between gap-2"><div><h2 class="text-sm font-semibold text-brand-ink">Hóa đơn (<span id="invCount">0</span>)</h2><p class="mt-1 text-[11px] leading-5 text-muted-foreground">Mỗi file là một hóa đơn riêng, có kết quả đọc và ô thông tin riêng. Kiểm tra từng thẻ trước khi gửi.</p></div><div class="flex gap-2"><button type="button" id="addInvoiceBtn" class="btn btn-outline btn-sm"><i data-lucide="plus"></i> Thêm hóa đơn</button><button type="button" class="btn btn-ghost btn-sm" onclick="wigoMember.back()"><i data-lucide="rotate-ccw"></i> Quay lại</button></div></div>
                 <div class="mt-4 space-y-4" id="invoiceCards"></div>
                 <p id="invoiceEmpty" class="mt-4 hidden rounded-2xl border border-dashed border-primary/20 bg-white/60 p-4 text-xs leading-5 text-muted-foreground">Chưa có thẻ hóa đơn. Nếu chỉ có ảnh chuyển khoản, bạn nhập thông tin ở phần “Thông tin giao dịch” bên dưới.</p>
@@ -207,7 +207,7 @@
                 <div class="mt-3 grid gap-3 sm:grid-cols-2" id="transferList"></div>
             </section>
 
-            <section id="txCard" class="soft-card min-w-0 p-5 sm:p-6 lg:col-span-2">
+            <section data-tour="tx-card" id="txCard" class="soft-card min-w-0 p-5 sm:p-6 lg:col-span-2">
                 <div class="flex items-center justify-between border-b pb-4"><div><p class="text-[10px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Dữ liệu trích xuất</p><h2 class="mt-1 text-lg font-semibold text-brand-ink">Thông tin <span data-type-label>khoản chi</span></h2></div><span class="grid h-10 w-10 place-items-center rounded-2xl bg-secondary text-primary"><i data-lucide="sparkles"></i></span></div>
                 <div id="multiSummary" class="mt-5 hidden rounded-2xl border border-primary/12 bg-brand-lavender/40 p-4">
                     <div class="flex flex-wrap items-center justify-between gap-2"><p class="label">Tổng tiền giao dịch <span class="font-normal text-muted-foreground">(tổng các hóa đơn)</span></p><strong id="multiTotal" class="money text-lg text-brand-ink">0₫</strong></div>

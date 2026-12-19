@@ -24,19 +24,19 @@
         <button type="button" class="btn btn-outline btn-lg" onclick="document.getElementById('orgShareDialog').showModal()"><i data-lucide="link-2"></i> Hồ sơ công khai</button>
         @if (User.IsInRole("FinanceLead") || User.IsInRole("Admin") || User.IsInRole("SuperAdmin"))
         {
-            <button type="button" class="btn btn-primary btn-lg" onclick="document.getElementById('createProjectDialog').showModal()"><i data-lucide="plus"></i> Tạo dự án mới</button>
+            <button data-tour="create-project" type="button" class="btn btn-primary btn-lg" onclick="document.getElementById('createProjectDialog').showModal()"><i data-lucide="plus"></i> Tạo dự án mới</button>
         }
     </div>
 </div>
 
-<section class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+<section data-tour="org-metrics" class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
     <partial name="_Metric" model='new MetricCard($"Tài trợ đã nhận ({Model.UpdatedAt.Year})", WigoUi.Money(Model.Received), $"Từ {Model.FundingSourceCount} nguồn tài trợ")' />
     <partial name="_Metric" model='new MetricCard("Đã chi được duyệt", WigoUi.Money(Model.Spent), $"{Model.Recorded} khoản đã ghi nhận", "green")' />
     <partial name="_Metric" model='new MetricCard("Dự án đang chạy", $"{activeCount} dự án", $"{WigoUi.ShortMoney(unused)} chưa dùng")' />
     <partial name="_Metric" model='new MetricCard("Tỷ lệ đủ chứng từ", $"{Model.EvidenceCompletePercent}%", $"{Model.NeedsMore} khoản cần bổ sung", "orange")' />
 </section>
 
-<a href="@expensesHref" class="warm-gradient lift-card mt-5 flex w-full flex-col justify-between gap-3 rounded-2xl border border-brand-orange/20 px-5 py-4 text-left sm:flex-row sm:items-center">
+<a href="@expensesHref" data-tour="pending-card" class="warm-gradient lift-card mt-5 flex w-full flex-col justify-between gap-3 rounded-2xl border border-brand-orange/20 px-5 py-4 text-left sm:flex-row sm:items-center">
     <div class="flex items-start gap-3"><span class="grid h-9 w-9 shrink-0 place-items-center rounded-md border border-[#ead8a7] bg-white text-warning"><i data-lucide="clock-3" class="size-[17px]"></i></span><div><div class="flex flex-wrap items-center gap-2"><p class="text-sm font-semibold text-[#5d3d08]">Giao dịch chờ xử lý</p><span class="badge badge-outline h-5 rounded border-[#e4c57b] bg-white text-[10px] text-warning">@Model.Pending khoản</span></div><p class="mt-1 text-xs text-warning">@Model.ProjectsWithPending dự án · lâu nhất @Model.OldestPendingDays ngày</p></div></div>
     <span class="flex items-center gap-2 text-xs font-semibold text-warning">Mở danh sách <i data-lucide="arrow-right" class="size-[15px]"></i></span>
 </a>
@@ -56,7 +56,7 @@
         </div>
     </div>
 
-    <div class="mt-4 hidden overflow-hidden rounded-lg border bg-card md:block" data-project-table>
+    <div data-tour="project-list" class="mt-4 hidden overflow-hidden rounded-lg border bg-card md:block" data-project-table>
         <div class="ui-table-wrap">
             <table class="ui-table">
                 <thead class="bg-[#f8f7f5]"><tr class="hover:bg-[#f8f7f5]"><th class="w-[30%] px-5 @th">Dự án</th><th class="@th">Trạng thái</th><th class="text-right @th">Ngân sách</th><th class="text-right @th">Đã chi</th><th class="text-center @th">Chờ duyệt</th><th class="@th">Công khai</th><th></th></tr></thead>
@@ -78,7 +78,7 @@
             </table>
         </div>
     </div>
-    <div class="mt-4 space-y-3 md:hidden" data-project-cards>
+    <div data-tour="project-list" class="mt-4 space-y-3 md:hidden" data-project-cards>
         @foreach (var project in projects.Where(p => !p.IsArchived))
         {
             <a asp-action="Details" asp-route-id="@project.Id" class="block w-full rounded-lg border bg-card p-4 text-left" data-project-row data-status="@project.Status" data-public="@(project.PublicEnabled ? 1 : 0)" data-pending="@project.UnresolvedCount"><div class="flex items-start justify-between gap-3"><div><strong class="text-sm text-brand-ink">@project.Name</strong><p class="mt-1 text-[11px] text-muted-foreground">@project.Period</p></div><partial name="_ProjectStatusBadge" model="project.Status" /></div><div class="mt-4 flex items-end justify-between border-t pt-3"><div><p class="text-[10px] text-muted-foreground uppercase">Đã chi / Ngân sách</p><p class="money mt-1 text-sm font-semibold">@WigoUi.Money(project.Spent) / @WigoUi.Money(project.Budget)</p></div><i data-lucide="chevron-right" class="size-[17px] text-muted-foreground"></i></div></a>

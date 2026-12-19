@@ -20,7 +20,7 @@
     <div class="flex shrink-0 flex-wrap gap-2"><a asp-controller="Reports" asp-action="ExportExcel" asp-route-projectId="@p.Id" class="btn btn-outline"><i data-lucide="download"></i> Xuất danh sách</a></div>
 </div>
 
-<div class="mt-6 flex flex-col gap-3 rounded-lg border bg-card p-3 lg:flex-row lg:items-center lg:justify-between">
+<div data-tour="ledger-filters" class="mt-6 flex flex-col gap-3 rounded-lg border bg-card p-3 lg:flex-row lg:items-center lg:justify-between">
     <div class="relative flex-1 lg:max-w-md"><i data-lucide="search" class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"></i><input id="expenseSearch" class="input pl-9" placeholder="Tìm mã, nội dung, người gửi, nguồn tài trợ..." autocomplete="off" /></div>
     <div class="flex flex-wrap gap-2">
         <div class="flex rounded-lg bg-muted/60 p-1">
@@ -39,7 +39,7 @@
 </div>
 
 <div class="mt-4 overflow-hidden rounded-lg border bg-card">
-    <div class="ui-table-wrap">
+    <div data-tour="ledger-table" class="ui-table-wrap">
         <table class="ui-table">
             <thead class="bg-[#faf9f7]"><tr class="hover:bg-[#faf9f7]"><th class="px-5 @th">Mã / Ngày</th><th class="@th">Giao dịch</th><th class="@th">Loại</th><th class="@th">Người gửi</th><th class="text-right @th">Số tiền</th><th class="@th">Chứng từ</th><th class="@th">Trạng thái</th><th></th></tr></thead>
             <tbody>

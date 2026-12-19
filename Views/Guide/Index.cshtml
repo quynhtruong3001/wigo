@@ -1,0 +1,98 @@
+@model Wigo.ViewModels.GuidePageVm
+@*
+    1w39: trang "Hướng dẫn" — tour theo vai trò. Kịch bản tour là dữ liệu ở wwwroot/js/wigo-tours.js; trang này chỉ vẽ thẻ và chạy
+    WigoTour.start(...) trên màn hình thật. Điều kiện chạy (vai trò hệ thống + vai trò dự án) tính ở WigoTour.eligibility từ ngữ cảnh
+    do GuideService cung cấp; tour không đủ điều kiện hiện mờ kèm lý do, không bị ẩn.
+*@
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Hướng dẫn";
+    var manager = User.IsInRole("FinanceLead") || User.IsInRole("Admin") || User.IsInRole("SuperAdmin");
+    var sponsorOnly = !manager && User.IsInRole("Sponsor") && !User.IsInRole("Member");
+    Layout = manager ? "_DashboardLayout" : "_Layout";
+    var ctxJson = JsonSerializer.Serialize(new { systemRoles = Model.SystemRoles, welcomeTour = Model.WelcomeTour, projects = Model.Projects.Select(p => new { p.Id, p.Name, p.Role, p.ExpenseId, p.RefundExpenseId, p.GuestToken }) },
+        new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }).Replace("<", "\\u003c");
+}
+@if (!manager)
+{
+    <main class="app-canvas min-h-screen">
+        @if (sponsorOnly)
+        {
+            <partial name="_SponsorHeader" model="(string?)null" />
+        }
+        else
+        {
+            <partial name="_MemberHeader" model="(string?)null" />
+        }
+        <div class="mx-auto max-w-5xl px-4 py-6 sm:px-5 sm:py-10 lg:px-8">
+            <partial name="_GuideBody" model="Model" />
+        </div>
+    </main>
+}
+else
+{
+    <partial name="_GuideBody" model="Model" />
+}
+<script type="application/json" id="guideCtx">@Html.Raw(ctxJson)</script>
+@section Scripts {
+    <script>
+        (function () {
+            var ctx = JSON.parse(document.getElementById('guideCtx').textContent);
+            var host = document.getElementById('guideList');
+            var picker = document.getElementById('guideProject');
+            var roleLabel = { owner: 'Trưởng dự án', approver: 'Người duyệt', viewer: 'Người xem', submitter: 'Thành viên nộp', sponsor: 'Nhà tài trợ', admin: 'Quản trị' };
+            function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+            function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+            if (picker) {
+                ctx.projects.forEach(function (p) {
+                    var o = document.createElement('option'); o.value = p.id; o.textContent = p.name + ' (' + (roleLabel[p.role] || p.role) + ')'; picker.appendChild(o);
+                });
+                picker.addEventListener('change', render);
+            }
+
+            function render() {
+                var chosen = picker && picker.value ? parseInt(picker.value, 10) : (ctx.projects[0] ? ctx.projects[0].id : null);
+                host.innerHTML = '';
+                WigoTours.groups.forEach(function (g) {
+                    var list = WigoTours.tours.filter(function (t) { return t.group === g.key; });
+                    if (!list.length) return;
+                    var sec = el('section', 'mt-8');
+                    if (!host.children.length) sec.setAttribute('data-tour', 'guide-first');   // bước cuối tour chào mừng khoanh nhóm đầu tiên (cả danh sách quá cao để khoanh)
+                    sec.appendChild(el('h2', 'text-lg font-semibold tracking-[-0.03em] text-brand-ink', esc(g.title)));
+                    sec.appendChild(el('p', 'mt-1 text-xs leading-5 text-muted-foreground', esc(g.desc)));
+                    var grid = el('div', 'mt-4 grid gap-4 md:grid-cols-2');
+                    list.forEach(function (t) {
+                        var r = WigoTour.eligibility(t, ctx, chosen);
+                        var card = el('article', 'soft-card flex flex-col p-5' + (r.ok ? '' : ' opacity-60'));
+                        card.setAttribute('data-guide-tour', t.id);
+                        card.appendChild(el('h3', 'text-sm font-semibold text-brand-ink', esc(t.title)));
+                        card.appendChild(el('p', 'mt-1 flex-1 text-xs leading-5 text-muted-foreground', esc(t.desc)));
+                        if (r.ok && r.project && !t.guest) card.appendChild(el('p', 'mt-2 text-[11px] text-muted-foreground', 'Dự án: <strong class="text-brand-ink">' + esc(r.project.name) + '</strong>'));
+                        if (!r.ok) card.appendChild(el('p', 'mt-2 rounded-lg bg-muted px-3 py-2 text-[11px] leading-4 text-muted-foreground', esc(r.reason)));
+                        var row = el('div', 'mt-4 flex flex-wrap items-center gap-2');
+                        var b = el('button', 'btn btn-sm ' + (r.ok ? 'btn-primary' : 'btn-outline'), '<i data-lucide="play"></i> Xem hướng dẫn');
+                        b.type = 'button'; b.disabled = !r.ok;
+                        b.addEventListener('click', function () { WigoTour.start(t.id, { projectId: chosen, ctx: ctx }); });
+                        row.appendChild(b);
+                        if (t.guest && r.ok && r.vars && r.vars.guestToken) {
+                            var a = el('a', 'btn btn-ghost btn-sm', '<i data-lucide="external-link"></i> Mở link người ngoài');
+                            a.href = '/g/' + encodeURIComponent(r.vars.guestToken); a.target = '_blank'; a.rel = 'noopener';
+                            row.appendChild(a);
+                        }
+                        card.appendChild(row);
+                        grid.appendChild(card);
+                    });
+                    sec.appendChild(grid);
+                    host.appendChild(sec);
+                });
+                if (window.lucide) window.lucide.createIcons();
+            }
+
+            var welcome = document.getElementById('guideWelcome');
+            if (welcome) welcome.addEventListener('click', function () { WigoTour.start(ctx.welcomeTour, { ctx: ctx }); });
+            window.addEventListener('load', render);
+            if (document.readyState === 'complete') render();
+        })();
+    </script>
+}

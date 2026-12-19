@@ -240,3 +240,10 @@ Mỗi phiên một mục ở cuối file, không sửa mục cũ. Mẫu: ngày �
 - **Lệnh:** `dotnet build` 0 lỗi (3 cảnh báo cũ); `reset-demo` trên `WigoDev` đạt, thử rollback; `dotnet publish` vào thư mục tạm không có `wwwroot/uploads`. Opus đo 9 trang chi tiết giao dịch ở 390px: không tràn.
 - **Cấu hình dev:** `RouterAi` chung trỏ OpenRouter, `VisionModel` / `ChatModel` = `openai/gpt-6-luna`.
 - **Còn lại:** thử trên trình duyệt các phần trên thẻ form nộp (BACKLOG 1w25). Kế tiếp: 1w39 tour hướng dẫn, rồi deploy.
+
+## 19/12/2026 — 1w39: trang Hướng dẫn và tour tương tác theo vai trò
+- **Người dùng chốt đầu đợt:** người làm Sonnet 5.5; driver.js từ CDN + con trỏ giả tự viết; cờ "đã xem" lưu trong database (`User.TourSeenAt`); làm một đợt.
+- **Việc:** `GuideController` (`/Guide`, `/Guide/Context`, `POST /Guide/Seen`), `GuideService` (vai trò từng dự án qua `IProjectAccessService.RolesByProjectAsync`, id giao dịch mẫu, link người ngoài còn hạn chỉ cho người duyệt), `Views/Guide/*`, partial `_Tour.cshtml` nạp engine ở `_Layout` / `_DashboardLayout`, `wwwroot/js/wigo-tour.js` (con trỏ giả, tour nhiều trang qua `sessionStorage`, phần tử thiếu → popover giữa màn hình, chuyển trang bị chặn → dừng tour), `wwwroot/js/wigo-tours.js` (3 tour chào mừng theo vai trò hệ thống + 14 tour), thuộc tính `data-tour` trên các view. Điều kiện chạy tour tính ở JS từ ngữ cảnh server (tour không đủ điều kiện hiện mờ kèm lý do). Migration `GuideTour1w39`; `reset-demo` và `DemoSeeder` đặt lại `TourSeenAt` của tài khoản demo. Tài liệu: `kien-truc.md`, `route.md`, `co-so-du-lieu.md`.
+- **Lệnh:** `dotnet build` 0 lỗi (3 cảnh báo cũ của 1w14); `node --check` hai file JS đạt. Sonnet thử HTTP với 5 tài khoản demo (mọi trang và phần tử `data-tour` của từng bước tồn tại) và trên Chrome: tour chào mừng tự mở lần đầu, một tour nhiều trang, Esc thoát tour, không lỗi console. Opus review: không có lỗi chặn (JSON ngữ cảnh đã thoát `<`, chú thích tour là dữ liệu tĩnh được escape).
+- **Còn lại:** chạy hết các tour trên trình duyệt, người ngoài không đăng nhập, reduced-motion, điện thoại (gộp vào 1w25).
+- **Lưu ý:** sau deploy, mọi tài khoản production hiện có sẽ thấy tour chào mừng một lần.

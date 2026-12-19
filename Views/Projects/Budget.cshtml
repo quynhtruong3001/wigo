@@ -23,7 +23,7 @@
         <h1 class="text-balance text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink sm:text-[34px]">Ngân sách</h1>
         <p class="mt-2 max-w-2xl text-[13px] leading-5 text-muted-foreground">Khoản chờ duyệt chưa được tính.</p>
     </div>
-    <div class="flex shrink-0 flex-wrap gap-2"><button type="button" class="btn btn-primary" onclick="document.getElementById('categoryDialog').showModal()"><i data-lucide="plus"></i> Thêm hạng mục</button></div>
+    <div class="flex shrink-0 flex-wrap gap-2"><button type="button" data-tour="add-category" class="btn btn-primary" onclick="document.getElementById('categoryDialog').showModal()"><i data-lucide="plus"></i> Thêm hạng mục</button></div>
 </div>
 
 @if (!p.Categories.Any())
@@ -42,7 +42,7 @@ else
         <partial name="_Metric" model='new MetricCard("Số dư", WigoUi.Money(p.Received - p.Spent), "Không gồm giao dịch đang chờ", "orange")' />
     </section>
     <div class="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,.65fr)]">
-        <section class="overflow-hidden rounded-lg border bg-card">
+        <section data-tour="budget-categories" class="overflow-hidden rounded-lg border bg-card">
             <div class="border-b px-5 py-4"><div class="flex items-end justify-between gap-4"><div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Hạng mục ngân sách</h2><p class="mt-1 text-xs leading-5 text-muted-foreground">Hạng mục từ 80% sẽ được đánh dấu.</p></div></div></div>
             @for (var i = 0; i < p.Categories.Count; i++)
             {
@@ -60,8 +60,8 @@ else
             }
         </section>
         <aside class="space-y-5">
-            <section class="rounded-lg border bg-card p-5">
-                <div class="flex items-end justify-between gap-4"><div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Nguồn tài trợ</h2></div><button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('fundingDialog').showModal()"><i data-lucide="plus"></i> Thêm nguồn</button></div>
+            <section data-tour="funding-sources" class="rounded-lg border bg-card p-5">
+                <div class="flex items-end justify-between gap-4"><div><h2 class="text-[18px] font-semibold tracking-[-0.03em] text-brand-ink">Nguồn tài trợ</h2></div><button type="button" data-tour="add-funding" class="btn btn-ghost btn-sm" onclick="document.getElementById('fundingDialog').showModal()"><i data-lucide="plus"></i> Thêm nguồn</button></div>
                 <div class="mt-4 space-y-4">
                     @foreach (var f in p.FundingSources)
                     {

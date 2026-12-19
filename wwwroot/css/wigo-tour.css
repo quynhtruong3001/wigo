@@ -1,0 +1,53 @@
+/*
+ * 1w39 — giao diện tour hướng dẫn: popover (ghi đè driver.js), con trỏ chuột giả, ghi chú thiếu dữ liệu.
+ * Màu lấy từ token ở Views/Shared/_WigoHead.cshtml (có giá trị dự phòng khi token chưa nạp).
+ */
+#wigoTourCursor {
+    position: fixed; left: 0; top: 0; z-index: 2147483000; width: 28px; height: 28px;
+    pointer-events: none; will-change: transform;
+    filter: drop-shadow(0 6px 10px rgb(45 37 64 / 35%));
+}
+#wigoTourCursor svg { display: block; }
+#wigoTourCursor .wt-ripple {
+    position: absolute; left: -10px; top: -10px; width: 22px; height: 22px; border-radius: 9999px;
+    border: 2px solid var(--primary, #5b2daa); opacity: 0; transform: scale(.3);
+}
+#wigoTourCursor.wt-click .wt-ripple { animation: wt-ripple .7s ease-out 1; }
+@keyframes wt-ripple { 0% { opacity: .9; transform: scale(.3); } 100% { opacity: 0; transform: scale(2.2); } }
+
+body.wt-moving .driver-popover { opacity: 0 !important; transition: none !important; }
+
+.driver-popover.wigo-tour-popover {
+    max-width: 340px; padding: 18px 18px 14px; border-radius: 16px; border: 1px solid rgb(91 45 170 / 14%);
+    background: var(--card, #fff); color: var(--brand-ink, #2d2540);
+    font-family: inherit; box-shadow: 0 24px 60px rgb(45 37 64 / 28%);
+}
+.wigo-tour-popover .driver-popover-title { font: 600 15px/1.35 inherit; font-family: inherit; color: var(--brand-ink, #2d2540); letter-spacing: -0.01em; }
+.wigo-tour-popover .driver-popover-description { margin-top: 8px; font-size: 13px; line-height: 1.6; color: var(--brand-ink, #2d2540); }
+.wigo-tour-popover .wt-body { color: #4b4560; }
+.wigo-tour-popover .wt-note {
+    margin-top: 10px; padding: 8px 10px; border-radius: 10px; font-size: 12px; line-height: 1.5;
+    background: #fff5df; color: #8a5a06; border: 1px solid #efcf8f;
+}
+.wigo-tour-popover .wt-meta { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font-size: 11px; color: #7a7490; }
+.wigo-tour-popover .wt-skip { background: none; border: 0; padding: 2px 4px; font: inherit; color: #7a7490; text-decoration: underline; cursor: pointer; }
+.wigo-tour-popover .wt-skip:hover { color: var(--primary, #5b2daa); }
+.wigo-tour-popover .driver-popover-footer { margin-top: 10px; gap: 8px; }
+.wigo-tour-popover .driver-popover-footer button {
+    border: 1px solid transparent; border-radius: 10px; padding: 8px 14px; font: 600 12px/1 inherit; font-family: inherit;
+    text-shadow: none; cursor: pointer; transition: background .15s, border-color .15s;
+}
+.wigo-tour-popover .driver-popover-next-btn { background: var(--primary, #5b2daa); color: #fff; }
+.wigo-tour-popover .driver-popover-next-btn:hover { background: #4a2090; }
+.wigo-tour-popover .driver-popover-prev-btn { background: #fff; color: var(--primary, #5b2daa); border-color: rgb(91 45 170 / 25%); }
+.wigo-tour-popover .driver-popover-prev-btn:hover { background: #f4effb; }
+.wigo-tour-popover .driver-popover-close-btn { color: #7a7490; }
+.wigo-tour-popover .driver-popover-arrow-side-left.driver-popover-arrow { border-left-color: var(--card, #fff); }
+.wigo-tour-popover .driver-popover-arrow-side-right.driver-popover-arrow { border-right-color: var(--card, #fff); }
+.wigo-tour-popover .driver-popover-arrow-side-top.driver-popover-arrow { border-top-color: var(--card, #fff); }
+.wigo-tour-popover .driver-popover-arrow-side-bottom.driver-popover-arrow { border-bottom-color: var(--card, #fff); }
+
+@media (prefers-reduced-motion: reduce) {
+    #wigoTourCursor, #wigoTourCursor .wt-ripple { transition: none !important; animation: none !important; }
+}
+@media print { #wigoTourCursor, .driver-overlay, .driver-popover { display: none !important; } }

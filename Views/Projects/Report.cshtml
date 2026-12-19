@@ -24,7 +24,7 @@
 <div class="mt-7 grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_360px]">
     <section class="soft-card p-4 sm:p-6">
         <div class="flex items-center justify-between border-b pb-4"><p class="text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Bản xem trước</p><span class="badge badge-outline rounded-md border-[#bbdfd1] bg-success-soft text-success">Cập nhật @Model.UpdatedAt.ToString("HH:mm")</span></div>
-        <article class="relative mx-auto mt-5 max-w-3xl overflow-hidden rounded-lg border bg-[#fffefa] p-6 sm:p-9" id="reportPreview">
+        <article data-tour="report-preview" class="relative mx-auto mt-5 max-w-3xl overflow-hidden rounded-lg border bg-[#fffefa] p-6 sm:p-9" id="reportPreview">
             <div id="reportWatermark" class="pointer-events-none absolute inset-0 grid place-items-center @(wm ? "" : "hidden")" aria-hidden="true"><span class="-rotate-[30deg] text-[44px] font-extrabold tracking-[-0.02em] whitespace-nowrap text-primary/[0.07] sm:text-[64px]">WIGO · BẢN MIỄN PHÍ</span></div>
             <div class="text-center"><h2 class="text-xl font-semibold tracking-[-0.03em] text-brand-ink">Báo cáo tài chính &amp; tác động</h2><p class="mt-1 text-xs text-muted-foreground">@p.Name · @p.Organization</p></div>
             <div class="mt-6 border-y py-5">
@@ -59,7 +59,7 @@
             </div>
             <button type="button" role="switch" id="watermarkSwitch" aria-checked="@(wm ? "true" : "false")" class="ui-switch shrink-0" aria-label="Bật hoặc tắt watermark" @(forced ? "disabled" : "")><span></span></button>
         </div>
-        <div class="mt-3 grid gap-2 sm:grid-cols-3">
+        <div data-tour="export-buttons" class="mt-3 grid gap-2 sm:grid-cols-3">
             <a id="exportPdf" asp-action="ExportPdf" asp-route-id="@p.Id" asp-route-watermark="@wm.ToString().ToLowerInvariant()" class="btn btn-primary" onclick="setTimeout(function () { wigoToast('Đang tạo báo cáo PDF', 'Thao tác đã được ghi vào lịch sử.', 'success'); }, 300)"><i data-lucide="download"></i> Xuất PDF</a>
             <a id="exportExcel" asp-action="ExportExcel" asp-route-id="@p.Id" asp-route-watermark="@wm.ToString().ToLowerInvariant()" class="btn btn-outline" onclick="setTimeout(function () { wigoToast('Đã tải xuống báo cáo', 'File dữ liệu đã được lưu trên thiết bị.', 'success'); }, 300)"><i data-lucide="file-spreadsheet"></i> Xuất Excel</a>
             <button type="button" class="btn btn-outline" onclick="document.getElementById('sponsorDialog').showModal()"><i data-lucide="send"></i> Gửi nhà tài trợ</button>

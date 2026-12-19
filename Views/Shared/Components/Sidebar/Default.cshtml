@@ -20,24 +20,24 @@
     </div>
 
     <nav class="mt-6 space-y-1.5">
-        <a asp-controller="Projects" asp-action="Index" class="@navBase @(onProjects ? navActive : navIdle)">
+        <a asp-controller="Projects" asp-action="Index" data-tour="nav-projects" class="@navBase @(onProjects ? navActive : navIdle)">
             <span class="[&_svg]:h-[17px] [&_svg]:w-[17px]"><i data-lucide="folder-kanban"></i></span><span class="flex-1 font-medium">Tất cả dự án</span>
         </a>
-        <a href="@queueHref" class="@navBase @(onQueue ? navActive : navIdle)">
+        <a href="@queueHref" data-tour="nav-queue" class="@navBase @(onQueue ? navActive : navIdle)">
             <span class="[&_svg]:h-[17px] [&_svg]:w-[17px]"><i data-lucide="receipt-text"></i></span><span class="flex-1 font-medium">Hàng chờ Thu · Chi</span><span class="rounded-md px-1.5 py-0.5 text-[10px] font-bold @(onQueue ? "bg-warning-soft text-warning" : "bg-white/10 text-brand-yellow")">@Model.PendingTotal</span>
         </a>
-        <a href="@reportHref" class="@navBase @(onReports ? navActive : navIdle)">
+        <a href="@reportHref" data-tour="nav-report" class="@navBase @(onReports ? navActive : navIdle)">
             <span class="[&_svg]:h-[17px] [&_svg]:w-[17px]"><i data-lucide="chart-column"></i></span><span class="flex-1 font-medium">Báo cáo</span>
         </a>
         @if (User.IsInRole("Admin") || User.IsInRole("SuperAdmin"))
         {
-            <a asp-controller="Users" asp-action="Index" class="@navBase @(Model.Controller == "Users" ? navActive : navIdle)">
+            <a asp-controller="Users" asp-action="Index" data-tour="nav-users" class="@navBase @(Model.Controller == "Users" ? navActive : navIdle)">
                 <span class="[&_svg]:h-[17px] [&_svg]:w-[17px]"><i data-lucide="users"></i></span><span class="flex-1 font-medium">Người dùng</span>
             </a>
         }
         @if (User.IsInRole("Admin"))
         {
-            <a asp-controller="OcrLab" asp-action="Index" class="@navBase @(Model.Controller == "OcrLab" ? navActive : navIdle)">
+            <a asp-controller="OcrLab" asp-action="Index" data-tour="nav-ocrlab" class="@navBase @(Model.Controller == "OcrLab" ? navActive : navIdle)">
                 <span class="[&_svg]:h-[17px] [&_svg]:w-[17px]"><i data-lucide="flask-conical"></i></span><span class="flex-1 font-medium">Phòng thử OCR</span>
             </a>
         }
@@ -63,6 +63,7 @@
     </div>
 
     <div class="mt-auto space-y-1 border-t border-white/10 pt-4">
+        <a asp-controller="Guide" asp-action="Index" data-tour="nav-guide" class="@navBase @(Model.Controller == "Guide" ? navActive : navIdle)"><span class="[&_svg]:h-[17px] [&_svg]:w-[17px]"><i data-lucide="book-open"></i></span><span class="flex-1 font-medium">Hướng dẫn</span></a>
         <a asp-controller="Home" asp-action="Index" class="@navBase @navIdle"><span class="[&_svg]:h-[17px] [&_svg]:w-[17px]"><i data-lucide="panel-left"></i></span><span class="flex-1 font-medium">Trang chủ</span></a>
         <form asp-controller="Account" asp-action="Logout" method="post">
             <button type="submit" class="@navBase @navIdle"><span class="[&_svg]:h-[17px] [&_svg]:w-[17px]"><i data-lucide="log-out"></i></span><span class="flex-1 font-medium">Đăng xuất</span></button>

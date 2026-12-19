@@ -32,7 +32,7 @@
 </div>
 
 <div class="mt-7 grid gap-5 xl:grid-cols-2">
-    <section class="soft-card flex min-h-[520px] flex-col p-5 sm:p-6">
+    <section data-tour="share-submit-link" class="soft-card flex min-h-[520px] flex-col p-5 sm:p-6">
         <div class="flex items-start justify-between gap-4">
             <div><span class="grid h-10 w-10 place-items-center rounded-lg bg-secondary text-primary"><i data-lucide="link-2"></i></span><h2 class="mt-4 text-lg font-semibold text-brand-ink">Link nộp chứng từ</h2><p class="mt-1 text-sm leading-6 text-muted-foreground">Link dài hạn của dự án, chỉ dành cho thành viên đã được duyệt (đăng nhập bằng số điện thoại hoặc email). Ai chưa vào dự án sẽ được mời gửi yêu cầu tham gia để bạn duyệt. Cho người ngoài dự án, hãy tạo link ngắn hạn ở mục bên dưới.</p></div>
             <span id="submissionsBadge" class="badge badge-outline rounded-md @(p.SubmissionsOpen ? onBadge : offBadge)">@(p.SubmissionsOpen ? "Đang nhận" : "Đã đóng")</span>
@@ -60,7 +60,7 @@
             <div><span class="grid h-10 w-10 place-items-center rounded-lg bg-brand-cream text-[#a85f0a]"><i data-lucide="eye"></i></span><h2 class="mt-4 text-lg font-semibold text-brand-ink">Cho nhà tài trợ theo dõi</h2><p class="mt-1 text-sm leading-6 text-muted-foreground">Cổng công khai chỉ hiện khoản đã duyệt và đang công khai. Ảnh chứng từ chỉ hiện sau khi đã che thông tin cá nhân.</p></div>
             <span id="publicBadge" class="badge badge-outline rounded-md @(p.PublicEnabled ? onBadge : offBadge)">@(p.PublicEnabled ? "Đang bật" : "Đang tắt")</span>
         </div>
-        <div class="mt-6 flex items-center justify-between gap-4 rounded-lg border border-[#d7c7ea] bg-secondary/65 p-4">
+        <div data-tour="portal-toggle" class="mt-6 flex items-center justify-between gap-4 rounded-lg border border-[#d7c7ea] bg-secondary/65 p-4">
             <div class="flex gap-3"><i data-lucide="shield-check" class="mt-0.5 size-[19px] shrink-0 text-primary"></i><div><p class="text-sm font-semibold text-brand-ink">Cổng minh bạch công khai</p><p class="mt-1 text-xs leading-5 text-muted-foreground">Có thể tắt bất kỳ lúc nào.</p></div></div>
             <button type="button" role="switch" aria-checked="@(p.PublicEnabled ? "true" : "false")" class="ui-switch" aria-label="Bật hoặc tắt Cổng minh bạch" data-switch="public"><span></span></button>
         </div>
@@ -139,7 +139,7 @@
     </section>
 </div>
 
-<section class="soft-card mt-5 p-5 sm:p-6" id="access">
+<section data-tour="members-access" class="soft-card mt-5 p-5 sm:p-6" id="access">
     <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div class="flex gap-3">
             <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-secondary text-primary"><i data-lucide="user-cog"></i></span>
@@ -271,7 +271,7 @@
 
 @if (canManage)
 {
-    <section class="soft-card mt-5 p-5 sm:p-6" id="join-requests">
+    <section data-tour="join-requests" class="soft-card mt-5 p-5 sm:p-6" id="join-requests">
         <div class="flex gap-3">
             <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand-cream text-[#a85f0a]"><i data-lucide="user-round-plus"></i></span>
             <div><h2 class="flex items-center gap-2 text-lg font-semibold text-brand-ink">Yêu cầu tham gia @if (Model.JoinRequests.Count > 0) { <span class="grid h-6 min-w-6 place-items-center rounded-full bg-brand-orange px-2 text-xs font-bold text-white">@Model.JoinRequests.Count</span> }</h2><p class="mt-1 text-sm leading-6 text-muted-foreground">Người mở link mời và xin vào dự án. Chỉ vào được sau khi bạn duyệt; bạn quyết định vai trò cuối cùng.</p></div>
@@ -328,7 +328,7 @@
         </div>
     </section>
 
-    <section class="soft-card mt-5 p-5 sm:p-6" id="invites">
+    <section data-tour="invites" class="soft-card mt-5 p-5 sm:p-6" id="invites">
         <div class="flex gap-3">
             <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-secondary text-primary"><i data-lucide="link-2"></i></span>
             <div><h2 class="text-lg font-semibold text-brand-ink">Link mời tham gia</h2><p class="mt-1 text-sm leading-6 text-muted-foreground">Gửi link cho người mới để họ đăng ký rồi xin vào dự án (mọi yêu cầu đều chờ bạn duyệt). Khác với link nộp chứng từ ở trên. Có thể tạo nhiều link, đặt hạn dùng hoặc số yêu cầu tối đa, và thu hồi bất kỳ lúc nào.</p></div>
@@ -384,7 +384,7 @@
 
 @if (canApprove)
 {
-    <section class="soft-card mt-5 p-5 sm:p-6" id="guest-links">
+    <section data-tour="guest-links" class="soft-card mt-5 p-5 sm:p-6" id="guest-links">
         <div class="flex gap-3">
             <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand-cream text-[#a85f0a]"><i data-lucide="ticket"></i></span>
             <div><h2 class="text-lg font-semibold text-brand-ink">Link nộp cho người ngoài</h2><p class="mt-1 text-sm leading-6 text-muted-foreground">Cho người không thuộc dự án (khách mời, nhà cung cấp, tình nguyện viên thời vụ) gửi chứng từ chi tiêu mà không cần tài khoản. Họ khai họ tên, số điện thoại và tài khoản nhận hoàn tiền. Link có hạn tối đa @Wigo.Models.ProjectSubmitLink.MaxDays ngày, có thể giới hạn số lần, số tiền, hạng mục và thu hồi bất kỳ lúc nào.</p></div>

@@ -30,6 +30,8 @@ public interface IProjectAccessService
     Task<HashSet<int>?> ApprovableProjectIdsAsync(ClaimsPrincipal user);
     /// <summary>Dự án người dùng có vai trò Nhà tài trợ.</summary>
     Task<HashSet<int>> SponsorProjectIdsAsync(ClaimsPrincipal user);
+    /// <summary>1w39 (trang Hướng dẫn): vai trò hiệu lực của người dùng ở TỪNG dự án (projectId → vai trò). Admin / SuperAdmin: mọi dự án với vai trò "admin".</summary>
+    Task<Dictionary<int, string>> RolesByProjectAsync(ClaimsPrincipal user);
     Task<List<WigoMember>> MembersAsync(int projectId);
     /// <summary>Vai trò dự án được phép cấp cho một tài khoản theo vai trò hệ thống của họ.</summary>
     Task<string[]> AllowedRolesForAsync(string userId);
@@ -133,6 +135,13 @@ public class ProjectAccessService : IProjectAccessService
     public Task<HashSet<int>?> ApprovableProjectIdsAsync(ClaimsPrincipal user) => ProjectsWhereAsync(user, r => WigoRoles.CanApprove(r));
     public async Task<HashSet<int>> SponsorProjectIdsAsync(ClaimsPrincipal user) =>
         (await EffectiveRolesAsync(user)).Where(kv => kv.Value == WigoRoles.Sponsor).Select(kv => kv.Key).ToHashSet();
+
+    public async Task<Dictionary<int, string>> RolesByProjectAsync(ClaimsPrincipal user)
+    {
+        if (user.Identity?.IsAuthenticated != true) return new();
+        if (IsAdmin(user)) return (await _ctx.Projects.AsNoTracking().Select(p => p.Id).ToListAsync()).ToDictionary(id => id, _ => "admin");
+        return await EffectiveRolesAsync(user);
+    }
 
     /// <summary>Vai trò hệ thống của các tài khoản (userId → tên vai trò).</summary>
     private async Task<Dictionary<string, List<string>>> SystemRolesAsync(IEnumerable<string> userIds)

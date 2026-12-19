@@ -30,7 +30,7 @@
     </div>
 </div>
 
-<section class="soft-card mt-5 p-5 sm:p-6" id="members">
+<section data-tour="sponsor-members" class="soft-card mt-5 p-5 sm:p-6" id="members">
     <h2 class="text-lg font-semibold text-brand-ink">Nhà tài trợ và nguồn tài trợ</h2>
     <p class="mt-1 text-sm leading-6 text-muted-foreground">Một nhà tài trợ có thể đại diện nhiều nguồn; một nguồn có thể có nhiều nhà tài trợ. Mời người mới ở tab Chia sẻ (vai trò Nhà tài trợ).</p>
     @if (!Model.Members.Any())
@@ -66,7 +66,7 @@
     </div>
 </section>
 
-<section class="soft-card mt-5 p-5 sm:p-6" id="contributions">
+<section data-tour="sponsor-contributions" class="soft-card mt-5 p-5 sm:p-6" id="contributions">
     <h2 class="flex items-center gap-2 text-lg font-semibold text-brand-ink">Khoản nhà tài trợ báo đã chuyển @if (Model.PendingContributions > 0) { <span class="grid h-6 min-w-6 place-items-center rounded-full bg-brand-orange px-2 text-xs font-bold text-white">@Model.PendingContributions</span> }</h2>
     <p class="mt-1 text-sm leading-6 text-muted-foreground">Đối chiếu ảnh chuyển khoản với sao kê rồi xác nhận: số tiền được cộng vào nguồn tài trợ (không tạo thêm khoản thu).</p>
     @if (!Model.Contributions.Any()) { <p class="mt-4 rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">Chưa có khoản nào được báo.</p> }
@@ -106,7 +106,7 @@
     </div>
 </section>
 
-<section class="soft-card mt-5 p-5 sm:p-6" id="questions">
+<section data-tour="sponsor-questions" class="soft-card mt-5 p-5 sm:p-6" id="questions">
     <h2 class="flex items-center gap-2 text-lg font-semibold text-brand-ink">Câu hỏi của nhà tài trợ @if (Model.UnansweredQuestions > 0) { <span class="grid h-6 min-w-6 place-items-center rounded-full bg-brand-orange px-2 text-xs font-bold text-white">@Model.UnansweredQuestions</span> }</h2>
     @if (!Model.Questions.Any()) { <p class="mt-4 rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">Chưa có câu hỏi nào.</p> }
     <div class="mt-4 space-y-3">
@@ -131,7 +131,7 @@
     </div>
 </section>
 
-<section class="soft-card mt-5 p-5 sm:p-6" id="benefits">
+<section data-tour="sponsor-benefits" class="soft-card mt-5 p-5 sm:p-6" id="benefits">
     <h2 class="text-lg font-semibold text-brand-ink">Quyền lợi truyền thông</h2>
     <p class="mt-1 text-sm leading-6 text-muted-foreground">Ghi từng cam kết (banner, nhắc tên, bài đăng…) và đính minh chứng. Nhà tài trợ thấy quyền lợi của nguồn mình. Quyền lợi đánh dấu “Công khai” chỉ hiện trên cổng minh bạch khi mục “Quyền lợi nhà tài trợ” được bật (hiện: <strong class="text-brand-ink">@(Model.PortalBenefitsOn ? "đang bật" : "đang tắt")</strong>, đổi ở tab Chia sẻ).</p>
     <div class="mt-4 space-y-3">

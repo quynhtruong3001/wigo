@@ -40,7 +40,7 @@
     </div>
 }
 
-<div class="mt-5 flex flex-wrap gap-2">
+<div data-tour="refund-filters" class="mt-5 flex flex-wrap gap-2">
     @foreach (var f in filters)
     {
         <a href="@Url.Action("Refunds", "Projects", new { id = p.Id, filter = f.Value })" class="@Chip(Model.Filter == f.Value)">@f.Label (@f.Count)</a>
@@ -48,7 +48,7 @@
 </div>
 
 <div class="mt-4 overflow-hidden rounded-lg border bg-card">
-    <div class="ui-table-wrap">
+    <div data-tour="refund-list" class="ui-table-wrap">
         <table class="ui-table">
             <thead class="bg-[#faf9f7]">
                 <tr class="hover:bg-[#faf9f7]">

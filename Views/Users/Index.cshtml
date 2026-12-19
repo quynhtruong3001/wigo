@@ -7,7 +7,7 @@
 <h1 class="text-[28px] font-semibold tracking-tight text-brand-ink">Người dùng</h1>
 <p class="mt-2 text-sm text-muted-foreground">Tạo tài khoản cho đội ngũ, khóa / mở khóa, đặt mật khẩu tạm và đổi vai trò hệ thống. Quyền vào từng dự án vẫn do Trưởng dự án cấp ở trang Chia sẻ.</p>
 
-<section class="soft-card mt-6 p-5 sm:p-6">
+<section data-tour="users-create" class="soft-card mt-6 p-5 sm:p-6">
     <h2 class="text-lg font-semibold text-brand-ink">Tạo tài khoản</h2>
     <p class="mt-1 text-xs text-muted-foreground">Bạn tự nhập mật khẩu tạm và gửi cho người đó. Họ phải đổi mật khẩu ở lần đăng nhập đầu tiên.</p>
     <form asp-action="Create" method="post" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -27,7 +27,7 @@
     </form>
 </section>
 
-<section class="soft-card mt-6 p-5 sm:p-6">
+<section data-tour="users-list" class="soft-card mt-6 p-5 sm:p-6">
     <form asp-action="Index" method="get" class="flex flex-wrap items-end gap-3">
         <div class="space-y-2"><label class="label" for="q">Tìm theo tên, email, số điện thoại</label><input id="q" name="q" value="@Model.Q" class="input w-72 max-w-full" /></div>
         <button type="submit" class="btn btn-outline"><i data-lucide="search"></i> Tìm</button>
@@ -102,7 +102,7 @@
 
 @if (ViewData["DemoPanel"] is Wigo.Services.Demo.DemoPanelVm demo)
 {
-    <section class="soft-card mt-6 p-5 sm:p-6">
+    <section data-tour="users-demo" class="soft-card mt-6 p-5 sm:p-6">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h2 class="text-lg font-semibold text-brand-ink">Tài khoản demo</h2>
