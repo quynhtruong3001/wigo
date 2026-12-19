@@ -9,7 +9,10 @@ Quy ước dấu giống Models/InvoiceAdjustment.cs và Services/Rules/InvoiceM
 - giảm giá: số âm; phí và thuế cộng thêm: số dương; làm tròn / tip: kind "other", có dấu.
 - thuế: included=false là VAT cộng thêm vào tổng; included=true là VAT đã nằm trong giá (dòng thông tin,
   số tiền dương, KHÔNG cộng vào tổng).
-Phụ thuộc: chỉ Pillow và thư viện chuẩn.
+Bộ mẫu gồm 11 mẫu gốc (RECEIPTS, vẽ bằng draw_receipt) và 40 mẫu mới (extra_samples.py, vẽ bằng sample_render.py /
+render_lib.py). Mỗi đáp án có thêm `discount` (= −Σ dòng giảm giá cấp hóa đơn, dương) và `sensitive` (các vùng nhạy cảm
+chuẩn hóa 0..1 trên ảnh PNG cuối cùng; [] = ảnh không có thông tin nhạy cảm).
+Phụ thuộc: Pillow (bắt buộc); thư viện `qrcode` (tùy chọn, thiếu thì vẽ khối giống QR); font Windows trong C:/Windows/Fonts.
 """
 import json
 import random
@@ -431,6 +434,7 @@ def add_noise(img, rng, amount):
 # --------------------------------------------------------------------------- đáp án
 
 def answer(r):
+    discount = -sum(a["amount"] for a in r["adjustments"] if a["kind"] == "discount")
     items = [
         {"name": i["name"], "quantity": i["qty"], "unitPrice": i["unit"],
          "discounts": [{"label": l, "amount": a} for l, a in i["discounts"]],
@@ -442,11 +446,13 @@ def answer(r):
         "key": r["key"], "file": r["key"] + ".png", "label": r["label"], "kind": r["kind"],
         "merchant": r["merchant"], "date": r["date"], "invoiceNumber": r["invoice"],
         "total": r["_total"], "subtotal": r["_subtotal"] if printed_subtotal else None,
-        "items": items, "adjustments": r["adjustments"], "note": r["note"],
+        "discount": discount, "items": items, "adjustments": r["adjustments"], "note": r["note"],
+        "sensitive": [],
     }
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")
     random.seed(1129)
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob("*.png"):
@@ -456,9 +462,25 @@ def main():
         compute(r)
         draw_receipt(r).save(OUT / (r["key"] + ".png"), optimize=True)
         answers.append(answer(r))
+    from extra_samples import build_all
+    new = build_all()
+    for r, img, ans in new:
+        img.save(OUT / (r["key"] + ".png"), optimize=True)
+        answers.append(ans)
+    for a in answers:
+        assert len(a["label"]) <= 90, (a["key"], len(a["label"]))
+        assert len(a["note"]) <= 480, (a["key"], len(a["note"]))
+        assert a["kind"] in ("in", "viet-tay", "chuyen-khoan"), a["key"]
+        assert isinstance(a["discount"], int) and a["discount"] >= 0, a["key"]
+        for b in a["sensitive"]:
+            assert 0 <= b["x"] <= 1 and 0 <= b["y"] <= 1 and b["w"] > 0 and b["h"] > 0, (a["key"], b)
+            assert b["x"] + b["w"] <= 1.0001 and b["y"] + b["h"] <= 1.0001, (a["key"], b)
+    assert len(new) == 40, len(new)
+    assert sum(1 for _, _, a in new if a["sensitive"]) >= 25, "cần ít nhất 25 mẫu mới có thông tin nhạy cảm"
     keys = [a["key"] for a in answers]
     assert len(keys) == len(set(keys))
     (OUT / "answers.json").write_text(json.dumps(answers, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(len(answers))
     print(f"Đã ghi {len(answers)} ảnh và answers.json vào {OUT}")
 
 

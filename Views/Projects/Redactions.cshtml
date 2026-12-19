@@ -68,6 +68,7 @@
                 <tr class="hover:bg-[#faf9f7]">
                     <th class="px-5 @th">@if (Model.Filter == "pending" && Model.Rows.Any(r => r.Status == RedactionStatus.Pending)) { <span class="sr-only">Chọn</span> }Giao dịch</th>
                     <th class="@th">File</th>
+                    <th class="@th">Bản đã che</th>
                     <th class="@th">Trạng thái</th>
                     <th class="@th">Người xử lý</th>
                     <th class="@th">Thao tác</th>
@@ -95,6 +96,27 @@
                         <td>
                             <p class="text-sm font-semibold text-brand-ink">#@(r.EvidenceIndex + 1)</p>
                             <p class="mt-1 text-[11px] text-muted-foreground">@(r.IsPdf ? "PDF" : "Ảnh")</p>
+                        </td>
+                        <td>
+                            @if (r.RedactedPageCount > 0 && (r.Status == RedactionStatus.Redacted || r.Status == RedactionStatus.NotNeeded))
+                            {
+                                var pageUrls = Enumerable.Range(0, r.RedactedPageCount).Select(i => Url.Action("RedactionImage", "Projects", new { rid = r.Id, page = i })!).ToList();
+                                <button type="button" data-lightbox="@string.Join("|", pageUrls)" data-lightbox-title="@r.ExpenseCode · file #@(r.EvidenceIndex + 1)" title="Xem bản đã che" class="relative block h-16 w-16 overflow-hidden rounded-lg border bg-white transition hover:border-primary">
+                                    <img src="@pageUrls[0]" loading="lazy" alt="Bản đã che @r.ExpenseCode" class="h-full w-full object-contain" />
+                                    @if (r.RedactedPageCount > 1)
+                                    {
+                                        <span class="absolute right-0.5 bottom-0.5 rounded bg-black/70 px-1 text-[10px] font-semibold text-white">+@(r.RedactedPageCount - 1) trang</span>
+                                    }
+                                </button>
+                            }
+                            else if (r.Status == RedactionStatus.NotPublic)
+                            {
+                                <span class="inline-flex size-8 items-center justify-center rounded-md bg-muted text-muted-foreground" title="Không công khai"><i data-lucide="eye-off" class="size-4"></i></span>
+                            }
+                            else
+                            {
+                                <span class="text-xs text-muted-foreground">—</span>
+                            }
                         </td>
                         <td>
                             <span class="badge badge-outline rounded-md text-[10px] @BadgeClass(r.Status)">
@@ -151,3 +173,7 @@
         </div>
     }
 </div>
+
+@section Scripts {
+    <script src="~/js/wigo-lightbox.js" asp-append-version="true"></script>
+}

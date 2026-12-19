@@ -132,6 +132,21 @@ public static class OcrScoring
         catch (Exception ex) when (ex is System.Text.Json.JsonException or NotSupportedException) { return null; }
     }
 
+    public sealed record RedactionBox(string Kind, double X, double Y, double W, double H);
+    private sealed record ExpectedRedactionJson(string? Kind, double X, double Y, double W, double H);
+
+    /// <summary>Đọc ExpectedRedactionsJson; null hoặc JSON hỏng thì trả null (không chấm); [] = ảnh không có thông tin nhạy cảm.</summary>
+    public static List<RedactionBox>? ParseExpectedRedactions(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<ExpectedRedactionJson>>(json, JsonOptions)?
+                .Where(b => b != null && b.Kind != null).Select(b => new RedactionBox(b.Kind!, b.X, b.Y, b.W, b.H)).ToList();
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or NotSupportedException) { return null; }
+    }
+
     public static string NormalizeInvoice(string? s) => new string((s ?? "")
         .Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray()).TrimStart('0');
 

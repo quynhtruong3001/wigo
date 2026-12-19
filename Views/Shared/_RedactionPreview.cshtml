@@ -1,0 +1,61 @@
+@model (Wigo.Services.RedactionFileInfo Info, string? OriginalHref, bool IsPdf)
+@*
+    Dưới thẻ chứng từ ở trang chi tiết khoản (chỉ render cho người có quyền duyệt): trạng thái che, tab Bản gốc / Bản đã che
+    và link sang trình che. Ảnh đã che chỉ đi qua Projects/RedactionImage (có kiểm quyền).
+*@
+@{
+    var info = Model.Info;
+    var pages = Enumerable.Range(0, info.RedactedPageCount).Select(i => Url.Action("RedactionImage", "Projects", new { rid = info.Id, page = i })!).ToList();
+    var hasRedacted = pages.Count > 0 && (info.Status == RedactionStatus.Redacted || info.Status == RedactionStatus.NotNeeded);
+    var badgeClass = info.Status switch
+    {
+        RedactionStatus.Pending => "border-[#edcf91] bg-warning-soft text-warning",
+        RedactionStatus.Redacted => "border-[#bbdfd1] bg-success-soft text-success",
+        _ => "bg-muted text-muted-foreground",
+    };
+    var badgeLabel = info.Status switch
+    {
+        RedactionStatus.Pending => "Chờ che",
+        RedactionStatus.Redacted => "Đã che",
+        RedactionStatus.NotNeeded => "Không cần che",
+        RedactionStatus.NotPublic => "Không công khai",
+        _ => "—",
+    };
+    const string tabBase = "rounded-full border px-3 py-1 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ";
+}
+<div data-redact-tabs class="mt-2 rounded-xl border border-primary/10 bg-card p-3">
+    <div class="flex flex-wrap items-center gap-2">
+        <span class="badge badge-outline rounded-md text-[10px] @badgeClass">@if (info.Status == RedactionStatus.NotPublic) { <i data-lucide="eye-off"></i> }@badgeLabel</span>
+        <button type="button" data-tab="orig" aria-selected="true" class="@tabBase border-primary bg-secondary text-primary">Bản gốc</button>
+        <button type="button" data-tab="red" aria-selected="false" @(hasRedacted ? "" : "disabled") title="@(hasRedacted ? "Xem bản đã che" : "Chưa có bản đã che")" class="@tabBase border-primary/10 text-muted-foreground">Bản đã che</button>
+        <a href="@Url.Action("RedactionEdit", "Projects", new { rid = info.Id })" class="ml-auto text-[11px] font-semibold text-primary hover:underline">Che / sửa</a>
+    </div>
+    <div data-pane="orig" class="mt-2">
+        @if (string.IsNullOrEmpty(Model.OriginalHref))
+        {
+            <p class="text-[11px] text-muted-foreground">Không mở được bản gốc.</p>
+        }
+        else if (Model.IsPdf)
+        {
+            <a href="@Model.OriginalHref" target="_blank" rel="noopener" class="btn btn-outline btn-sm"><i data-lucide="file-text"></i> Mở bản gốc (PDF)</a>
+        }
+        else
+        {
+            <a href="@Model.OriginalHref" target="_blank" rel="noopener" class="block"><img src="@Model.OriginalHref" loading="lazy" alt="Bản gốc" class="mx-auto max-h-64 rounded-lg border bg-white object-contain" /></a>
+        }
+    </div>
+    <div data-pane="red" class="mt-2 hidden">
+        @if (hasRedacted)
+        {
+            <div class="flex flex-wrap gap-2">
+                @foreach (var u in pages)
+                {
+                    <button type="button" data-lightbox="@string.Join("|", pages)" data-lightbox-title="Bản đã che" class="block cursor-zoom-in">
+                        <img src="@u" loading="lazy" alt="Bản đã che" class="max-h-64 rounded-lg border bg-white object-contain" />
+                    </button>
+                }
+            </div>
+            <p class="mt-1 text-[11px] text-muted-foreground">Đây là bản hiển thị trên cổng minh bạch. Bấm vào ảnh để xem lớn.</p>
+        }
+    </div>
+</div>

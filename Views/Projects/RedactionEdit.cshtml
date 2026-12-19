@@ -56,17 +56,37 @@
 
 @if (Model.RedactedImageUrls.Count > 0)
 {
-    <details class="mt-4 rounded-lg border bg-card p-4">
-        <summary class="cursor-pointer select-none text-sm font-semibold text-brand-ink">Bản đang dùng trên cổng (@Model.RedactedImageUrls.Count trang)</summary>
-        <div class="mt-3 flex flex-wrap gap-3">
-            @foreach (var u in Model.RedactedImageUrls)
-            {
-                <a href="@u" target="_blank" rel="noopener" class="block h-28 w-28 overflow-hidden rounded-lg border bg-white">
-                    <img src="@u" loading="lazy" alt="Bản đã che" class="h-full w-full object-cover" />
-                </a>
-            }
+    var allRedacted = string.Join("|", Model.RedactedImageUrls);
+    <section class="mt-4 rounded-lg border bg-card p-4" aria-label="So sánh bản gốc và bản đã che">
+        <div class="grid gap-4 md:grid-cols-2">
+            <div class="min-w-0">
+                <p class="text-sm font-semibold text-brand-ink">Bản gốc</p>
+                <p class="mt-0.5 text-[11px] text-muted-foreground">Chỉ người có quyền duyệt xem được, không lên cổng.</p>
+                <div class="mt-2 grid place-items-center rounded-lg border bg-muted/40 p-2">
+                    @if (r.IsPdf)
+                    {
+                        <a href="@Model.OriginalUrl" target="_blank" rel="noopener" class="btn btn-outline btn-sm my-8"><i data-lucide="file-text"></i> Mở bản gốc (PDF)</a>
+                    }
+                    else
+                    {
+                        <a href="@Model.OriginalUrl" target="_blank" rel="noopener" class="block w-full"><img src="@Model.OriginalUrl" loading="lazy" alt="Bản gốc" class="mx-auto max-h-[70vh] w-full rounded bg-white object-contain" /></a>
+                    }
+                </div>
+            </div>
+            <div class="min-w-0">
+                <p class="text-sm font-semibold text-brand-ink">Bản đã che (đang dùng trên cổng) · @Model.RedactedImageUrls.Count trang</p>
+                <p class="mt-0.5 text-[11px] text-muted-foreground">Bấm vào ảnh để xem lớn.</p>
+                <div class="mt-2 space-y-2 rounded-lg border bg-muted/40 p-2">
+                    @foreach (var u in Model.RedactedImageUrls)
+                    {
+                        <button type="button" data-lightbox="@allRedacted" data-lightbox-title="Bản đã che · @r.ExpenseCode" class="block w-full cursor-zoom-in">
+                            <img src="@u" loading="lazy" alt="Bản đã che" class="mx-auto max-h-[70vh] w-full rounded bg-white object-contain" />
+                        </button>
+                    }
+                </div>
+            </div>
         </div>
-    </details>
+    </section>
 }
 
 <div class="mt-5 space-y-4">
@@ -98,5 +118,6 @@
 </div>
 
 @section Scripts {
+    <script src="~/js/wigo-lightbox.js" asp-append-version="true"></script>
     <script type="module" src="~/js/wigo-redact.js" asp-append-version="true"></script>
 }

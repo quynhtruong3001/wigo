@@ -632,11 +632,16 @@ public class ProjectsController : Controller
         var (ok, error) = await _redactions.SaveRedactedAsync(rid, parsed.Value, pages ?? new List<IFormFile>());
         if (!ok) return BadRequest(new { ok = false, error = error ?? "Không lưu được ảnh đã che." });
 
+        // Còn file chờ che thì sang file kế; hết thì ở lại chính file vừa lưu để thấy ngay bản đã che.
         var nextId = await NextPendingRedactionIdAsync(projectId, rid);
+        if (nextId != null)
+            this.Toast("Đã lưu bản đã che", "Xem lại ở mục Đã che của hàng chờ.", "success");
+        else
+            this.Toast("Đã lưu bản đã che", "Bản đã che hiển thị ngay bên dưới.", "success");
         var next = nextId != null
             ? Url.Action(nameof(RedactionEdit), new { rid = nextId.Value })
-            : Url.Action(nameof(Redactions), new { id = projectId });
-        return Ok(new { ok = true, next = next ?? $"/Projects/{projectId}/Redactions" });
+            : Url.Action(nameof(RedactionEdit), new { rid });
+        return Ok(new { ok = true, next = next ?? $"/Projects/Redactions/{rid}" });
     }
 
     /// <summary>Đánh dấu "Không cần che" hàng loạt cho các dòng đang chờ (1w35); dùng lại SaveRedactedAsync của từng dòng nên file sạch được tạo như thao tác đơn lẻ.</summary>

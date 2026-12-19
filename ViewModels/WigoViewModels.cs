@@ -588,6 +588,8 @@ public class WigoExpensePageVm
     public WigoProject Project { get; set; } = new();
     public WigoExpense Expense { get; set; } = new();
     public string Role { get; set; } = WigoRoles.Owner;
+    /// <summary>Tình trạng che từng file chứng từ; chỉ nạp cho người có quyền duyệt (rỗng với người khác).</summary>
+    public List<Wigo.Services.RedactionFileInfo> Redactions { get; set; } = new();
 }
 
 /// <summary>Một ảnh chứng từ đã che để hiển thị trên cổng công khai (1w31 đợt 2).</summary>

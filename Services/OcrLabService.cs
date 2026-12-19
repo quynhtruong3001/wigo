@@ -80,19 +80,15 @@ public sealed class OcrLabService : IOcrLabService
     public Task<List<OcrTestSample>> GetSamplesAsync(CancellationToken ct) =>
         _db.OcrTestSamples.AsNoTracking().OrderByDescending(s => s.Id).ToListAsync(ct);
 
-    public async Task<(OcrTestSample? Sample, string? Error)> AddSampleAsync(IFormFile? image,
-        OcrTestSampleInput input, string? userId, CancellationToken ct)
+    private sealed record ExpectedJson(string? Adjustments, string? Redactions);
+
+    // Kiểm tra dùng chung cho thêm và sửa mẫu (không gồm ảnh): độ dài, loại, số nguyên, điều chỉnh, vùng nhạy cảm.
+    private static (ExpectedJson? Fields, string? Error) ValidateInput(OcrTestSampleInput input)
     {
-        var error = await ValidateImageAsync(image, ct);
-        if (error != null) return (null, error);
         var validation = new List<ValidationResult>();
         if (!Validator.TryValidateObject(input, new ValidationContext(input), validation, true))
             return (null, "Nhãn bắt buộc; kiểm tra độ dài các trường của mẫu.");
         if (!OcrTestSample.Kinds.Contains(input.Kind)) return (null, "Loại chứng từ không hợp lệ.");
-        if (input.ExpectedAmount == null && input.ExpectedDate == null && string.IsNullOrWhiteSpace(input.ExpectedMerchant)
-            && string.IsNullOrWhiteSpace(input.ExpectedInvoiceNumber) && input.ExpectedDiscount == null
-            && input.ExpectedSubtotal == null && !input.NoAdjustments && !(input.Adjustments ?? []).Any(r => r.Amount != null))
-            return (null, "Nhập ít nhất một đáp án đúng.");
         if (input.ExpectedAmount is decimal amount && (decimal.Round(amount, 0) != amount || Math.Abs(amount) >= 1_000_000_000_000_000_000m))
             return (null, "Số tiền phải là số nguyên có tối đa 18 chữ số.");
         if (input.ExpectedDiscount is decimal discount && (discount < 0 || decimal.Round(discount, 0) != discount || discount >= 1_000_000_000_000_000_000m))
@@ -101,15 +97,38 @@ public sealed class OcrLabService : IOcrLabService
             return (null, "Tạm tính phải là số nguyên không âm, tối đa 18 chữ số.");
         var (adjustmentsJson, adjustmentsError) = BuildExpectedAdjustments(input);
         if (adjustmentsError != null) return (null, adjustmentsError);
+        var (redactionsJson, redactionsError) = BuildExpectedRedactions(input);
+        if (redactionsError != null) return (null, redactionsError);
+        if (input.ExpectedAmount == null && input.ExpectedDate == null && string.IsNullOrWhiteSpace(input.ExpectedMerchant)
+            && string.IsNullOrWhiteSpace(input.ExpectedInvoiceNumber) && input.ExpectedDiscount == null
+            && input.ExpectedSubtotal == null && adjustmentsJson == null && redactionsJson == null)
+            return (null, "Nhập ít nhất một đáp án đúng.");
+        return (new ExpectedJson(adjustmentsJson, redactionsJson), null);
+    }
+
+    private static void ApplyInput(OcrTestSample sample, OcrTestSampleInput input, ExpectedJson fields)
+    {
+        sample.Label = input.Label.Trim(); sample.Kind = input.Kind;
+        sample.ExpectedAmount = input.ExpectedAmount; sample.ExpectedDiscount = input.ExpectedDiscount;
+        sample.ExpectedSubtotal = input.ExpectedSubtotal; sample.ExpectedAdjustmentsJson = fields.Adjustments;
+        sample.ExpectedRedactionsJson = fields.Redactions;
+        sample.ExpectedDate = input.ExpectedDate; sample.ExpectedMerchant = input.ExpectedMerchant?.Trim();
+        sample.ExpectedInvoiceNumber = input.ExpectedInvoiceNumber?.Trim(); sample.Note = input.Note?.Trim();
+    }
+
+    public async Task<(OcrTestSample? Sample, string? Error)> AddSampleAsync(IFormFile? image,
+        OcrTestSampleInput input, string? userId, CancellationToken ct)
+    {
+        var error = await ValidateImageAsync(image, ct);
+        if (error != null) return (null, error);
+        var (fields, inputError) = ValidateInput(input);
+        if (fields == null) return (null, inputError);
         var sample = new OcrTestSample
         {
-            Label = input.Label.Trim(), Kind = input.Kind, ExpectedAmount = input.ExpectedAmount, ExpectedDiscount = input.ExpectedDiscount,
-            ExpectedSubtotal = input.ExpectedSubtotal, ExpectedAdjustmentsJson = adjustmentsJson,
-            ExpectedDate = input.ExpectedDate, ExpectedMerchant = input.ExpectedMerchant?.Trim(),
-            ExpectedInvoiceNumber = input.ExpectedInvoiceNumber?.Trim(), Note = input.Note?.Trim(),
             StoredFileName = Guid.NewGuid().ToString("N") + Extension(image!.ContentType),
             ContentType = image.ContentType, CreatedAt = DateTime.UtcNow, CreatedByUserId = Cut(userId, 450)
         };
+        ApplyInput(sample, input, fields);
         var path = Path.Combine(_folder, sample.StoredFileName);
         try
         {
@@ -123,6 +142,43 @@ public sealed class OcrLabService : IOcrLabService
             if (File.Exists(path)) File.Delete(path);
             throw;
         }
+    }
+
+    public async Task<(OcrTestSample? Sample, string? Error)> UpdateSampleAsync(int id, IFormFile? image,
+        OcrTestSampleInput input, CancellationToken ct)
+    {
+        var sample = await _db.OcrTestSamples.FindAsync([id], ct);
+        if (sample == null) return (null, "Không tìm thấy mẫu.");
+        var replace = image is { Length: > 0 };
+        if (replace)
+        {
+            var imageError = await ValidateImageAsync(image, ct);
+            if (imageError != null) return (null, imageError);
+        }
+        var (fields, inputError) = ValidateInput(input);
+        if (fields == null) return (null, inputError);
+        ApplyInput(sample, input, fields);
+        string? newPath = null;
+        string? oldPath = null;
+        try
+        {
+            if (replace)
+            {
+                oldPath = SampleImagePath(sample);
+                sample.StoredFileName = Guid.NewGuid().ToString("N") + Extension(image!.ContentType);
+                sample.ContentType = image.ContentType;
+                newPath = Path.Combine(_folder, sample.StoredFileName);
+                await using (var stream = File.Create(newPath)) await image.CopyToAsync(stream, ct);
+            }
+            await _db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            if (newPath != null && File.Exists(newPath)) File.Delete(newPath);
+            throw;
+        }
+        if (oldPath != null && File.Exists(oldPath)) File.Delete(oldPath);
+        return (sample, null);
     }
 
     private static readonly System.Text.Json.JsonSerializerOptions Json = System.Text.Json.JsonSerializerOptions.Web;
@@ -148,16 +204,74 @@ public sealed class OcrLabService : IOcrLabService
         return (System.Text.Json.JsonSerializer.Serialize(list, Json), null);
     }
 
+    private const int MaxRedactions = 60;
+
+    private static bool TryParseUnit(string? text, out double value) =>
+        double.TryParse(text?.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out value) && double.IsFinite(value);
+
+    // Vùng nhạy cảm đúng: bỏ dòng trống cả bốn số; tích "không có thông tin nhạy cảm" lưu []; không nhập gì thì null (không chấm).
+    private static (string? Json, string? Error) BuildExpectedRedactions(OcrTestSampleInput input)
+    {
+        var rows = (input.Redactions ?? []).Where(r => r != null && !(string.IsNullOrWhiteSpace(r.X) && string.IsNullOrWhiteSpace(r.Y)
+            && string.IsNullOrWhiteSpace(r.W) && string.IsNullOrWhiteSpace(r.H))).ToList();
+        if (rows.Count > MaxRedactions) return (null, $"Tối đa {MaxRedactions} vùng nhạy cảm.");
+        if (input.NoRedactions)
+            return rows.Count > 0 ? (null, "Đã tích “ảnh không có thông tin nhạy cảm” nhưng vẫn có vùng; bỏ tích hoặc xóa các vùng.") : ("[]", null);
+        if (rows.Count == 0) return (null, null);
+        var list = new List<object>();
+        foreach (var row in rows)
+        {
+            var kind = row.Kind?.Trim().ToLowerInvariant();
+            if (kind == null || !OcrTestSample.RedactionKinds.Contains(kind)) return (null, "Loại vùng nhạy cảm không hợp lệ.");
+            if (!TryParseUnit(row.X, out var x) || !TryParseUnit(row.Y, out var y) || !TryParseUnit(row.W, out var w) || !TryParseUnit(row.H, out var h))
+                return (null, "Mỗi vùng nhạy cảm cần đủ bốn số x, y, rộng, cao.");
+            if (!IsValidRegion(x, y, w, h))
+                return (null, "Vùng nhạy cảm phải nằm trong ảnh: x, y từ 0, rộng và cao lớn hơn 0, x + rộng và y + cao không quá 1.");
+            list.Add(new { kind, x = Math.Round(x, 4), y = Math.Round(y, 4), w = Math.Round(w, 4), h = Math.Round(h, 4) });
+        }
+        return (System.Text.Json.JsonSerializer.Serialize(list, Json), null);
+    }
+
+    private static bool IsValidRegion(double x, double y, double w, double h) =>
+        x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 1.0001 && y + h <= 1.0001;
+
     private sealed record StandardAdjustment(string? Kind, string? Label, decimal Amount);
-    private sealed record StandardItem(string? Name, int Quantity, decimal UnitPrice, decimal LineTotal);
+    private sealed record StandardItem(string? Name, decimal Quantity, decimal UnitPrice, decimal LineTotal);
+    private sealed record StandardRedaction(string? Kind, double X, double Y, double W, double H);
     private sealed record StandardEntry(string? Key, string? File, string? Label, string? Kind, string? Merchant, string? Date,
-        string? InvoiceNumber, decimal? Total, decimal? Subtotal, List<StandardItem>? Items, List<StandardAdjustment>? Adjustments, string? Note);
+        string? InvoiceNumber, decimal? Total, decimal? Subtotal, decimal? Discount, List<StandardItem>? Items,
+        List<StandardAdjustment>? Adjustments, string? Note, List<StandardRedaction>? Sensitive);
 
     private static bool IsPlainFileName(string? name) =>
         !string.IsNullOrWhiteSpace(name) && name == Path.GetFileName(name) && !name.Contains("..")
         && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && name.EndsWith(".png", StringComparison.OrdinalIgnoreCase);
 
-    public async Task<(int Added, int Skipped, string? Error)> ImportStandardSetAsync(string? userId, CancellationToken ct)
+    // Chép đáp án từ answers.json vào mẫu (mẫu mới hoặc mẫu chuẩn đã có); không đụng tới ảnh.
+    private static void ApplyStandardEntry(OcrTestSample sample, StandardEntry e)
+    {
+        sample.Label = Cut("[Chuẩn] " + e.Label!.Trim(), 100)!;
+        sample.Kind = e.Kind!;
+        sample.ExpectedAmount = e.Total;
+        sample.ExpectedSubtotal = e.Subtotal;
+        sample.ExpectedDiscount = e.Discount;
+        sample.ExpectedDate = DateOnly.TryParseExact(e.Date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out var d) ? d : null;
+        sample.ExpectedMerchant = Cut(e.Merchant, 200);
+        sample.ExpectedInvoiceNumber = Cut(e.InvoiceNumber, 100);
+        sample.ExpectedAdjustmentsJson = System.Text.Json.JsonSerializer.Serialize(
+            (e.Adjustments ?? []).Select(a => new { kind = AdjustmentKind.Normalize(a.Kind), amount = a.Amount }), Json);
+        // Hóa đơn không liệt kê món: để null (không chấm món) vì model có thể hợp lý khi tự gộp một dòng.
+        // Số lượng thập phân (1,25 kg) cũng không chấm được vì OcrLineItem.Quantity là số nguyên.
+        sample.ExpectedItemsJson = e.Items is { Count: > 0 } && e.Items.All(i => i.Quantity == decimal.Truncate(i.Quantity))
+            ? System.Text.Json.JsonSerializer.Serialize(e.Items.Select(i => new { quantity = (int)i.Quantity, lineTotal = i.LineTotal }), Json) : null;
+        sample.ExpectedRedactionsJson = e.Sensitive == null ? null : System.Text.Json.JsonSerializer.Serialize(
+            e.Sensitive.Select(b => new { kind = b.Kind, x = b.X, y = b.Y, w = b.W, h = b.H }), Json);
+        sample.Note = Cut(e.Note, 500);
+        sample.StandardKey = e.Key;
+    }
+
+    public async Task<(int Added, int Updated, string? Error)> ImportStandardSetAsync(string? userId, CancellationToken ct)
     {
         var answersPath = Path.Combine(_standardFolder, "answers.json");
         if (!File.Exists(answersPath)) return (0, 0, "Không tìm thấy bộ mẫu chuẩn (OcrSamples/standard/answers.json) trên máy chủ.");
@@ -170,38 +284,39 @@ public sealed class OcrLabService : IOcrLabService
         foreach (var e in entries)
         {
             if (string.IsNullOrWhiteSpace(e.Key) || e.Key.Length > 100 || !IsPlainFileName(e.File) || string.IsNullOrWhiteSpace(e.Label)
-                || !OcrTestSample.Kinds.Contains(e.Kind ?? ""))
+                || !OcrTestSample.Kinds.Contains(e.Kind ?? "") || e.Discount < 0)
                 return (0, 0, "answers.json của bộ mẫu chuẩn có mục không hợp lệ.");
+            if ((e.Sensitive ?? []).Any(b => b == null || !OcrTestSample.RedactionKinds.Contains(b.Kind ?? "")
+                    || !IsValidRegion(b.X, b.Y, b.W, b.H) || b.X > 1 || b.Y > 1 || b.W > 1 || b.H > 1))
+                return (0, 0, $"answers.json của bộ mẫu chuẩn có vùng nhạy cảm không hợp lệ ở mẫu {e.Key}.");
             if (!File.Exists(Path.Combine(_standardFolder, e.File!)))
                 return (0, 0, $"Thiếu ảnh {e.File} của bộ mẫu chuẩn trên máy chủ.");
         }
 
-        var existing = (await _db.OcrTestSamples.Where(x => x.StandardKey != null).Select(x => x.StandardKey!).ToListAsync(ct)).ToHashSet();
+        var existing = new Dictionary<string, OcrTestSample>();
+        foreach (var sample in await _db.OcrTestSamples.Where(x => x.StandardKey != null).ToListAsync(ct))
+            existing.TryAdd(sample.StandardKey!, sample);
         var created = new List<(OcrTestSample Sample, string Path)>();
-        var skipped = 0;
+        var updated = 0;
         try
         {
             foreach (var e in entries)
             {
-                if (!existing.Add(e.Key!)) { skipped++; continue; }
+                if (existing.TryGetValue(e.Key!, out var current))
+                {
+                    ApplyStandardEntry(current, e);   // giữ nguyên ảnh đã lưu
+                    updated++;
+                    continue;
+                }
                 var stored = Guid.NewGuid().ToString("N") + ".png";
                 var path = Path.Combine(_folder, stored);
                 File.Copy(Path.Combine(_standardFolder, e.File!), path, false);
                 var sample = new OcrTestSample
                 {
-                    Label = Cut("[Chuẩn] " + e.Label!.Trim(), 100)!, Kind = e.Kind!, ExpectedAmount = e.Total, ExpectedSubtotal = e.Subtotal,
-                    ExpectedDiscount = null,
-                    ExpectedDate = DateOnly.TryParseExact(e.Date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
-                        System.Globalization.DateTimeStyles.None, out var d) ? d : null,
-                    ExpectedMerchant = Cut(e.Merchant, 200), ExpectedInvoiceNumber = Cut(e.InvoiceNumber, 100),
-                    ExpectedAdjustmentsJson = System.Text.Json.JsonSerializer.Serialize(
-                        (e.Adjustments ?? []).Select(a => new { kind = AdjustmentKind.Normalize(a.Kind), amount = a.Amount }), Json),
-                    // Hóa đơn không liệt kê món: để null (không chấm món) vì model có thể hợp lý khi tự gộp một dòng.
-                    ExpectedItemsJson = e.Items is { Count: > 0 }
-                        ? System.Text.Json.JsonSerializer.Serialize(e.Items.Select(i => new { quantity = i.Quantity, lineTotal = i.LineTotal }), Json) : null,
-                    Note = Cut(e.Note, 500), StandardKey = e.Key, StoredFileName = stored, ContentType = "image/png",
-                    CreatedAt = DateTime.UtcNow, CreatedByUserId = Cut(userId, 450)
+                    StoredFileName = stored, ContentType = "image/png", CreatedAt = DateTime.UtcNow, CreatedByUserId = Cut(userId, 450)
                 };
+                ApplyStandardEntry(sample, e);
+                existing[e.Key!] = sample;
                 created.Add((sample, path));
                 _db.OcrTestSamples.Add(sample);
             }
@@ -216,7 +331,7 @@ public sealed class OcrLabService : IOcrLabService
             }
             throw;
         }
-        return (created.Count, skipped, null);
+        return (created.Count, updated, null);
     }
 
     public async Task<bool> DeleteSampleAsync(int id, CancellationToken ct)

@@ -87,7 +87,7 @@ public class ExpensesController : Controller
 
     [HttpGet]
     [Authorize(Roles = "FinanceLead,Admin")]
-    public async Task<IActionResult> Details(int? id, [FromServices] IRefundService refunds)
+    public async Task<IActionResult> Details(int? id, [FromServices] IRefundService refunds, [FromServices] IRedactionService redactions)
     {
         if (id == null) return NotFound();
         var vm = await _ui.GetExpenseAsync(id.Value);
@@ -95,6 +95,8 @@ public class ExpensesController : Controller
         var role = await _access.RoleAsync(User, vm.Project.Id);
         if (!WigoRoles.CanView(role)) return NoAccess();
         vm.Role = role!;
+        // Bản đã che chỉ cho người có quyền duyệt xem (ảnh phục vụ qua Projects/Redactions/{rid}/Image/{page}).
+        if (WigoRoles.CanApprove(role)) vm.Redactions = await redactions.ForExpenseAsync(vm.Expense.Id);
         // 1w30: giao dịch cần hoàn (người ngoài hoặc thành viên ứng trước) kèm thông tin nhận và lịch sử hoàn; số đầy đủ, mã QR và form hoàn chỉ cho người có quyền duyệt.
         ViewData["Refund"] = await refunds.GetAsync(vm.Expense.Id, WigoRoles.CanApprove(role));
         this.RememberProject(vm.Project.Id);

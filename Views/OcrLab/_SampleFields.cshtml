@@ -1,0 +1,40 @@
+@* Các trường đáp án dùng chung cho form "Thêm mẫu" (Samples) và "Sửa mẫu" (EditSample); không gồm ô chọn ảnh và nút gửi.
+   Nằm trong lưới 2 cột của form cha. Hàng điều chỉnh / vùng nhạy cảm do _SampleFormScript dựng từ khối JSON bên dưới. *@
+@model Wigo.Controllers.OcrSampleFormModel
+@using System.Globalization
+@using Wigo.Models
+@{
+    var inv = CultureInfo.InvariantCulture;
+    var data = System.Text.Json.JsonSerializer.Serialize(new
+    {
+        adjustments = Model.Adjustments.Select(a => new { kind = a.Kind, amount = a.Amount }),
+        redactions = Model.Redactions.Select(b => new { kind = b.Kind, x = b.X, y = b.Y, w = b.W, h = b.H }),
+        redactionKinds = OcrTestSample.RedactionKinds.Select(k => new { value = k, text = OcrTestSample.RedactionKindLabel(k) })
+    });
+}
+<script type="application/json" id="sampleFormData">@Html.Raw(data)</script>
+<label>Nhãn <input class="block w-full rounded-lg border p-2" name="Label" maxlength="100" required value="@Model.Label" /></label>
+<label>Loại <select class="block w-full rounded-lg border p-2" name="Kind" required>
+    @foreach (var kind in OcrTestSample.Kinds) { <option value="@kind" selected="@(kind == Model.Kind)">@OcrTestSample.KindLabel(kind)</option> }
+</select></label>
+<label>Số tiền đúng <input class="block w-full rounded-lg border p-2" type="number" step="1" name="ExpectedAmount" value="@Model.Amount?.ToString(inv)" /></label>
+<label>Giảm giá đúng (0 = không giảm) <input class="block w-full rounded-lg border p-2" type="number" step="1" min="0" name="ExpectedDiscount" value="@Model.Discount?.ToString(inv)" /></label>
+<label>Tạm tính đúng <input class="block w-full rounded-lg border p-2" type="number" step="1" min="0" name="ExpectedSubtotal" value="@Model.Subtotal?.ToString(inv)" /></label>
+<fieldset class="sm:col-span-2 rounded-lg border p-3" id="adjustmentBlock">
+    <legend class="px-1 font-medium">Điều chỉnh đúng</legend>
+    <p class="text-sm text-muted-foreground">Mỗi dòng một loại và số tiền có dấu (giảm giá/voucher nhập số âm, phí và thuế nhập số dương). Không chấm nhãn. Bỏ trống toàn bộ = không chấm điều chỉnh.</p>
+    <div id="adjustmentRows" class="mt-2 space-y-2"></div>
+    <button type="button" id="addAdjustment" class="btn btn-outline mt-2">+ Thêm dòng</button>
+    <label class="mt-3 block text-sm"><input type="checkbox" name="NoAdjustments" value="true" checked="@Model.NoAdjustments" /> Hóa đơn không có điều chỉnh (model đọc thừa dòng nào là sai)</label>
+</fieldset>
+<label>Ngày đúng <input class="block w-full rounded-lg border p-2" type="date" name="ExpectedDate" value="@Model.Date?.ToString("yyyy-MM-dd")" /></label>
+<label>Nơi mua đúng <input class="block w-full rounded-lg border p-2" name="ExpectedMerchant" maxlength="200" value="@Model.Merchant" /></label>
+<label>Số hóa đơn đúng <input class="block w-full rounded-lg border p-2" name="ExpectedInvoiceNumber" maxlength="100" value="@Model.InvoiceNumber" /></label>
+<label>Ghi chú <textarea class="block w-full rounded-lg border p-2" name="Note" maxlength="500">@Model.Note</textarea></label>
+<fieldset class="sm:col-span-2 rounded-lg border p-3" id="redactionBlock">
+    <legend class="px-1 font-medium">Vùng nhạy cảm đúng</legend>
+    <p class="text-sm text-muted-foreground">Mỗi vùng một loại thông tin nhạy cảm và hình chữ nhật chuẩn hóa trong khoảng 0–1 theo cả ảnh, gốc ở góc trên trái: x, y là góc trên trái; rộng, cao là kích thước. Bỏ trống toàn bộ = không chấm vùng che.</p>
+    <div id="redactionRows" class="mt-2 space-y-2"></div>
+    <button type="button" id="addRedaction" class="btn btn-outline mt-2">+ Thêm vùng</button>
+    <label class="mt-3 block text-sm"><input type="checkbox" name="NoRedactions" value="true" checked="@Model.NoRedactions" /> Ảnh không có thông tin nhạy cảm (model gợi ý che vùng nào là thừa)</label>
+</fieldset>

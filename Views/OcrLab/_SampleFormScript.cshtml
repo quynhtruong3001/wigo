@@ -1,0 +1,60 @@
+@* Script dùng chung cho form thêm và sửa mẫu: dựng hàng điều chỉnh và hàng vùng nhạy cảm từ khối JSON #sampleFormData
+   (do _SampleFields tạo), đánh số lại tên input sau mỗi lần thêm/xóa để chỉ số liên tục khi gửi form. *@
+<script>
+(() => {
+    const dataEl = document.getElementById('sampleFormData');
+    if (!dataEl) return;
+    const data = JSON.parse(dataEl.textContent);
+
+    // Mỗi control trong hàng mang data-field; tên gửi lên là `${prefix}[i].${field}`.
+    function bindRows(rowsId, addId, prefix, build, initial) {
+        const rows = document.getElementById(rowsId);
+        function renumber() {
+            [...rows.children].forEach((row, i) => {
+                row.querySelectorAll('[data-field]').forEach(el => { el.name = `${prefix}[${i}].${el.dataset.field}`; });
+            });
+        }
+        function add(values) {
+            const row = document.createElement('div');
+            row.className = 'flex flex-wrap items-center gap-2';
+            build(row, values || {});
+            const remove = document.createElement('button');
+            remove.type = 'button'; remove.className = 'btn btn-outline'; remove.textContent = 'Xóa dòng';
+            remove.addEventListener('click', () => { row.remove(); renumber(); });
+            row.append(remove);
+            rows.append(row); renumber();
+        }
+        document.getElementById(addId).addEventListener('click', () => add());
+        (initial || []).forEach(add);
+    }
+
+    function select(field, options, value) {
+        const el = document.createElement('select');
+        el.className = 'rounded-lg border p-2'; el.dataset.field = field;
+        options.forEach(([v, t]) => el.add(new Option(t, v, false, v === value)));
+        return el;
+    }
+    function number(field, placeholder, step, value, extra) {
+        const el = document.createElement('input');
+        el.type = 'number'; el.step = step; el.placeholder = placeholder; el.setAttribute('aria-label', placeholder);
+        el.className = 'rounded-lg border p-2'; el.dataset.field = field;
+        if (value !== undefined && value !== null) el.value = value;
+        if (extra) Object.assign(el, extra);
+        return el;
+    }
+
+    const adjustmentKinds = [['discount', 'Giảm giá/voucher'], ['fee', 'Phí'], ['tax', 'Thuế'], ['other', 'Khác']];
+    bindRows('adjustmentRows', 'addAdjustment', 'Adjustments', (row, v) => {
+        row.append(select('Kind', adjustmentKinds, v.kind), number('Amount', 'Số tiền (có dấu)', '1', v.amount));
+    }, data.adjustments);
+
+    const redactionKinds = data.redactionKinds.map(k => [k.value, k.text]);
+    bindRows('redactionRows', 'addRedaction', 'Redactions', (row, v) => {
+        const unit = { min: 0, max: 1 };
+        row.append(select('Kind', redactionKinds, v.kind),
+            number('X', 'x', '0.001', v.x, unit), number('Y', 'y', '0.001', v.y, unit),
+            number('W', 'rộng', '0.001', v.w, unit), number('H', 'cao', '0.001', v.h, unit));
+        row.querySelectorAll('input').forEach(el => { el.style.width = '6rem'; });
+    }, data.redactions);
+})();
+</script>

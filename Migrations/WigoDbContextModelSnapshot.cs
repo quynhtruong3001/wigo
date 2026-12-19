@@ -1164,6 +1164,9 @@ namespace Wigo.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("ExpectedRedactionsJson")
+                        .HasColumnType("nvarchar(MAX)");
+
                     b.Property<decimal?>("ExpectedSubtotal")
                         .HasColumnType("decimal(18,0)");
 

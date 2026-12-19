@@ -22,6 +22,11 @@
     var legacyLeft = e.EvidenceUrls.Count(u => !referenced.Contains(u));
     var showLegacy = e.NoEvidence || legacyLeft > 0 || (e.Invoices.Count == 0 && e.Transfers.Count == 0);
     string EvidenceHref(string url) => Url.Action("Evidence", "Expenses", new { id = e.Id, index = e.EvidenceUrls.IndexOf(url) })!;
+    // Bản đã che (chỉ có dữ liệu khi người xem có quyền duyệt).
+    (Wigo.Services.RedactionFileInfo Info, string? OriginalHref, bool IsPdf)? RedactionOf(string? url) =>
+        canApprove && !string.IsNullOrEmpty(url) && Model.Redactions.FirstOrDefault(x => x.SourceUrl == url) is { } ri
+            ? (ri, e.EvidenceUrls.Contains(url) ? EvidenceHref(url) : null, url.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+            : null;
     var invoiceSum = e.Invoices.Sum(i => i.Amount);
     string Tone(string action) => action switch { "approved" => "bg-success-soft text-success", "needs_more" or "flagged" => "bg-warning-soft text-warning", "rejected" => "bg-danger-soft text-destructive", _ => "bg-secondary text-primary" };
 }
@@ -48,7 +53,10 @@
                             <div class="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
                                 @if (inv.FileUrl != null && e.EvidenceUrls.Contains(inv.FileUrl))
                                 {
-                                    <partial name="_EvidenceCard" model='(inv.FileUrl.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "invoice_pdf" : "invoice", (string?)inv.FileUrl, (string?)EvidenceHref(inv.FileUrl), false)' />
+                                    <div>
+                                        <partial name="_EvidenceCard" model='(inv.FileUrl.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? "invoice_pdf" : "invoice", (string?)inv.FileUrl, (string?)EvidenceHref(inv.FileUrl), false)' />
+                                        @if (RedactionOf(inv.FileUrl) is { } rp) { <partial name="_RedactionPreview" model="rp" /> }
+                                    </div>
                                 }
                                 else
                                 {
@@ -96,6 +104,7 @@
                     {
                         <div>
                             <partial name="_EvidenceCard" model='("transfer", (string?)t.FileUrl, (string?)(e.EvidenceUrls.Contains(t.FileUrl) ? EvidenceHref(t.FileUrl) : null), false)' />
+                            @if (RedactionOf(t.FileUrl) is { } rp) { <partial name="_RedactionPreview" model="rp" /> }
                             <p class="mt-2 text-xs text-muted-foreground">Số tiền: <b class="money text-brand-ink">@(t.Amount.HasValue ? WigoUi.Money(t.Amount.Value) : "—")</b> · Ngày: <b class="text-brand-ink">@(t.TransferDate?.ToString("dd/MM/yyyy") ?? "—")</b></p>
                             @if (t.HasParties)
                             {
@@ -133,13 +142,19 @@
                     {
                         if (i < e.EvidenceUrls.Count && referenced.Contains(e.EvidenceUrls[i])) { continue; }
                         var href = i < e.EvidenceUrls.Count ? Url.Action("Evidence", "Expenses", new { id = e.Id, index = i }) : null;
-                        <partial name="_EvidenceCard" model="(e.Evidence[i], e.EvidenceUrls.ElementAtOrDefault(i), href, false)" />
+                        <div>
+                            <partial name="_EvidenceCard" model="(e.Evidence[i], e.EvidenceUrls.ElementAtOrDefault(i), href, false)" />
+                            @if (RedactionOf(e.EvidenceUrls.ElementAtOrDefault(i)) is { } rp) { <partial name="_RedactionPreview" model="rp" /> }
+                        </div>
                     }
                     @for (var i = e.Evidence.Count; i < e.EvidenceUrls.Count; i++)
                     {
                         if (referenced.Contains(e.EvidenceUrls[i])) { continue; }
                         var href = i < e.EvidenceUrls.Count ? Url.Action("Evidence", "Expenses", new { id = e.Id, index = i }) : null;
-                        <partial name="_EvidenceCard" model='(e.Evidence.LastOrDefault() ?? "invoice", (string?)e.EvidenceUrls[i], href, false)' />
+                        <div>
+                            <partial name="_EvidenceCard" model='(e.Evidence.LastOrDefault() ?? "invoice", (string?)e.EvidenceUrls[i], href, false)' />
+                            @if (RedactionOf(e.EvidenceUrls[i]) is { } rp) { <partial name="_RedactionPreview" model="rp" /> }
+                        </div>
                     }
                 </div>
             }
@@ -424,6 +439,7 @@
 </div>
 
 @section Scripts {
+    @if (canApprove) { <script src="~/js/wigo-lightbox.js" asp-append-version="true"></script> }
     <script>
         (function () {
             var form = document.getElementById('decisionForm');

@@ -18,7 +18,11 @@ public record RedactionRow(
     RedactionStatus Status,
     int PageCount,
     string? UpdatedByName,
-    DateTime? UpdatedAt);
+    DateTime? UpdatedAt,
+    int RedactedPageCount = 0);
+
+/// <summary>Tình trạng che của một file chứng từ trong một khoản (trang chi tiết khoản).</summary>
+public record RedactionFileInfo(int Id, string SourceUrl, RedactionStatus Status, int RedactedPageCount);
 
 /// <summary>
 /// Che thông tin chứng từ trước khi lên cổng minh bạch (1w31): đồng bộ hàng chờ, lưu ảnh đã che sạch metadata,
@@ -31,6 +35,9 @@ public interface IRedactionService
 
     /// <summary>Danh sách chứng từ cần che của dự án, khoản mới nhất trước.</summary>
     Task<List<RedactionRow>> ListAsync(int projectId);
+
+    /// <summary>Tình trạng che của từng file chứng từ trong một khoản (chỉ đọc, không đồng bộ hàng chờ).</summary>
+    Task<List<RedactionFileInfo>> ForExpenseAsync(int expenseId);
 
     /// <summary>Một bản che kèm khoản của nó (để controller kiểm tra dự án).</summary>
     Task<EvidenceRedaction?> GetAsync(int redactionId);

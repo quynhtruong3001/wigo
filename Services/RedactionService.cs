@@ -90,6 +90,7 @@ public class RedactionService : IRedactionService
                 r.PageCount,
                 r.UpdatedByName,
                 r.UpdatedAt,
+                r.RedactedUrls,
                 ExpenseCreated = r.Expense!.CreatedDate,
                 ExpenseDescription = r.Expense!.Description,
                 ExpenseAmount = r.Expense!.Amount,
@@ -116,7 +117,8 @@ public class RedactionService : IRedactionService
                 x.Status,
                 x.PageCount,
                 x.UpdatedByName,
-                x.UpdatedAt);
+                x.UpdatedAt,
+                (x.RedactedUrls ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries).Length);
             return (Row: row, x.ExpenseCreated, x.ExpenseId, SortIndex: index < 0 ? int.MaxValue : index);
         });
         return mapped.OrderByDescending(x => x.ExpenseCreated)
@@ -124,6 +126,16 @@ public class RedactionService : IRedactionService
             .ThenBy(x => x.SortIndex)
             .Select(x => x.Row)
             .ToList();
+    }
+
+    public async Task<List<RedactionFileInfo>> ForExpenseAsync(int expenseId)
+    {
+        var rows = await _ctx.EvidenceRedactions.AsNoTracking()
+            .Where(r => r.ExpenseId == expenseId)
+            .Select(r => new { r.Id, r.SourceUrl, r.Status, r.RedactedUrls })
+            .ToListAsync();
+        return rows.Select(r => new RedactionFileInfo(r.Id, r.SourceUrl, r.Status,
+            (r.RedactedUrls ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries).Length)).ToList();
     }
 
     public async Task<EvidenceRedaction?> GetAsync(int redactionId) =>

@@ -19,6 +19,20 @@ public sealed record OcrTestSampleInput
     [StringLength(200, ErrorMessage = "Nơi mua tối đa 200 ký tự.")] public string? ExpectedMerchant { get; init; }
     [StringLength(100, ErrorMessage = "Số hóa đơn tối đa 100 ký tự.")] public string? ExpectedInvoiceNumber { get; init; }
     [StringLength(500, ErrorMessage = "Ghi chú tối đa 500 ký tự.")] public string? Note { get; init; }
+    /// <summary>Các vùng thông tin nhạy cảm đúng (loại + x,y,w,h trong 0..1); dòng bỏ trống cả bốn số bị bỏ qua.</summary>
+    public List<OcrRedactionInput>? Redactions { get; init; }
+    /// <summary>Tích "Ảnh không có thông tin nhạy cảm": lưu danh sách rỗng.</summary>
+    public bool NoRedactions { get; init; }
+}
+
+/// <summary>Số nhập dạng chuỗi để tự đọc theo InvariantCulture (chấp nhận dấu phẩy), không phụ thuộc văn hóa máy chủ.</summary>
+public sealed record OcrRedactionInput
+{
+    [StringLength(30)] public string? Kind { get; init; }
+    [StringLength(20)] public string? X { get; init; }
+    [StringLength(20)] public string? Y { get; init; }
+    [StringLength(20)] public string? W { get; init; }
+    [StringLength(20)] public string? H { get; init; }
 }
 
 public sealed record OcrAdjustmentInput
@@ -66,8 +80,16 @@ public interface IOcrLabService
     IReadOnlyList<OcrModelOption> UsableModels(IEnumerable<string>? keys, out string? error);
     Task<List<OcrTestSample>> GetSamplesAsync(CancellationToken ct);
     Task<(OcrTestSample? Sample, string? Error)> AddSampleAsync(IFormFile? image, OcrTestSampleInput input, string? userId, CancellationToken ct);
-    /// <summary>Nhập bộ mẫu chuẩn từ OcrSamples/standard (bỏ qua mẫu đã có theo StandardKey). Lỗi thì trả thông báo tiếng Việt.</summary>
-    Task<(int Added, int Skipped, string? Error)> ImportStandardSetAsync(string? userId, CancellationToken ct);
+    /// <summary>
+    /// Sửa nhãn, loại, đáp án đúng và vùng nhạy cảm của một mẫu; ảnh mới (tùy chọn) thay ảnh cũ. Kết quả các lần chạy cũ là bản chụp nên không đổi.
+    /// Lỗi (không thấy mẫu, dữ liệu không hợp lệ) thì trả thông báo tiếng Việt.
+    /// </summary>
+    Task<(OcrTestSample? Sample, string? Error)> UpdateSampleAsync(int id, IFormFile? image, OcrTestSampleInput input, CancellationToken ct);
+    /// <summary>
+    /// Nhập bộ mẫu chuẩn từ OcrSamples/standard: mẫu mới được thêm cùng ảnh; mẫu đã có (theo StandardKey) được cập nhật đáp án
+    /// từ answers.json và giữ nguyên ảnh. Lỗi thì trả thông báo tiếng Việt (không nhập gì).
+    /// </summary>
+    Task<(int Added, int Updated, string? Error)> ImportStandardSetAsync(string? userId, CancellationToken ct);
     Task<bool> DeleteSampleAsync(int id, CancellationToken ct);
     Task<OcrTestSample?> GetSampleAsync(int id, CancellationToken ct);
     string? SampleImagePath(OcrTestSample s);

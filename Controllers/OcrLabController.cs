@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Wigo.Helpers;
 using Wigo.Models;
 using Wigo.Services;
+using Wigo.Services.Rules;
 
 namespace Wigo.Controllers;
 
@@ -102,9 +103,39 @@ public class OcrLabController : Controller
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> ImportStandardSet(CancellationToken ct)
     {
-        var (added, skipped, error) = await _lab.ImportStandardSetAsync(_userManager.GetUserId(User), ct);
+        var (added, updated, error) = await _lab.ImportStandardSetAsync(_userManager.GetUserId(User), ct);
         if (error != null) TempData["Error"] = error;
-        else TempData["Success"] = $"Đã thêm {added} mẫu chuẩn (bỏ qua {skipped} mẫu đã có).";
+        else TempData["Success"] = $"Đã thêm {added} mẫu, cập nhật đáp án {updated} mẫu.";
+        return RedirectToAction(nameof(Samples));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> EditSample(int id, CancellationToken ct)
+    {
+        var sample = await _lab.GetSampleAsync(id, ct);
+        if (sample == null)
+        {
+            TempData["Error"] = "Không tìm thấy mẫu.";
+            return RedirectToAction(nameof(Samples));
+        }
+        return View(new OcrLabEditSampleViewModel(sample, OcrSampleFormModel.From(sample)));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(11 * 1024 * 1024)]
+    public async Task<IActionResult> EditSample(int id, IFormFile? image, OcrTestSampleInput input, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Dữ liệu mẫu không hợp lệ. Kiểm tra các trường và độ dài.";
+            return RedirectToAction(nameof(EditSample), new { id });
+        }
+        var (_, error) = await _lab.UpdateSampleAsync(id, image, input, ct);
+        if (error != null)
+        {
+            TempData["Error"] = error;
+            return RedirectToAction(nameof(EditSample), new { id });
+        }
+        TempData["Success"] = "Đã cập nhật mẫu thử (kết quả các lần chạy cũ giữ nguyên).";
         return RedirectToAction(nameof(Samples));
     }
 
@@ -189,3 +220,22 @@ public sealed record OcrLabIndexViewModel(IReadOnlyList<OcrLabModelViewModel> Mo
 public sealed record OcrLabSamplesViewModel(IReadOnlyList<OcrTestSample> Samples,
     IReadOnlyList<OcrLabModelViewModel> Models, IReadOnlyList<OcrTestRun> RecentRuns, decimal CostCapUsd);
 public sealed record OcrLabRunViewModel(RunDetail Detail, int MaxParallel);
+
+/// <summary>Giá trị điền sẵn cho các trường dùng chung của form thêm và sửa mẫu (<c>_SampleFields</c>).</summary>
+public sealed record OcrSampleFormModel(string Label, string Kind, decimal? Amount, decimal? Discount, decimal? Subtotal,
+    IReadOnlyList<(string Kind, decimal Amount)> Adjustments, bool NoAdjustments, DateOnly? Date, string? Merchant,
+    string? InvoiceNumber, string? Note, IReadOnlyList<OcrScoring.RedactionBox> Redactions, bool NoRedactions)
+{
+    public static OcrSampleFormModel Empty { get; } = new("", OcrTestSample.Kinds[0], null, null, null, [], false, null, null, null, null, [], false);
+
+    public static OcrSampleFormModel From(OcrTestSample s)
+    {
+        var adjustments = OcrScoring.ParseExpectedAdjustments(s.ExpectedAdjustmentsJson);
+        var redactions = OcrScoring.ParseExpectedRedactions(s.ExpectedRedactionsJson);
+        return new(s.Label, s.Kind, s.ExpectedAmount, s.ExpectedDiscount, s.ExpectedSubtotal,
+            adjustments ?? [], adjustments is { Count: 0 }, s.ExpectedDate, s.ExpectedMerchant, s.ExpectedInvoiceNumber, s.Note,
+            redactions ?? [], redactions is { Count: 0 });
+    }
+}
+
+public sealed record OcrLabEditSampleViewModel(OcrTestSample Sample, OcrSampleFormModel Form);
