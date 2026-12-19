@@ -31,6 +31,8 @@ public interface ISponsorService
     Task<Dictionary<int, HashSet<int>>> LinksAsync(int projectId);
     /// <summary>Đặt danh sách nguồn mà một thành viên nhà tài trợ đại diện (thay thế toàn bộ); ghi nhật ký khi có đổi.</summary>
     Task<(bool Ok, string Message)> SetMemberSourcesAsync(int projectId, int memberId, IEnumerable<int>? sourceIds, ClaimsPrincipal by);
+    /// <summary>Thành viên (vai trò nhà tài trợ) đã được gắn ít nhất một nguồn tài trợ chưa.</summary>
+    Task<bool> MemberHasSourcesAsync(int projectId, int memberId);
     Task<(bool Ok, string Message)> SaveBenefitAsync(int projectId, int? benefitId, int sourceId, string? title, string? description, string? dueDate, string? status, string? proofLink, bool isPublic, IReadOnlyList<IFormFile> proofs, ClaimsPrincipal by);
     Task<(bool Ok, string Message)> RemoveBenefitProofAsync(int projectId, int benefitId, int index, ClaimsPrincipal by);
     Task<(bool Ok, string Message)> DeleteBenefitAsync(int projectId, int benefitId, ClaimsPrincipal by);
@@ -365,6 +367,9 @@ public class SponsorService : ISponsorService
     public async Task<int> PendingCountAsync(int projectId) =>
         await _ctx.SponsorContributions.CountAsync(c => c.ProjectId == projectId && c.Status == SponsorContribution.Pending)
         + await _ctx.SponsorQuestions.CountAsync(q => q.ProjectId == projectId && q.AnsweredAt == null);
+
+    public Task<bool> MemberHasSourcesAsync(int projectId, int memberId) =>
+        _ctx.SponsorSourceLinks.AnyAsync(l => l.ProjectMemberId == memberId && l.Member.ProjectId == projectId);
 
     public async Task<(bool Ok, string Message)> SetMemberSourcesAsync(int projectId, int memberId, IEnumerable<int>? sourceIds, ClaimsPrincipal by)
     {

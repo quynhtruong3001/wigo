@@ -16,3 +16,6 @@ Chỉ ghi thêm ở cuối. Mỗi mục bắt đầu `## [YYYY-MM-DD] <ingest|qu
 
 ## [2026-12-19] query | Jev (TypeSafe AI) để phân loại chứng từ
 - Trang mới [jev-phan-loai-chung-tu.md](jev-phan-loai-chung-tu.md): Jev có trên OpenRouter qua Decisions API, nhận ảnh JPEG/PNG, không nhận PDF, giá đầu vào khoảng $0,021/1M token; chưa thử thật, cần kiểm chính sách dữ liệu.
+
+## [2026-12-19] query | Đối chiếu mã BIN VietQR
+- Trang mới [doi-chieu-bin-vietqr.md](doi-chieu-bin-vietqr.md): so 50 BIN của `Helpers/VietQr.cs` với `api.vietqr.io/v2/banks` (78 mục): không mã nào sai; đổi tên hiển thị 970406 và 970454, thêm 7 mục.

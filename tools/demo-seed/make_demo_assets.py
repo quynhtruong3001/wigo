@@ -338,7 +338,7 @@ def make_transfer(t):
     return {
         "key": t["key"], "kind": t["kind"], "file": name, "fileName": t["key"] + ".png", "sha256": sha,
         "amount": t["amount"], "daysAgo": t["days"], "time": t["time"], "printedDate": iso(t["days"]),
-        "from": t["from"], "to": t["to"], "bank": t["bank_to"], "content": t["content"], "code": t["code"],
+        "from": t["from"], "to": t["to"], "bank": t["bank_to"], "toAccount": t["account"], "fromBank": t["bank"], "content": t["content"], "code": t["code"],
         "income": t["income"], "redacted": redacted,
     }
 

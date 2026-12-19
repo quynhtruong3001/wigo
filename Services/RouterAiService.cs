@@ -279,6 +279,8 @@ public class RouterAiService : IRouterAiService
                   "taxCode": "string or null",
                   "invoiceSymbol": "string or null",
                   "transactionTime": "HH:mm or null",
+                  "sender": { "name": "string or null", "account": "string or null", "bank": "string or null" } or null,
+                  "receiver": { "name": "string or null", "account": "string or null", "bank": "string or null" } or null,
                   "items": [ { "name": "string", "quantity": integer, "unitPrice": number, "discounts": [ { "label": "string", "amount": number (positive integer in VND) } ], "vatRate": number or null, "lineTotal": number or null } ]
                 }
                 "totalAmount" is the FINAL amount the customer actually paid, after all discounts, promotions and vouchers
@@ -300,6 +302,9 @@ public class RouterAiService : IRouterAiService
                 Consistency: sum of lineTotal (or quantity x unitPrice - discounts) + sum of adjustments that are not "included" VAT = totalAmount. Re-check your numbers against this before answering.
                 "taxCode" is the seller's tax code ("Mã số thuế" / MST of the seller, digits only, optionally with a branch suffix); null when absent.
                 "invoiceSymbol" is the invoice series / symbol ("Ký hiệu hóa đơn" / "Ký hiệu", e.g. 1C24TAA); null when absent.
+                "sender" / "receiver": ONLY for a bank-transfer screenshot or receipt: who sent the money ("Người chuyển", "Từ tài khoản", "Tài khoản nguồn") and who received it
+                ("Người nhận", "Đến tài khoản", "Tên người thụ hưởng"): "name" as printed (account-holder name), "account" = account number or phone number as printed (keep any masking such as 0071***345),
+                "bank" = bank name as printed. Use null for each part you cannot read, and null for the whole object when the file is not a transfer (a normal invoice or receipt).
                 Do not include markdown code fences.
                 """;
 
@@ -378,6 +383,12 @@ public class RouterAiService : IRouterAiService
             int iConf = ReadConfidence(root, "invoiceConfidence", 0);
             string? taxCode = root.TryGetProperty("taxCode", out var tc) && tc.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(tc.GetString()) ? tc.GetString()!.Trim() : null;
             string? invoiceSymbol = root.TryGetProperty("invoiceSymbol", out var isy) && isy.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(isy.GetString()) ? isy.GetString()!.Trim() : null;
+            string? ReadStr(JsonElement parent, string name, int max) =>
+                parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var pv) && pv.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(pv.GetString())
+                    ? (pv.GetString()!.Trim().Length > max ? pv.GetString()!.Trim()[..max] : pv.GetString()!.Trim()) : null;
+            // Phản hồi cũ không có "sender" / "receiver": tất cả null.
+            root.TryGetProperty("sender", out var senderEl);
+            root.TryGetProperty("receiver", out var receiverEl);
             string? txTime = root.TryGetProperty("transactionTime", out var tt) && tt.ValueKind == JsonValueKind.String ? tt.GetString() : null;
             decimal? printedSubtotal = ReadMoney(root, "subtotal");
             var items = ParseItems(root);
@@ -442,6 +453,8 @@ public class RouterAiService : IRouterAiService
                 TaxCode: taxCode,
                 InvoiceSymbol: invoiceSymbol,
                 Adjustments: adjustments,
+                SenderName: ReadStr(senderEl, "name", 200), SenderAccount: ReadStr(senderEl, "account", 50), SenderBank: ReadStr(senderEl, "bank", 100),
+                ReceiverName: ReadStr(receiverEl, "name", 200), ReceiverAccount: ReadStr(receiverEl, "account", 50), ReceiverBank: ReadStr(receiverEl, "bank", 100),
                 ModelKey: model.ModelKey, ModelId: model.ModelId, ElapsedMs: stopwatch.ElapsedMilliseconds,
                 InputTokens: inputTokens, OutputTokens: outputTokens, EstimatedCostUsd: estimatedCostUsd
             );

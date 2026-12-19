@@ -32,7 +32,7 @@ public interface IDemoSeeder
 /// <summary>
 /// 1w36: nạp bộ dữ liệu demo (4 dự án, ~30 giao dịch có ảnh chứng từ tự vẽ khớp số liệu, thành viên đủ 5 vai trò, link mời / link nộp,
 /// hoàn tiền, nhà tài trợ, chứng từ đã che, cổng minh bạch bật). Số liệu chứng từ đọc từ <c>DemoAssets/manifest.json</c>; ngày tháng
-/// tính tương đối theo thời điểm seed. Cờ cảnh báo bất thường lấy từ luật thật (<see cref="IWigoUiService.CheckAndNotifyAsync"/>).
+/// tính từ ngày mốc của manifest (khớp ngày in trên ảnh), chỉ hạn link tính từ hiện tại. Cờ cảnh báo bất thường lấy từ luật thật (<see cref="IWigoUiService.CheckAndNotifyAsync"/>).
 /// Chỉ nên gọi khi database chưa có dự án nào (khởi động với Seed:Demo=true) hoặc ngay sau khi lệnh reset-demo đã xóa sạch.
 /// </summary>
 public class DemoSeeder : IDemoSeeder
@@ -110,9 +110,15 @@ public class DemoSeeder : IDemoSeeder
         _ctx = ctx; _users = users; _ui = ui; _config = config; _env = env; _log = log;
     }
 
+    /// <summary>
+    /// Ngày mốc của bộ ảnh demo (manifest.Anchor, ngày in trên ảnh hóa đơn là mốc trừ DaysAgo). Mọi ngày giao dịch / hóa đơn / chuyển khoản / hoàn tiền / dự án
+    /// tính từ mốc này để ngày trong database = ngày in trên ảnh, bất kể seed vào hôm nào. Chỉ hạn link (ExpiresAt) tính từ hiện tại để link luôn còn hạn.
+    /// </summary>
+    private static DateTime _anchor;
+
     private static DateTime LocalDay(int daysAgo, string? time = null)
     {
-        var d = WigoUi.NowLocal().Date.AddDays(-daysAgo);
+        var d = (_anchor == default ? WigoUi.NowLocal().Date : _anchor).AddDays(-daysAgo);
         return time != null && TimeSpan.TryParse(time, out var t) ? d + t : d;
     }
 
@@ -123,6 +129,8 @@ public class DemoSeeder : IDemoSeeder
         var summary = new DemoSeedSummary();
         var manifest = DemoAssets.Load(_env.ContentRootPath)
             ?? throw new InvalidOperationException("Không tìm thấy DemoAssets/manifest.json. Chạy python tools/demo-seed/make_demo_assets.py.");
+        _anchor = DateTime.TryParseExact(manifest.Anchor, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var anchorDay)
+            ? anchorDay.Date : WigoUi.NowLocal().Date;
         DemoAssets.InstallToUploads(_env.ContentRootPath, _env.WebRootPath);
         summary.Assets = manifest.Assets.Count;
 
@@ -453,6 +461,8 @@ public class DemoSeeder : IDemoSeeder
             {
                 SortOrder = order++, FileUrl = a.Url, FileSha256 = a.Sha256, FileName = a.FileName, Amount = a.Amount, TransferDate = LocalDay(a.DaysAgo, a.Time),
                 DocKind = "bank_transfer", DocOther = 0.02, DocEvidence = 0.97, DocSuspicious = false,
+                // 1w25: người chuyển / người nhận đúng chữ in trên ảnh (ảnh không in số tài khoản người chuyển).
+                SenderName = a.From, SenderBank = a.FromBank, ReceiverName = a.To, ReceiverAccount = a.ToAccount, ReceiverBank = a.Bank,
             });
         var dates = e.Invoices.Where(i => i.InvoiceDate.HasValue).Select(i => i.InvoiceDate!.Value).ToList();
         var txDate = LocalDay(tx.DaysAgo, tx.Time);

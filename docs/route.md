@@ -54,8 +54,8 @@ Controller đặt `[Authorize]` ở cấp class. Danh sách và các trang xem d
 | `Budget` | GET | `/Projects/Budget/{id?}` | Như `Details` | Ngân sách theo hạng mục và nguồn tài trợ. |
 | `Report` | GET | `/Projects/Report/{id?}` | Như `Details` | Tab báo cáo: bản xem trước và nút xuất, công tắc watermark. |
 | `Share` | GET | `/Projects/Share/{id?}` | Như `Details` | Tab chia sẻ: link và mã QR cổng công khai, link nộp chứng từ, bật/tắt, phân quyền truy cập. |
-| `Create` | GET | `/Projects/Create` | Đã đăng nhập | Form tạo dự án (bản đầy đủ của hộp thoại). |
-| `Create` | POST | `/Projects/Create` | Đã đăng nhập | Tạo dự án ở trạng thái "Chuẩn bị" và thêm người tạo làm Trưởng dự án. |
+| `Create` | GET | `/Projects/Create` | `FinanceLead`, `Admin`, `SuperAdmin`; `[DenyDemo]` | Form tạo dự án (bản đầy đủ của hộp thoại). |
+| `Create` | POST | `/Projects/Create` | `FinanceLead`, `Admin`, `SuperAdmin`; `[DenyDemo]` | Tạo dự án ở trạng thái "Chuẩn bị" và thêm người tạo làm Trưởng dự án. |
 | `Edit` | GET | `/Projects/Edit/{id}` | Đã đăng nhập, Trưởng dự án | Form sửa tên, thời gian, ngưỡng duyệt. |
 | `Edit` | POST | `/Projects/Edit/{id}` | Đã đăng nhập, Trưởng dự án | Lưu thay đổi dự án. |
 | `Delete` | POST | `/Projects/Delete/{id}` | FinanceLead, Admin, + Trưởng dự án | Xóa dự án và dữ liệu phụ thuộc. |
@@ -111,8 +111,8 @@ Controller đặt `[Authorize]` ở cấp class; các action bên dưới ghi đ
 | `Create` | POST | `/Expenses/Create` | Công khai, kiểm tra Member | Nộp giao dịch kèm file (tối đa 60.000.000 byte mỗi request), rồi chuyển sang `Submitted`. |
 | `Submitted` | GET | `/Expenses/Submitted?token=` | Công khai | Màn hình "đã gửi" định danh bằng mã theo dõi. Mã sai thì 404. |
 | `MyExpenses` | GET | `/Expenses/MyExpenses?projectId=` | Công khai, kiểm tra Member | "Giao dịch của tôi": giao dịch của tài khoản hoặc của mã theo dõi lưu trong cookie, kèm mục "Đang nhập dở" (nháp của tài khoản, mọi dự án). |
-| `Resubmit` | GET | `/Expenses/Resubmit/{id}` | Công khai, kiểm tra Member | Form nộp bổ sung chứng từ; chỉ chủ giao dịch, người giữ mã theo dõi hoặc `FinanceLead`/`Admin` mở được, nếu không 404. |
-| `Resubmit` | POST | `/Expenses/Resubmit/{id}` | Công khai, kiểm tra Member | Gửi file bổ sung, giao dịch về "Chờ duyệt". Cùng điều kiện như GET. |
+| `Resubmit` | GET | `/Expenses/Resubmit/{id}` | Công khai, kiểm tra Member | Form nộp bổ sung chứng từ (mỗi file chọn Hóa đơn/Chuyển khoản); chỉ chủ giao dịch, người giữ mã theo dõi hoặc người quản lý có `CanApprove` ở dự án đó (hoặc `Admin`) mở được, nếu không 404. Giao dịch không ở "Cần bổ sung" thì chuyển về `MyExpenses` kèm thông báo. |
+| `Resubmit` | POST | `/Expenses/Resubmit/{id}` | Công khai, kiểm tra Member | Gửi file bổ sung (`files`, `kinds`), giao dịch về "Chờ duyệt". Cùng điều kiện như GET. |
 | `ExtractOcr` | POST | `/Expenses/ExtractOcr` | Đã đăng nhập, giới hạn tần suất | OCR một file (`file`), trả JSON kết quả hoặc `IsFallback`; ảnh đã đọc thành công trước đó trả từ bộ nhớ đệm. Chưa đăng nhập: 401; quá giới hạn: 429. |
 | `ExtractOcrBatch` | POST | `/Expenses/ExtractOcrBatch` | Đã đăng nhập, giới hạn tần suất | OCR nhiều file (`files`), tối đa 20 file mỗi lần, trả `{ success, items }`; file có trong bộ nhớ đệm không gọi AI. Chưa đăng nhập: 401; quá giới hạn: 429. Kèm `preview_{i}` (ảnh JPEG trang 1 của PDF thứ i, tùy chọn); phản hồi thêm `checks[i]` = `{ kind, pOther, pEvidence, suspicious }` hoặc null (1w33). |
 | `Create` | GET | `/Expenses/Create?projectId=&draftId=&type=&activity=&purpose=&payer=&fundingSource=` | Công khai, kiểm tra Member | `draftId` tùy chọn: mở lại nháp của chính người dùng (không phải của họ hoặc đã mất thì báo và mở form trống). Các tham số còn lại (nút "Nộp giao dịch tiếp theo") điền sẵn form; `type` chỉ nhận `chi`/`thu`, `fundingSource` phải thuộc dự án, giá trị lạ bị bỏ; bị bỏ qua khi có `draftId`. |
@@ -122,7 +122,7 @@ Controller đặt `[Authorize]` ở cấp class; các action bên dưới ghi đ
 | `DeleteDraft` | POST | `/Expenses/DeleteDraft/{id}` | Member, chỉ chủ nháp, antiforgery | Xóa nháp và thư mục ảnh, về `MyExpenses`. |
 | `Edit` | GET | `/Expenses/Edit/{id}` | FinanceLead, Admin | Form sửa giao dịch kiểu cũ. Không có liên kết nào dẫn tới. Danh sách dự án ở ô chọn chỉ gồm dự án mà người dùng được duyệt (Trưởng dự án / Người duyệt). |
 | `Edit` | POST | `/Expenses/Edit/{id}` | FinanceLead, Admin | Lưu dự án, số tiền, tiền tệ, mô tả, trạng thái (qua `ExpenseService`). Phải được duyệt cả dự án hiện tại lẫn dự án chuyển tới. |
-| `Delete` | POST | `/Expenses/Delete/{id}` | FinanceLead, Admin | Xóa một giao dịch (qua `ExpenseService`). Không có GET tương ứng dù có `Views/Expenses/Delete.cshtml`. |
+| `Delete` | POST | `/Expenses/Delete/{id}` | FinanceLead, Admin | Xóa một giao dịch (qua `ExpenseService`); file chứng từ không còn dòng nào tham chiếu bị xóa khỏi `wwwroot/uploads` (`Services/UploadCleanup`), file mẫu `/uploads/demo/` luôn giữ. Không có GET tương ứng dù có `Views/Expenses/Delete.cshtml`. |
 | `Review` | GET | `/Expenses/Review/{id}` | FinanceLead, Admin | Chuyển hướng sang `Details`. |
 | `Review` | POST | `/Expenses/Review/{id}` | FinanceLead, Admin | Đặt trạng thái kiểu cũ (`NewStatus`) qua `ExpenseService`. |
 
@@ -242,6 +242,7 @@ Mọi POST kiểm token chống CSRF. Bảng xếp hạng dùng lại `POST /Ocr
 | `POST /Expenses/Refunds/{rid}/Delete` | `CanApprove` | 1w30: xóa một lần hoàn và file chứng từ; audit `refund_deleted` |
 | `GET /Expenses/Refunds/{rid}/Proof` | `CanApprove` | 1w30: chứng từ chuyển khoản hoàn tiền |
 | `GET /track/{token}/refunds/{rid}` | mã theo dõi của giao dịch | 1w30: người nộp xem chứng từ hoàn của chính giao dịch đó |
+| `GET`/`POST /track/{token}/bo-sung` | mã theo dõi của giao dịch (POST có antiforgery, rate limit `guest`, tối đa 60 MB) | 1w25: người ngoài nộp bổ sung chứng từ khi giao dịch "Cần bổ sung"; không ở trạng thái đó thì quay về trang theo dõi kèm thông báo |
 | `GET /Projects/{id}/Refunds?filter=open\|hold\|notready\|done\|all` | `CanApprove` | 1w30: hàng chờ hoàn tiền; tab "Hoàn tiền" có huy hiệu số khoản chờ hoàn / hoàn một phần |
 | `POST /Expenses/RequestJoin` | thành viên đăng nhập | Từ link dài hạn: yêu cầu vào dự án với vai trò Thành viên nộp |
 

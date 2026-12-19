@@ -126,6 +126,18 @@ public static class AnomalyRules
         else if (target.Invoices.Count == 0 && OcrComparison.EvidenceAmountConflict(target.Ocr) is { } conflict)
             flags.Add(new("evidence_amount_mismatch", "Chứng từ lệch số tiền nhau", conflict, "medium"));
 
+        // 2c-ter. Người nhận trên ảnh chuyển khoản khác người bán / người nhận / chủ tài khoản hoàn tiền (1w25). Chỉ thông tin, không chặn;
+        // chỉ chạy với khoản chi khi ảnh có tên người nhận và giao dịch có tên để đối chiếu.
+        if (!target.IsIncome)
+        {
+            var expected = target.VendorNames.Concat(new[] { target.RecipientNameRaw, target.RefundAccountName })
+                .Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!.Trim()).Distinct().ToList();
+            var wrong = target.Transfers.Where(t => !string.IsNullOrWhiteSpace(t.ReceiverName) && !expected.Any(n => SameParty(n, t.ReceiverName!))).ToList();
+            if (expected.Count > 0 && wrong.Count > 0)
+                flags.Add(new("transfer_party_mismatch", "Người nhận chuyển khoản khác người bán",
+                    $"Ảnh chuyển khoản ghi người nhận “{string.Join("”, “", wrong.Select(t => t.ReceiverName!.Trim()).Distinct())}” không khớp “{string.Join("”, “", expected.Take(3))}”. Có thể chuyển nhầm hoặc nhờ người khác thanh toán hộ; người duyệt nên đối chiếu.", "info"));
+        }
+
         // 2d. Số liệu hóa đơn không khớp (1w29): món (kể cả giảm giá riêng từng món), tạm tính, các dòng điều chỉnh (giảm giá, phí, VAT cộng thêm, làm tròn…)
         // và số tiền hóa đơn; chi tiết phép tính ở InvoiceMath.Check. Mỗi hóa đơn tối đa một cảnh báo, ghép các phát hiện.
         for (var i = 0; i < invoices.Count; i++)
@@ -272,6 +284,29 @@ public static class AnomalyRules
             return new() { new(null, null, null, null, null, null, string.Empty, string.Empty, e.Amount, e.TransactionDate.Date) };
         return invoices.Select(i => new Entry(Clean(i.TaxCode), i.TaxCode?.Trim(), Clean(i.InvoiceSymbol), i.InvoiceSymbol?.Trim(), Clean(i.InvoiceNumber), i.InvoiceNumber?.Trim(),
             Norm(i.Vendor), i.Vendor?.Trim() ?? string.Empty, i.Amount, e.InvoiceDateOf(i))).ToList();
+    }
+
+    /// <summary>Tên người / đơn vị khớp nhau: bỏ dấu, không phân biệt hoa thường; bằng nhau, chứa nhau, hoặc chung ít nhất 2 từ (từ ≥2 ký tự) chiếm từ nửa số từ của tên ngắn hơn.</summary>
+    internal static bool SameParty(string a, string b)
+    {
+        static string Key(string s)
+        {
+            var d = s.Trim().ToLowerInvariant().Replace('đ', 'd').Normalize(System.Text.NormalizationForm.FormD);
+            var sb = new System.Text.StringBuilder();
+            foreach (var ch in d)
+            {
+                var cat = CharUnicodeInfo.GetUnicodeCategory(ch);
+                if (cat == UnicodeCategory.NonSpacingMark) continue;
+                sb.Append(char.IsLetterOrDigit(ch) ? ch : ' ');
+            }
+            return string.Join(' ', sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        }
+        var ka = Key(a); var kb = Key(b);
+        if (ka.Length == 0 || kb.Length == 0) return true;   // thiếu dữ liệu: không cảnh báo
+        if (ka == kb || ka.Contains(kb) || kb.Contains(ka)) return true;
+        var wa = ka.Split(' ').Where(w => w.Length >= 2).ToHashSet(); var wb = kb.Split(' ').Where(w => w.Length >= 2).ToHashSet();
+        var common = wa.Intersect(wb).Count();
+        return common >= 2 && common * 2 >= Math.Min(wa.Count, wb.Count);
     }
 
     private static bool SameCategory(WigoExpense e, string? category) => string.Equals(e.Category, category, StringComparison.OrdinalIgnoreCase);

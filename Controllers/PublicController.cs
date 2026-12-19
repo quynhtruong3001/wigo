@@ -1,6 +1,7 @@
 using Wigo.Helpers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Wigo.Models.Enums;
 using Wigo.Services;
 using Wigo.ViewModels;
@@ -40,6 +41,44 @@ public class PublicController : Controller
         ViewData["Token"] = vm != null && vm.Project.PublicEnabled ? vm.Project.PublicToken : null;
         Response.Headers.CacheControl = "private, no-store";
         return View("~/Views/Portal/Expense.cshtml", vm);
+    }
+
+    /// <summary>
+    /// 1w1-c: người ngoài (không tài khoản) bổ sung ảnh bằng mã theo dõi của chính giao dịch. Chỉ khi giao dịch đang "cần bổ sung";
+    /// POST có antiforgery và rate limit "guest".
+    /// </summary>
+    [HttpGet]
+    [Route("track/{token}/bo-sung")]
+    public async Task<IActionResult> Resubmit(string token)
+    {
+        var expense = string.IsNullOrWhiteSpace(token) ? null : await _ui.GetExpenseByTokenAsync(token.Trim());
+        if (expense == null) return NotFound();
+        if (expense.Status != ExpenseStatus.NeedsMore)
+        {
+            this.Toast("Không cần bổ sung", "Giao dịch này không ở trạng thái cần bổ sung chứng từ.", "warning");
+            return RedirectToAction(nameof(Portal), new { token });
+        }
+        var vm = await _ui.GetExpenseAsync(expense.Id);
+        if (vm == null) return NotFound();
+        ViewData["PostUrl"] = Url.Action(nameof(Resubmit), new { token });
+        ViewData["CancelUrl"] = Url.Action(nameof(Portal), new { token });
+        Response.Headers.CacheControl = "private, no-store";
+        return View(vm);
+    }
+
+    [HttpPost]
+    [Route("track/{token}/bo-sung")]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("guest")]
+    [RequestSizeLimit(60_000_000)]
+    public async Task<IActionResult> Resubmit(string token, List<IFormFile>? files, List<string>? kinds)
+    {
+        var expense = string.IsNullOrWhiteSpace(token) ? null : await _ui.GetExpenseByTokenAsync(token.Trim());
+        if (expense == null) return NotFound();
+        var (ok, message) = await _ui.ResubmitAsync(expense.Id, files, kinds);
+        if (ok) this.Toast("Đã bổ sung ảnh mới", "Người phụ trách sẽ xem lại giao dịch của bạn.");
+        else this.Toast("Chưa gửi được ảnh", message, "warning");
+        return RedirectToAction(nameof(Portal), new { token });
     }
 
     [HttpGet]

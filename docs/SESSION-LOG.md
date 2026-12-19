@@ -230,3 +230,13 @@ Mỗi phiên một mục ở cuối file, không sửa mục cũ. Mẫu: ngày �
 - **Lệnh:** `dotnet build` → 0 lỗi (3 cảnh báo cũ). `reset-demo` trên `WigoDev` chạy 2 lần đạt, gõ sai tên thì dừng, số tài khoản không giảm. Opus kiểm: xóa `wwwroot/uploads/demo` rồi khởi động → chép lại 65 file; `/p/...`, `/Join/...`, `/g/...` 200; khóa tài khoản demo bằng 6 lần sai → "Gỡ khóa" tất cả trên `/Users` → đăng nhập lại được; "Đặt lại giới hạn" 200.
 - **Chưa kiểm:** giới hạn giao dịch/ngày và file/MB đầu cuối; hook kiểm file Jev và gợi ý che (không có khóa AI ở dev).
 - **Lưu ý:** việc nhỏ ở BACKLOG 1w38. Production cần `Seed:DemoPassword` trong cấu hình trước khi reset.
+
+## 19/12/2026 — Sửa lỗi nhỏ trước deploy (A–D)
+- **Người làm:** Sonnet 5.5 kiểm 22 mục còn mở bằng đọc code (13 còn, 5 một phần), rồi sửa; Opus review.
+- **Bảo mật:** bổ sung chứng từ chỉ nhận khi giao dịch "cần bổ sung", quản lý phải có quyền duyệt trong dự án (trước đây mở lại được giao dịch đã ghi sổ / từ chối, và FinanceLead bất kỳ bổ sung được dự án khác); `Projects/Create` chỉ FinanceLead/Admin; `wwwroot/uploads/**` loại khỏi build/publish (không vào manifest `MapStaticAssets`).
+- **Việc nhỏ:** % dòng phí giữ khi gửi; ô nhãn giảm giá món rộng hơn, tiêu đề "Điều chỉnh" không bị ép; duyệt nhà tài trợ không gắn nguồn → cảnh báo; cảnh báo "không phải chứng từ" ở bước 1 form người ngoài; `reset-demo` xóa + seed trong một transaction; ngày demo trong DB theo ngày in trên ảnh; lưu nháp tính vào giới hạn file demo.
+- **Việc vừa:** người ngoài bổ sung ảnh bằng mã theo dõi (`track/{token}/bo-sung`); ảnh bổ sung thành hàng hóa đơn / chuyển khoản (chọn loại từng file) và chạy lại luật; xóa giao dịch / dự án dọn file gốc không còn tham chiếu (`Services/UploadCleanup.cs`, không đụng `/uploads/demo/`); chatbot trả số tiền của hóa đơn khớp, khớp người bán theo một phần tên; PDF báo cáo và PDF cổng có chi tiết hóa đơn.
+- **D:** mã BIN VietQR đối chiếu `api.vietqr.io/v2/banks` (`docs/notes/doi-chieu-bin-vietqr.md`); `/Expenses/Details` hết tràn ngang ở 390px; chuyển khoản có người chuyển / người nhận (migration `TransferParties1w25`, OCR đọc được bằng GPT-6 Luna, luật cảnh báo người nhận khác người bán).
+- **Lệnh:** `dotnet build` 0 lỗi (3 cảnh báo cũ); `reset-demo` trên `WigoDev` đạt, thử rollback; `dotnet publish` vào thư mục tạm không có `wwwroot/uploads`. Opus đo 9 trang chi tiết giao dịch ở 390px: không tràn.
+- **Cấu hình dev:** `RouterAi` chung trỏ OpenRouter, `VisionModel` / `ChatModel` = `openai/gpt-6-luna`.
+- **Còn lại:** thử trên trình duyệt các phần trên thẻ form nộp (BACKLOG 1w25). Kế tiếp: 1w39 tour hướng dẫn, rồi deploy.

@@ -100,15 +100,17 @@ Màn hình chi tiết chỉ hiện bảng quyết định khi giao dịch còn �
 
 ## Nộp bổ sung
 
-Khi giao dịch ở "Cần bổ sung", người nộp thấy ghi chú của người duyệt và nút "Gửi lại ảnh" trong `/Expenses/MyExpenses`. Từ đó vào `/Expenses/Resubmit/{id}` để chọn thêm file.
+Khi giao dịch ở "Cần bổ sung", người nộp thấy ghi chú của người duyệt và nút "Gửi lại ảnh" trong `/Expenses/MyExpenses`. Từ đó vào `/Expenses/Resubmit/{id}` để chọn thêm file; mỗi file chọn là hóa đơn hay chuyển khoản. Người ngoài (không đăng nhập) nộp bổ sung ở `/track/{token}/bo-sung` từ trang theo dõi.
 
 `WigoUiService.ResubmitAsync`:
 
-- Lưu file mới (cùng `SaveFilesAsync`: file trùng nội dung dùng lại file đã có, chỉ bị cảnh báo), nối vào `EvidenceUrls`; file cũ được giữ để người duyệt đối chiếu.
+- Chỉ chạy khi `Status = NeedsMore`; trạng thái khác bị từ chối.
+- Lưu file mới (cùng `SaveFilesDetailedAsync`: file trùng nội dung dùng lại file đã có), bỏ file trùng sha với hóa đơn, chuyển khoản hoặc `EvidenceUrls` sẵn có, nối vào `EvidenceUrls`; file cũ được giữ để người duyệt đối chiếu.
+- Mỗi file mới tạo một dòng `ExpenseInvoice` hoặc `ExpenseTransfer` (theo lựa chọn `kinds`), điền từ bộ đệm OCR nếu có (không gọi AI lúc nộp bổ sung): người bán, số hóa đơn, ngày, số tiền; chuyển khoản thêm người chuyển/người nhận và kết quả kiểm chứng từ.
 - Đặt lại `Status = Pending` và bỏ cờ `NoEvidence` nếu có.
-- Ghi nhật ký `resubmitted` và chạy lại luật cảnh báo với kiểu `resubmitted`.
+- Ghi nhật ký `resubmitted` và chạy lại luật cảnh báo (`CheckAndNotifyAsync`) với kiểu `resubmitted`.
 
-Người được phép nộp bổ sung là: tài khoản đã tạo giao dịch, trình duyệt giữ mã theo dõi của giao dịch trong cookie `wigo_tracks`, hoặc người có vai trò `FinanceLead`/`Admin` (và vẫn phải đăng nhập bằng số điện thoại để có role `Member`). Ghi chú duyệt cũ (`ReviewNote`) không bị xóa khi nộp bổ sung.
+Người được phép nộp bổ sung là: tài khoản đã tạo giao dịch, trình duyệt giữ mã theo dõi của giao dịch trong cookie `wigo_tracks`, hoặc người quản lý có quyền duyệt (`CanApprove`) ở đúng dự án của giao dịch, hoặc `Admin`; ở `/Expenses/Resubmit` vẫn phải đăng nhập bằng số điện thoại để có role `Member`. Người giữ mã theo dõi dùng thẳng `/track/{token}/bo-sung`, không cần đăng nhập. Ghi chú duyệt cũ (`ReviewNote`) không bị xóa khi nộp bổ sung.
 
 ## Trạng thái giao dịch
 
@@ -130,7 +132,7 @@ stateDiagram-v2
     Rejected --> [*]
 ```
 
-Sơ đồ là luồng mà giao diện cho phép. Về mặt code, `DecideAsync` và `ResubmitAsync` không kiểm tra trạng thái nguồn, và nhóm action cũ `Edit`/`Review` của `ExpensesController` có thể đặt bất kỳ trạng thái nào (xem [Giới hạn hiện tại](cau-hinh-trien-khai.md#giới-hạn-hiện-tại)).
+Sơ đồ là luồng mà giao diện cho phép. Về mặt code, `ResubmitAsync` đã kiểm tra trạng thái nguồn (chỉ `NeedsMore`), còn `DecideAsync` không kiểm tra trạng thái nguồn, và nhóm action cũ `Edit`/`Review` của `ExpensesController` có thể đặt bất kỳ trạng thái nào (xem [Giới hạn hiện tại](cau-hinh-trien-khai.md#giới-hạn-hiện-tại)).
 
 ## Vòng đời dự án
 
@@ -185,6 +187,7 @@ Ngưỡng là hằng số trong `AnomalyRules` (chỉ ngưỡng duyệt cấu h�
 | `no_evidence` | Không có chứng từ | Giao dịch nộp qua "Không có minh chứng". | Thu, chi | `high` |
 | `duplicate` | Nghi trùng giao dịch | Tính theo TỪNG hóa đơn của giao dịch (1w23 đợt 3), so với hóa đơn của các giao dịch khác trong dự án: trùng đủ mã số thuế + ký hiệu + số hóa đơn; hoặc trùng số hóa đơn (khi mã số thuế/ký hiệu không mâu thuẫn và người bán cùng tên hoặc một bên thiếu); hoặc trùng đồng thời số tiền, loại thu/chi, ngày hóa đơn và người bán (bỏ qua nếu hai bên có số hóa đơn khác nhau). Lý do ghi "Hóa đơn N: …" khi giao dịch có từ 2 hóa đơn. Giao dịch không có hàng hóa đơn dùng hóa đơn tổng hợp từ cột cũ (số tiền, ngày giao dịch). Mỗi hóa đơn chỉ báo giao dịch trùng đầu tiên tìm thấy. | Thu, chi | `high` |
 | `not_document` | Có thể không phải chứng từ | File hóa đơn / chuyển khoản bị AI (`DocumentCheckService`, 1w33) xếp loại "ảnh khác" hoặc ít giống bằng chứng thanh toán; lý do ghi tên file và hai xác suất. Không chặn nộp (người nộp đã thấy cảnh báo vàng trên thẻ file). | Thu, chi | `medium` |
+| `transfer_party_mismatch` | Người nhận chuyển khoản khác người bán | Ảnh chuyển khoản có tên người nhận (AI đọc, 1w25) không khớp tên người bán trên hóa đơn, tên người nhận hoàn tiền hay tên chủ tài khoản hoàn; so khớp lỏng (chứa nhau hoặc chung ít nhất nửa số từ). Không tạo thông báo cho trưởng tài chính. | Chi | `info` |
 | `ocr_mismatch` | Số tiền khác AI đọc | Với từng hóa đơn: số tiền ghi trên hóa đơn không bằng số tiền AI đọc từ chính file hóa đơn đó (`ExpenseInvoices.OcrData`; xem [Đối chiếu với AI](#đối-chiếu-với-ai)). Lý do nêu thêm lý do sửa người nộp ghi (`ExpenseInvoices.AmountEditReason`, "không ghi lý do" khi trống; 1w29). Ngày, đơn vị, số hóa đơn lệch không tạo cảnh báo. Lý do ghi "Hóa đơn N: …" khi có từ 2 hóa đơn. | Thu, chi | `high` |
 | `evidence_amount_mismatch` | Chuyển khoản lệch số tiền giao dịch | Giao dịch có ít nhất 1 ảnh chuyển khoản, MỌI ảnh đã đọc được số tiền (> 0), và tổng các ảnh chuyển khoản khác số tiền giao dịch (= tổng hóa đơn). Ví dụ "Chuyển khoản 110.000.000₫ ≠ tổng hóa đơn 100.000.000₫". Có ảnh chưa đọc được số tiền thì không cảnh báo. Thay luật 1w9 cũ; chỉ giao dịch cũ không có hàng hóa đơn lẫn ảnh chuyển khoản còn dùng `OcrComparison.EvidenceAmountConflict` trên `OcrData` cấp giao dịch (tên hiển thị "Chứng từ lệch số tiền nhau"). Trình duyệt cũng hiện cảnh báo không chặn cạnh dòng tổng chuyển khoản. | Thu, chi | `medium` |
 | `items_mismatch` | Tổng món không khớp | Với từng hóa đơn, `InvoiceMath.Check` (1w29): (a) từng món có `lineTotal` in trên hóa đơn mà số lượng × đơn giá − giảm giá của món lệch; (b) tạm tính in trên hóa đơn ≠ tổng thành tiền các món; (c) tổng các món + các dòng điều chỉnh (`AdjustmentsJson`; VAT đã gồm trong giá không cộng) ≠ số tiền hóa đơn; (d) không có món nhưng có `Subtotal`: `Subtotal` + điều chỉnh ≠ số tiền hóa đơn (thay phép `Subtotal` − giảm giá cũ); (e) dòng điều chỉnh sai dấu (giảm giá dương, phí/thuế âm) hoặc giảm giá món ghi số âm. Các phát hiện của một hóa đơn ghép thành MỘT cảnh báo. Dung sai 1₫ mỗi đơn vị (tối đa 1.000₫) chỉ áp dụng khi phép tính đi qua đơn giá (món chưa có `lineTotal`); các phép còn lại so đúng. Bỏ qua phần món khi mọi món có đơn giá 0 và không có `lineTotal`. Lý do ghi "Hóa đơn N: …" khi có từ 2 hóa đơn. | Thu, chi | `medium` |

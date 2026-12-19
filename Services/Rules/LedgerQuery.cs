@@ -37,6 +37,13 @@ public static class LedgerQuery
         "hang", "muc", "tung", "khoan", "nao", "lon", "nhat", "con", "lai", "dau", "tu", "nhan", "dung", "giao", "dich", "nguon",
     });
 
+    /// <summary>Từ thông dụng trong tên doanh nghiệp: một mình nó không đủ để xác định người bán.</summary>
+    private static readonly HashSet<string> VendorGeneric = new(new[]
+    {
+        "nha", "cong", "ty", "tnhh", "cp", "co", "phan", "hang", "shop", "tiem", "dich", "vu", "quan", "cua", "sach", "xe", "an", "uong",
+        "thuong", "mai", "san", "xuat", "khau", "tong", "dai", "ly", "chi", "nhanh", "mot", "thanh", "vien", "trung", "tam", "huu", "han",
+    });
+
     public static readonly string[] PublicSuggestions =
     {
         "Đã chi bao nhiêu cho từng hạng mục?",
@@ -83,6 +90,22 @@ public static class LedgerQuery
         }
 
         string Line(LedgerGroup g) => $"{g.Label}: {M(g.Total)}, gồm {g.Count} khoản";
+
+        // Khớp theo hóa đơn / món (C4): số tiền của mục là tổng các hóa đơn KHỚP (không phải cả giao dịch), dòng chú thích ghi rõ thuộc giao dịch nào.
+        // Hóa đơn thiếu số tiền thì giữ số tiền cả giao dịch.
+        LedgerGroup HitGroup(string label, IEnumerable<(WigoExpense E, IReadOnlyList<WigoInvoice> Inv)> hits)
+        {
+            var items = hits.OrderByDescending(h => h.E.TransactionDate).Select(h =>
+            {
+                var it = Item(h.E);
+                if (h.Inv.Count == 0 || h.Inv.Any(i => i.Amount <= 0)) return it;
+                var lines = h.Inv.Select(i => "Hóa đơn" + (string.IsNullOrWhiteSpace(i.InvoiceNumber) ? "" : $" số {i.InvoiceNumber}")
+                    + $": {(string.IsNullOrWhiteSpace(i.Vendor) ? "không rõ người bán" : i.Vendor)} · {h.E.InvoiceDateOf(i):dd/MM/yyyy} · {M(i.Amount)}"
+                    + $" — thuộc giao dịch {h.E.Code} “{h.E.Title}” (tổng giao dịch {M(h.E.Amount)})").ToList();
+                return it with { Amount = h.Inv.Sum(i => i.Amount), Invoices = lines };
+            }).ToList();
+            return new LedgerGroup(label, items.Sum(i => i.Amount), items.Count, items.Count > 0 && items.All(i => i.IsIncome), items);
+        }
 
         if (string.IsNullOrWhiteSpace(q))
             return new LedgerAnswer("Bạn muốn tra cứu khoản nào? Có thể hỏi theo hạng mục, nhà cung cấp, nguồn tài trợ hoặc tháng.", Array.Empty<LedgerGroup>(), suggestions);
@@ -145,23 +168,53 @@ public static class LedgerQuery
 
         // ---------- entity matches ----------
         // Số hóa đơn (tìm theo từng hóa đơn): một từ trong câu hỏi trùng số hóa đơn đã chuẩn hóa (bỏ ký tự khác chữ/số), từ 3 ký tự trở lên.
-        var qTokens = q.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => Regex.Replace(w, "[^a-z0-9]", "")).Where(w => w.Length >= 3).ToHashSet();
-        var numberHits = scope.Where(e => e.EffectiveInvoices.Any(i => !string.IsNullOrWhiteSpace(i.InvoiceNumber)
-            && qTokens.Contains(Regex.Replace(Normalize(i.InvoiceNumber!), "[^a-z0-9]", "")))).ToList();
+        // Số hóa đơn hay có dấu gạch ("HD-028491") nên câu hỏi chuẩn hóa thành hai từ: thử cả các từ ghép liền nhau (tối đa 3 từ).
+        var qRaw = q.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => Regex.Replace(w, "[^a-z0-9]", "")).Where(w => w.Length > 0).ToList();
+        var qTokens = qRaw.Where(w => w.Length >= 3).ToHashSet();
+        for (var n = 2; n <= 3; n++)
+            for (var s = 0; s + n <= qRaw.Count; s++)
+            {
+                var joined = string.Concat(qRaw.Skip(s).Take(n));
+                if (joined.Length >= 3 && joined.Any(char.IsDigit)) qTokens.Add(joined);
+            }
+        bool NumberMatches(WigoInvoice i) => !string.IsNullOrWhiteSpace(i.InvoiceNumber) && qTokens.Contains(Regex.Replace(Normalize(i.InvoiceNumber!), "[^a-z0-9]", ""));
+        var numberHits = scope.Where(e => e.EffectiveInvoices.Any(NumberMatches)).ToList();
         if (numberHits.Count > 0)
         {
-            var g = Group("Khớp số hóa đơn", numberHits);
+            var g = HitGroup("Khớp số hóa đơn", numberHits.Select(e => (e, (IReadOnlyList<WigoInvoice>)e.EffectiveInvoices.Where(NumberMatches).ToList())));
             return new LedgerAnswer($"{Line(g)}.{scopeNote}", new[] { g }, suggestions);
         }
 
         // Người bán: tìm theo từng hóa đơn (một giao dịch nhiều hóa đơn có thể có nhiều người bán).
-        var vendor = scope.SelectMany(e => e.VendorNames).Distinct()
-            .Select(v => (Name: v, Key: Normalize(v))).Where(v => v.Key.Length >= 3 && q.Contains(v.Key)).OrderByDescending(v => v.Key.Length).FirstOrDefault();
-        if (vendor.Name != null)
+        // Khớp khi câu hỏi chứa nguyên tên đã chuẩn hóa (bỏ dấu, không phân biệt hoa thường), hoặc chứa một đoạn từ liên tiếp của tên:
+        // đoạn ≥2 từ (≥5 ký tự) hoặc một từ ≥4 ký tự không phải từ dừng / từ thông dụng của tên doanh nghiệp. Khớp nhiều từ hơn thắng; hòa thì hiện cả các người bán hòa.
+        var qWordList = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        int VendorScore(string key)
         {
-            var rows = scope.Where(e => e.VendorNames.Contains(vendor.Name)).ToList();
-            var g = Group(vendor.Name, rows);
-            return new LedgerAnswer($"{Line(g)}.{scopeNote}", new[] { g }, suggestions);
+            if (key.Length < 3) return 0;
+            if (q.Contains(key)) return 1000 + key.Length;
+            var kw = key.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var best = 0;
+            for (var s = 0; s < qWordList.Length; s++)
+                for (var len = Math.Min(kw.Length, qWordList.Length - s); len >= 1; len--)
+                {
+                    var run = qWordList.Skip(s).Take(len).ToArray();
+                    if (!(" " + string.Join(" ", kw) + " ").Contains(" " + string.Join(" ", run) + " ")) continue;
+                    var text = string.Join(" ", run);
+                    var ok = len >= 2 ? text.Length >= 5 && run.Any(w => !Stop.Contains(w) && !VendorGeneric.Contains(w))
+                        : run[0].Length >= 4 && !Stop.Contains(run[0]) && !VendorGeneric.Contains(run[0]);
+                    if (ok) best = Math.Max(best, len * 10 + text.Length);
+                    break;
+                }
+            return best;
+        }
+        var vendorScores = scope.SelectMany(e => e.VendorNames).Distinct()
+            .Select(v => (Name: v, Score: VendorScore(Normalize(v)))).Where(v => v.Score > 0).OrderByDescending(v => v.Score).ToList();
+        if (vendorScores.Count > 0)
+        {
+            var top = vendorScores.Where(v => v.Score == vendorScores[0].Score).Take(3).ToList();
+            var vgroups = top.Select(v => Group(v.Name, scope.Where(e => e.VendorNames.Contains(v.Name)))).ToList();
+            return new LedgerAnswer(string.Join("\n", vgroups.Select(g => Line(g))) + "." + scopeNote, vgroups, suggestions);
         }
 
         var source = project.FundingSources.Select(f => (f.Name, Key: Normalize(f.Name))).Where(f => f.Key.Length >= 3 && q.Contains(f.Key)).FirstOrDefault();
@@ -240,15 +293,21 @@ public static class LedgerQuery
 
         // ---------- transaction titles / item names ("bánh trung thu", "poster") ----------
         var significant = q.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length >= 3 && !Stop.Contains(w)).Distinct().ToList();
-        var titleHits = scope.Where(e =>
+        bool TextMatches(string text)
         {
-            var text = Normalize(e.Title + " " + string.Join(" ", e.Items.Select(i => i.Name)));
             var words = text.Split(' ');
             return (q.Length >= 4 && text.Contains(q)) || (significant.Count >= 2 && significant.Count(w => words.Contains(w)) >= 2);
-        }).ToList();
+        }
+        var titleHits = scope.Where(e => TextMatches(Normalize(e.Title + " " + string.Join(" ", e.Items.Select(i => i.Name))))).ToList();
         if (titleHits.Count > 0)
         {
-            var g = Group($"Khớp “{question!.Trim()}”", titleHits);
+            // Hóa đơn khớp riêng bằng tên món của chính nó; khớp ở tiêu đề giao dịch thì lấy cả giao dịch.
+            var g = HitGroup($"Khớp “{question!.Trim()}”", titleHits.Select(e =>
+            {
+                if (e.EffectiveInvoices.Count == 0 || TextMatches(Normalize(e.Title))) return (e, (IReadOnlyList<WigoInvoice>)Array.Empty<WigoInvoice>());
+                var inv = e.EffectiveInvoices.Where(i => TextMatches(Normalize(string.Join(" ", i.Items.Select(x => x.Name))))).ToList();
+                return (e, (IReadOnlyList<WigoInvoice>)inv);
+            }));
             return new LedgerAnswer($"{Line(g)}.{scopeNote}", new[] { g }, suggestions);
         }
 

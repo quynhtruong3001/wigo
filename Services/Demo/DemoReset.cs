@@ -43,9 +43,13 @@ public static class DemoReset
             return 1;
         }
 
+        // Xóa + nạp lại trong CÙNG một giao dịch: nạp lỗi thì rollback, dữ liệu cũ còn nguyên (kể cả tài khoản demo mới tạo dở).
+        // DemoSeeder và UserManager dùng chung DbContext của scope này nên tự tham gia giao dịch; không có luồng nào trong seed tự mở giao dịch.
         var deleted = new List<(string Table, int Rows)>();
-        await using (var tx = await db.Database.BeginTransactionAsync())
+        DemoSeedSummary summary;
+        try
         {
+            await using var tx = await db.Database.BeginTransactionAsync();
             // Thứ tự theo khóa ngoại: bảng con (NoAction) trước, bảng cha sau.
             async Task Wipe<T>(string name, IQueryable<T> set) where T : class => deleted.Add((name, await set.ExecuteDeleteAsync()));
             await Wipe("SponsorQuestions", db.SponsorQuestions);
@@ -70,15 +74,23 @@ public static class DemoReset
             await Wipe("Reports", db.Reports);
             await Wipe("Projects", db.Projects);
             await Wipe("DemoUsageCounters", db.DemoUsageCounters);
+            db.ChangeTracker.Clear();
+
+            summary = await services.GetRequiredService<IDemoSeeder>().SeedAsync();
             await tx.CommitAsync();
         }
-        db.ChangeTracker.Clear();
+        catch (Exception ex)
+        {
+            output.WriteLine();
+            output.WriteLine($"LỖI khi xóa hoặc nạp lại bộ demo: {ex.GetType().Name}: {ex.Message}");
+            if (ex.InnerException != null) output.WriteLine($"  Chi tiết: {ex.InnerException.Message}");
+            output.WriteLine("Đã hoàn tác toàn bộ (rollback): dữ liệu cũ còn nguyên, chưa xóa gì. Sửa lỗi rồi chạy lại reset-demo.");
+            return 4;
+        }
 
         output.WriteLine("Đã xóa:");
         foreach (var (table, rows) in deleted) output.WriteLine($"  {table,-22} {rows}");
         output.WriteLine("Lưu ý: file trong wwwroot/uploads không bị xóa (file mồ côi, chỉ tốn chỗ); ảnh demo được chép lại vào wwwroot/uploads/demo.");
-
-        var summary = await services.GetRequiredService<IDemoSeeder>().SeedAsync();
         output.WriteLine();
         output.WriteLine($"Đã nạp: {summary.Projects} dự án, {summary.Expenses} giao dịch, {summary.Assets} ảnh chứng từ.");
         if (summary.AccountsSkipped) output.WriteLine("Tài khoản demo: KHÔNG tạo (thiếu cấu hình Seed:DemoPassword).");

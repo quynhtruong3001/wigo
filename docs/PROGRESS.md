@@ -2,7 +2,7 @@
 
 ## Bàn giao (đọc đầu tiên — cập nhật cuối MỖI phiên, tối đa khoảng 25 dòng)
 
-**Cập nhật lần cuối:** 19/12/2026 (xong 1w36 bộ seed demo + reset + giới hạn tài khoản demo).
+**Cập nhật lần cuối:** 19/12/2026 (xong 1w36 và đợt sửa lỗi nhỏ A–D).
 
 **Đang ở đâu**
 - Mã nguồn ở repo `quynhtruong3001/wigo` (nhánh `master`), push `master` tự deploy. Nhánh `dev` đã merge vào `master` và deploy production ngày 18/12 (commit 9775671); từ đây merge = deploy, phải hỏi người dùng.
@@ -20,7 +20,8 @@
 - 1w30 xong 19/12, CHỈ LOCAL trên `dev`: thành viên chọn "Chi bằng tiền quỹ" / "Tôi ứng trước, cần hoàn" khi nộp; người duyệt hoàn bằng VietQR, ghi nhận nhiều lần, ảnh chuyển khoản bắt buộc; trang `/Projects/{id}/Refunds` + tab "Hoàn tiền"; người nộp xem ở `track/{token}`. Migration mới `Refunds1w30`. Đã thử trên trình duyệt (1w34, 19/12).
 - 1w32 xong 19/12, CHỈ LOCAL trên `dev`: nhà tài trợ gắn với 1+ nguồn tài trợ (chủ dự án tick ở trang Thành viên / khi duyệt), trang `/Sponsor/{id}` (đã góp / đã chi / còn lại, dòng tiền cả dự án + lọc nguồn mình, chứng từ ĐÃ CHE kể cả khi cổng tắt), quyền lợi truyền thông + minh chứng (mục cổng `benefits`, mặc định tắt), xác nhận khoản góp (cộng vào `FundingSource.Amount`, không tạo khoản thu), hỏi đáp về một khoản chi; quản lý ở tab "Nhà tài trợ" `/Projects/{id}/Sponsors`. Migration mới `Sponsors1w32`. Dự án có nhà tài trợ: MỌI khoản đã ghi sổ vào hàng chờ che. Đã thử trên trình duyệt (1w35, 19/12).
 - 1w36 xong 19/12, CHỈ LOCAL trên `dev`: ảnh bill tự vẽ ở `DemoAssets/` (script `tools/demo-seed/make_demo_assets.py`, số liệu ở `manifest.json`), `DemoSeeder` (4 dự án, 29 giao dịch, 8 tài khoản demo `*@demo.wigo.vn` + SĐT `090100000x`), lệnh `dotnet run -- reset-demo` (đã thử trên `WigoDev`), giới hạn tài khoản demo + khung "Tài khoản demo" trên `/Users` (gỡ khóa / đặt lại đã thử). Migration mới `DemoSeed1w36`. Việc nhỏ còn lại: 1w38.
-- Thứ tự kế tiếp: thêm `Seed:DemoPassword` vào `appsettings.Production.json` + secret → sao lưu production (tùy chọn: dữ liệu production đều là seed) → merge `dev` → `master` → `ASPNETCORE_ENVIRONMENT=Production dotnet run -- reset-demo` vào production (mỗi bước đụng production hỏi người dùng).
+- Lỗi nhỏ A–D trước deploy đã sửa 19/12 (chi tiết ở SESSION-LOG). Migration mới `TransferParties1w25`. `Seed:DemoPassword` đã có trong `appsettings.Production.json` và secret.
+- Thứ tự kế tiếp: **1w39 tour hướng dẫn theo vai trò** (đã chốt ở BACKLOG, làm trước deploy) → thử form nộp trên trình duyệt (1w25) → sao lưu production (tùy chọn) → merge `dev` → `master` → `ASPNETCORE_ENVIRONMENT=Production dotnet run -- reset-demo` vào production (mỗi bước đụng production hỏi người dùng).
 - **Người dùng:** thử trên site thật: giao dịch cũ hiển thị đúng, nộp giao dịch nhiều hóa đơn, `/OcrLab`; chọn model OCR mặc định.
 - Production chưa có khóa AI (OCR chạy chế độ nhập tay): điền `RouterAi:*` vào `appsettings.Production.json` (khóa Gemini của project CÓ billing nếu dùng dữ liệu thật), cập nhật secret `APPSETTINGS_PRODUCTION`, chạy lại workflow deploy.
 - **Đợt code kế tiếp do người dùng chọn:** 1w18 (chốt hướng gói) rồi 1w1, hoặc 1w14; 1w25 khi cần. Xem [BACKLOG.md](BACKLOG.md).

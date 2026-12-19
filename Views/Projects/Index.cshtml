@@ -22,7 +22,10 @@
     </div>
     <div class="flex shrink-0 flex-wrap gap-2">
         <button type="button" class="btn btn-outline btn-lg" onclick="document.getElementById('orgShareDialog').showModal()"><i data-lucide="link-2"></i> Hồ sơ công khai</button>
-        <button type="button" class="btn btn-primary btn-lg" onclick="document.getElementById('createProjectDialog').showModal()"><i data-lucide="plus"></i> Tạo dự án mới</button>
+        @if (User.IsInRole("FinanceLead") || User.IsInRole("Admin") || User.IsInRole("SuperAdmin"))
+        {
+            <button type="button" class="btn btn-primary btn-lg" onclick="document.getElementById('createProjectDialog').showModal()"><i data-lucide="plus"></i> Tạo dự án mới</button>
+        }
     </div>
 </div>
 

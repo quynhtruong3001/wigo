@@ -67,7 +67,7 @@ Dành cho người nộp chứng từ, tại `/Account/MemberLogin`. Một ô nh
 
 `Services/MemberOtpService.cs` và các `ISmsSender` vẫn được đăng ký trong DI nhưng không có nơi nào gọi, nên các khóa `Sms:*` không ảnh hưởng đến đăng nhập (xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#khóa-cấu-hình)).
 
-Thành viên chỉ dùng được các màn hình nộp và theo dõi: `Create`, `MyExpenses`, `Resubmit`. Các action này là `[AllowAnonymous]` ở cấp attribute nhưng tự gọi `RequireMember()` (đã đăng nhập và có role `Member`), vì controller `ExpensesController` đặt `[Authorize]` ở cấp class và các action quản lý bên trong yêu cầu role `FinanceLead`/`Admin`.
+Thành viên chỉ dùng được các màn hình nộp và theo dõi: `Create`, `MyExpenses`, `Resubmit`. `Resubmit` chỉ mở được cho chủ giao dịch, người giữ mã theo dõi hoặc người quản lý có `CanApprove` ở dự án của giao dịch (không còn đặc quyền chung cho mọi `FinanceLead`), và chỉ khi giao dịch "Cần bổ sung". Các action này là `[AllowAnonymous]` ở cấp attribute nhưng tự gọi `RequireMember()` (đã đăng nhập và có role `Member`), vì controller `ExpensesController` đặt `[Authorize]` ở cấp class và các action quản lý bên trong yêu cầu role `FinanceLead`/`Admin`.
 
 ## Role hệ thống và vai trò theo dự án
 
@@ -155,11 +155,11 @@ Cổng công khai `/p/{token}` (khi dự án bật công khai) ai có link cũng
 
 - GET: danh sách dự án = `SubmittableProjectIdsAsync` giao với dự án chưa lưu trữ và đang nhận chứng từ. Không có dự án nào: trang "Bạn chưa thuộc dự án nào đang nhận chứng từ" (`Views/Expenses/NoProject.cshtml`). `projectId` trên URL chỉ được dùng nếu người đó được phép nộp vào dự án đó, nếu không thì lấy dự án đầu tiên trong danh sách; có từ hai dự án thì form hiện ô chọn dự án (đổi dự án = tải lại form với `?projectId=`).
 - POST `Create` và `SaveDraft`: server kiểm lại `ProjectId` bằng `RoleAsync` + `WigoRoles.CanSubmit`; sai thì chuyển về form kèm thông báo (POST) hoặc HTTP 403 JSON (nháp). `ExtractOcr`/`ExtractOcrBatch` không nhận `projectId` nên không cần kiểm.
-- Không có đường nộp ẩn danh (không đăng nhập): mọi đường nộp đều qua `RequireMember`. Mã theo dõi `/track/...` chỉ để xem trạng thái.
+- Không có đường nộp ẩn danh (không đăng nhập) vào dự án: nộp mới đều qua `RequireMember` hoặc link nộp `/g/{token}`. Mã theo dõi `/track/...` để xem trạng thái và, riêng khi giao dịch "Cần bổ sung", nộp bổ sung chứng từ qua `/track/{token}/bo-sung` (chỉ đúng giao dịch của mã đó).
 
 Hai điểm bổ sung:
 
-- Tạo dự án mới (`/Projects/Create`) không kiểm tra vai trò theo dự án vì dự án chưa tồn tại; người tạo trở thành Trưởng dự án (nếu là `FinanceLead`/`Admin`, xem quy tắc phòng thủ).
+- Tạo dự án mới (`/Projects/Create`) chỉ cho `FinanceLead`/`Admin`/`SuperAdmin` (`[Authorize(Roles)]`, thành viên và nhà tài trợ bị chặn; nút "Tạo dự án" ẩn với họ) và không kiểm tra vai trò theo dự án vì dự án chưa tồn tại; người tạo trở thành Trưởng dự án (nếu là `FinanceLead`/`Admin`, xem quy tắc phòng thủ).
 - Khu công khai (`/Portal/...`, `/track/...`, `/org/...`) không dùng vai trò theo dự án. `Account/SponsorWelcome` liệt kê các dự án mà người dùng có vai trò `sponsor` (liên kết tới cổng công khai nếu bật và tới `SponsorReport` của từng nguồn tài trợ).
 
 ## Tài khoản demo (1w36)

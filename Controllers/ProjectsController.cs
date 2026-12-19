@@ -103,6 +103,7 @@ public class ProjectsController : Controller
 
     /// <summary>Full-page fallback for CreateProjectDialog.</summary>
     [HttpGet]
+    [Authorize(Roles = "FinanceLead,Admin,SuperAdmin")]
     [DenyDemo(DemoUser.CannotCreateProject)]
     public IActionResult Create() => View(new WigoCreateProjectInput
     {
@@ -114,6 +115,7 @@ public class ProjectsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = "FinanceLead,Admin,SuperAdmin")]
     [DenyDemo(DemoUser.CannotCreateProject)]
     public async Task<IActionResult> Create(WigoCreateProjectInput model)
     {
@@ -320,7 +322,10 @@ public class ProjectsController : Controller
     {
         if (!await CanManageAsync(id)) return NoAccess(id);
         var (ok, message) = await _access.AddMemberAsync(id, identifier, role, User);
-        this.Toast(ok ? "Đã cấp quyền" : "Chưa cấp được quyền", message, ok ? "success" : "warning");
+        if (ok && role == WigoRoles.Sponsor)
+            this.Toast("Đã cấp quyền", "Đã cấp quyền nhưng chưa gắn nguồn tài trợ nào — nhà tài trợ sẽ chưa thấy phần của mình; gắn ở trang Thành viên/Nhà tài trợ.", "warning");
+        else
+            this.Toast(ok ? "Đã cấp quyền" : "Chưa cấp được quyền", message, ok ? "success" : "warning");
         return RedirectToAction(nameof(Share), new { id });
     }
 
@@ -330,7 +335,10 @@ public class ProjectsController : Controller
     {
         if (!await CanManageAsync(id)) return NoAccess(id);
         var (ok, message) = await _access.ChangeRoleAsync(id, memberId, role, User);
-        this.Toast(ok ? "Đã đổi quyền" : "Chưa đổi được quyền", message, ok ? "success" : "warning");
+        if (ok && role == WigoRoles.Sponsor && !await _sponsors.MemberHasSourcesAsync(id, memberId))
+            this.Toast("Đã đổi quyền", "Đã đổi quyền nhưng chưa gắn nguồn tài trợ nào — nhà tài trợ sẽ chưa thấy phần của mình; gắn ở trang Thành viên/Nhà tài trợ.", "warning");
+        else
+            this.Toast(ok ? "Đã đổi quyền" : "Chưa đổi được quyền", message, ok ? "success" : "warning");
         return RedirectToAction(nameof(Share), new { id });
     }
 
@@ -429,7 +437,11 @@ public class ProjectsController : Controller
     {
         if (!await CanManageAsync(id)) return NoAccess(id);
         var (ok, message) = await _invites.ApproveAsync(id, requestId, role, User, sponsorSourceIds);
-        this.Toast(ok ? "Đã duyệt yêu cầu" : "Chưa duyệt được", message, ok ? "success" : "warning");
+        // 1w37-a: vẫn duyệt, nhưng nhà tài trợ chưa gắn nguồn nào thì chưa thấy gì → cảnh báo người duyệt.
+        if (ok && role == WigoRoles.Sponsor && (sponsorSourceIds == null || sponsorSourceIds.Count == 0))
+            this.Toast("Đã duyệt yêu cầu", "Đã duyệt nhưng chưa gắn nguồn tài trợ nào — nhà tài trợ sẽ chưa thấy phần của mình; gắn ở trang Thành viên/Nhà tài trợ.", "warning");
+        else
+            this.Toast(ok ? "Đã duyệt yêu cầu" : "Chưa duyệt được", message, ok ? "success" : "warning");
         return Redirect(Url.Action(nameof(Share), new { id }) + "#join-requests");
     }
 

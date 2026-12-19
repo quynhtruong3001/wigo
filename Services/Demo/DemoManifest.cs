@@ -65,6 +65,9 @@ public class DemoAsset
     public string? From { get; set; }
     public string? To { get; set; }
     public string? Bank { get; set; }
+    /// <summary>Ảnh chuyển khoản: số tài khoản người nhận và ngân hàng của người chuyển, đúng chữ in trên ảnh (người chuyển: From; ngân hàng người nhận: Bank).</summary>
+    public string? ToAccount { get; set; }
+    public string? FromBank { get; set; }
     public string? Content { get; set; }
     public string? Code { get; set; }
     public bool Income { get; set; }

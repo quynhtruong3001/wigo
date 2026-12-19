@@ -73,6 +73,8 @@ Ngoài ra `Program.cs` đăng ký `AddHttpClient()`, `AddMemoryCache()` (OTP dù
 
 Các thành phần static không đi qua DI: `AnomalyRules`, `LedgerQuery`, `WigoPlan`, `WigoUi`.
 
+**Dọn file tải lên.** `Services/UploadCleanup` gom URL chứng từ của giao dịch/dự án bị xóa và chỉ xóa file không còn dòng nào tham chiếu (`Expenses`, `ExpenseInvoices`, `ExpenseTransfers`, `EvidenceRedactions`); file dùng chung `/uploads/demo/` không bao giờ bị xóa. `wwwroot/uploads/**` bị loại khỏi Content/publish trong `Wigo.csproj`.
+
 **Hóa đơn cấp giao dịch (1w23 đợt 3).** `WigoUiService.MapExpense` dựng `WigoExpense.Invoices`/`Transfers` từ `ExpenseInvoices`/`ExpenseTransfers`; mọi nơi cần dữ liệu hóa đơn (`AnomalyRules`, `LedgerQuery`, `ReportExportService`, cổng công khai, trang duyệt) đọc `WigoExpense.EffectiveInvoices`, nơi DUY NHẤT dùng các cột hóa đơn cũ trên `Expenses` làm dự phòng (giao dịch không có hàng hóa đơn nào). Truy vấn cấp dự án (`GetProjectPageAsync`, `GetExpenseAsync`) phải `Include` hóa đơn và ảnh chuyển khoản (một lần nạp, tách truy vấn); `WigoExpense.Vendor`/`InvoiceNumber` là chuỗi tóm tắt các hóa đơn (nối bằng dấu phẩy), chỉ để hiển thị.
 
 ### Service cũ còn trong DI

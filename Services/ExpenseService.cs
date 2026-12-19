@@ -248,12 +248,15 @@ public class ExpenseService : IExpenseService
         redactedUrls.AddRange((await _ctx.ExpenseRefunds.AsNoTracking().Where(r => r.ExpenseId == id).Select(r => r.ProofUrl).ToListAsync())
             .Where(u => !string.IsNullOrEmpty(u)));
         if (!string.IsNullOrEmpty(expense.RefundQrUrl)) redactedUrls.Add(expense.RefundQrUrl);
+        // C3: file chứng từ gốc (EvidenceUrls, ReceiptUrl, hóa đơn, chuyển khoản): chỉ xóa file không còn hàng nào tham chiếu (file dùng chung theo SHA-256).
+        var evidenceUrls = await UploadCleanup.EvidenceUrlsAsync(_ctx, e => e.Id == id);
 
         // Câu hỏi của nhà tài trợ tham chiếu giao dịch bằng NoAction nên phải xóa trước, nếu không bị lỗi khóa ngoại.
         _ctx.SponsorQuestions.RemoveRange(_ctx.SponsorQuestions.Where(q => q.ExpenseId == id));
         _ctx.Expenses.Remove(expense);
         await _ctx.SaveChangesAsync();
         UploadedFiles.DeleteUrls(_env.WebRootPath, redactedUrls);
+        await UploadCleanup.DeleteUnreferencedAsync(_ctx, _env.WebRootPath, evidenceUrls);
 
         return true;
     }

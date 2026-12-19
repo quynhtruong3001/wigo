@@ -12,7 +12,9 @@ public record VietQrAccount(string Bin, string AccountNumber, string? AccountNam
 
 /// <summary>
 /// 1w1 đợt E: danh sách ngân hàng VietQR (tĩnh, không gọi dịch vụ ngoài), đọc mã QR EMVCo/VietQR và chuẩn hóa dữ liệu nhận hoàn tiền.
-/// Danh sách BIN theo bảng mã ngân hàng NAPAS/VietQR đã công bố; cần rà lại định kỳ (ngân hàng đổi tên, sáp nhập).
+/// Danh sách BIN đối chiếu ngày 19/12/2026 với danh sách chính thức https://api.vietqr.io/v2/banks (78 mục): 50 BIN cũ đều đúng,
+/// đổi tên hiển thị của 970406 (DongA Bank → Vikki) và 970454 (BVBank → Viet Capital Bank), thêm 7 mục (KBank, MoMo, ZaloPay, TNEX, HSBC, Kookmin x2).
+/// Cần rà lại định kỳ (ngân hàng đổi tên, sáp nhập). Kết quả: docs/notes/doi-chieu-bin-vietqr.md.
 /// </summary>
 public static class VietQr
 {
@@ -46,9 +48,9 @@ public static class VietQr
         new("970419", "NCB", "Ngân hàng TMCP Quốc Dân"),
         new("970427", "VietABank", "Ngân hàng TMCP Việt Á"),
         new("970409", "BacABank", "Ngân hàng TMCP Bắc Á"),
-        new("970406", "DongA Bank", "Ngân hàng TMCP Đông Á"),
+        new("970406", "Vikki Bank", "Ngân hàng TNHH MTV số Vikki (trước đây là Ngân hàng TMCP Đông Á)"),
         new("970430", "PGBank", "Ngân hàng TMCP Thịnh vượng và Phát triển"),
-        new("970454", "BVBank", "Ngân hàng TMCP Bản Việt"),
+        new("970454", "Viet Capital Bank", "Ngân hàng TMCP Bản Việt (BVBank)"),
         new("970400", "SaigonBank", "Ngân hàng TMCP Sài Gòn Công Thương"),
         new("970408", "GPBank", "Ngân hàng Thương mại TNHH MTV Dầu Khí Toàn Cầu"),
         new("970444", "CBBank", "Ngân hàng Thương mại TNHH MTV Xây dựng Việt Nam"),
@@ -68,6 +70,13 @@ public static class VietQr
         new("963388", "Timo", "Ngân hàng số Timo (Bản Việt)"),
         new("971005", "Viettel Money", "Tổng Công ty Dịch vụ số Viettel (Viettel Money)"),
         new("971011", "VNPT Money", "Công ty VNPT Epay (VNPT Money)"),
+        new("668888", "KBank", "Ngân hàng Đại chúng TNHH Kasikornbank"),
+        new("971025", "MoMo", "CTCP Dịch Vụ Di Động Trực Tuyến (ví MoMo)"),
+        new("971101", "ZaloPay", "Ví điện tử ZaloPay"),
+        new("963326", "TNEX", "TNEX by MSB"),
+        new("458761", "HSBC", "Ngân hàng TNHH MTV HSBC (Việt Nam)"),
+        new("970462", "Kookmin Hà Nội", "Ngân hàng Kookmin - Chi nhánh Hà Nội"),
+        new("970463", "Kookmin TP.HCM", "Ngân hàng Kookmin - Chi nhánh Thành phố Hồ Chí Minh"),
     };
 
     public static VietQrBank? FindBank(string? bin) => bin == null ? null : Banks.FirstOrDefault(b => b.Bin == bin);

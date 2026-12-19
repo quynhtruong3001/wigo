@@ -78,7 +78,10 @@ public class ReportExportService : IReportExportService
         if (onlyPublic)
             query = query.Where(e => e.IsPublic);
 
-        var items = await query.OrderByDescending(e => e.CreatedDate).ToListAsync();
+        var items = await query.Include(e => e.Invoices).AsSplitQuery().OrderByDescending(e => e.CreatedDate).ToListAsync();
+        // Chi tiết hóa đơn + dòng điều chỉnh (1w25-e). Cổng công khai: chỉ in cho khoản công khai (query đã lọc) và chỉ khi dự án còn bật mục "Sổ Thu · Chi công khai".
+        var mapped = items.Select(e => WigoUiService.MapExpense(e, project?.Name ?? string.Empty)).ToList();
+        var showInvoices = !onlyPublic || project == null || PortalSections.IsShown(project.PortalHiddenSections, PortalSections.Ledger);
 
         // 1w31 đợt 2: cổng công khai chỉ xuất khoản đã ghi sổ và công khai; dòng đối soát ghi số khoản đã ghi sổ nhưng ẩn.
         var hiddenCount = 0;
@@ -151,6 +154,12 @@ public class ReportExportService : IReportExportService
                             table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(5).Text(WigoUi.StatusLabel(item.Status));
                         }
                     });
+
+                    if (showInvoices)
+                    {
+                        col.Item().Height(10);
+                        AddInvoiceSection(col, mapped, "Chi tiết hóa đơn", onlyPublic);
+                    }
                 });
 
                 page.Footer().AlignCenter().Text(x =>
@@ -162,6 +171,62 @@ public class ReportExportService : IReportExportService
         });
 
         return document.GeneratePdf();
+    }
+
+    /// <summary>
+    /// Bảng hóa đơn (mỗi hóa đơn một dòng) + dưới bảng các dòng điều chỉnh / lý do sửa số tiền. Trả số hóa đơn đã in (0 = không in gì).
+    /// isPublic (cổng công khai): không in lý do sửa số tiền của người nộp (nội bộ), giống trang giao dịch công khai.
+    /// </summary>
+    private static int AddInvoiceSection(ColumnDescriptor col, List<WigoExpense> expenses, string title, bool isPublic)
+    {
+        var invoiceRows = expenses.SelectMany(e => e.EffectiveInvoices.Select(i => (E: e, I: i, Date: e.InvoiceDateOf(i)))).OrderBy(x => x.Date).ThenBy(x => x.E.Id).ToList();
+        if (invoiceRows.Count > 0)
+        {
+            col.Item().Text(title).Bold().FontColor(Purple);
+            col.Item().Table(t =>
+            {
+                t.ColumnsDefinition(c => { c.ConstantColumn(60); c.ConstantColumn(72); c.RelativeColumn(3); c.RelativeColumn(2); c.ConstantColumn(80); });
+                t.Header(h =>
+                {
+                    foreach (var head in new[] { "Mã GD", "Ngày HĐ", "Người bán", "Số hóa đơn", "Tổng" })
+                        h.Cell().Background(Colors.Grey.Lighten4).Padding(4).Text(head).Bold();
+                });
+                foreach (var (e, i, date) in invoiceRows)
+                {
+                    t.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4).Text(e.Code);
+                    t.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4).Text(date.ToString("dd/MM/yyyy"));
+                    t.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4).Text(string.IsNullOrWhiteSpace(i.Vendor) ? "—" : i.Vendor);
+                    t.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4).Text(string.IsNullOrWhiteSpace(i.InvoiceNumber) ? "—" : i.InvoiceNumber);
+                    t.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4).AlignRight().Text(WigoUi.Money(i.Amount));
+                }
+            });
+            // 1w29 đợt 3: dưới bảng, mỗi hóa đơn có điều chỉnh hoặc lý do sửa số tiền thì ghi các dòng điều chỉnh, tạm tính → tổng và lý do.
+            foreach (var (e, i, date) in invoiceRows.Where(x => x.I.Adjustments.Count > 0 || (!isPublic && !string.IsNullOrWhiteSpace(x.I.AmountEditReason))))
+            {
+                col.Item().PaddingLeft(8).Column(c =>
+                {
+                    c.Item().Text($"{e.Code} · {(string.IsNullOrWhiteSpace(i.Vendor) ? "—" : i.Vendor)} · {(string.IsNullOrWhiteSpace(i.InvoiceNumber) ? "—" : i.InvoiceNumber)}").Bold().FontSize(9);
+                    foreach (var a in i.Adjustments)
+                    {
+                        var kind = a.Kind switch { "discount" => "Giảm giá", "fee" => "Phí", "tax" => "Thuế", _ => "Khác" };
+                        var note = !InvoiceMath.AffectsTotal(a) ? " (đã gồm trong giá, không cộng)" : "";
+                        c.Item().Text($"  {kind}: {(string.IsNullOrWhiteSpace(a.Label) ? kind : a.Label)}{(a.Rate.HasValue ? $" ({a.Rate.Value:0.##}%)" : "")}{note}: {(a.Amount < 0 ? "−" : "+")}{WigoUi.Money(Math.Abs(a.Amount))}").FontSize(9);
+                    }
+                    if (i.Adjustments.Count > 0)
+                    {
+                        var priced = i.Items.Where(x => x.UnitPrice != 0 || x.LineTotal.HasValue).ToList();
+                        var baseAmount = priced.Count > 0 ? InvoiceMath.ItemsSubtotal(priced) : (i.Subtotal is > 0 ? i.Subtotal.Value : (decimal?)null);
+                        var adjTotal = InvoiceMath.AdjustmentsTotal(i.Adjustments);
+                        c.Item().Text(baseAmount != null
+                            ? $"  Tạm tính {WigoUi.Money(baseAmount.Value)} {(adjTotal < 0 ? "−" : "+")} {WigoUi.Money(Math.Abs(adjTotal))} = {WigoUi.Money(baseAmount.Value + adjTotal)}; số tiền hóa đơn {WigoUi.Money(i.Amount)}"
+                            : $"  Σ điều chỉnh {(adjTotal < 0 ? "−" : "+")}{WigoUi.Money(Math.Abs(adjTotal))}; số tiền hóa đơn {WigoUi.Money(i.Amount)}").FontSize(9);
+                    }
+                    if (!isPublic && !string.IsNullOrWhiteSpace(i.AmountEditReason))
+                        c.Item().Text($"  Lý do người nộp sửa số tiền: {i.AmountEditReason}").FontSize(9).Italic();
+                });
+            }
+        }
+        return invoiceRows.Count;
     }
 
     // ------------------------------------------------------------------ project report (Report tab) with plan watermark
@@ -248,56 +313,10 @@ public class ReportExportService : IReportExportService
                         }
                     });
 
-                    // 4. Hóa đơn (1w23 đợt 3): mỗi hóa đơn của các giao dịch đã ghi nhận một dòng, sắp theo ngày hóa đơn.
-                    var invoiceRows = recorded.SelectMany(e => e.EffectiveInvoices.Select(i => (E: e, I: i, Date: e.InvoiceDateOf(i)))).OrderBy(x => x.Date).ThenBy(x => x.E.Id).ToList();
-                    if (invoiceRows.Count > 0)
-                    {
-                        col.Item().Text("4. Hóa đơn của các giao dịch đã ghi nhận").Bold().FontColor(Purple);
-                        col.Item().Table(t =>
-                        {
-                            t.ColumnsDefinition(c => { c.ConstantColumn(56); c.ConstantColumn(62); c.RelativeColumn(3); c.RelativeColumn(2); c.ConstantColumn(80); });
-                            t.Header(h =>
-                            {
-                                foreach (var head in new[] { "Mã GD", "Ngày HĐ", "Người bán", "Số hóa đơn", "Tổng" })
-                                    h.Cell().Background(Colors.Grey.Lighten4).Padding(4).Text(head).Bold();
-                            });
-                            foreach (var (e, i, date) in invoiceRows)
-                            {
-                                t.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4).Text(e.Code);
-                                t.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4).Text(date.ToString("dd/MM/yyyy"));
-                                t.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4).Text(string.IsNullOrWhiteSpace(i.Vendor) ? "—" : i.Vendor);
-                                t.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4).Text(string.IsNullOrWhiteSpace(i.InvoiceNumber) ? "—" : i.InvoiceNumber);
-                                t.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(4).AlignRight().Text(WigoUi.Money(i.Amount));
-                            }
-                        });
-                        // 1w29 đợt 3: dưới bảng, mỗi hóa đơn có điều chỉnh hoặc lý do sửa số tiền thì ghi các dòng điều chỉnh, tạm tính → tổng và lý do.
-                        foreach (var (e, i, date) in invoiceRows.Where(x => x.I.Adjustments.Count > 0 || !string.IsNullOrWhiteSpace(x.I.AmountEditReason)))
-                        {
-                            col.Item().PaddingLeft(8).Column(c =>
-                            {
-                                c.Item().Text($"{e.Code} · {(string.IsNullOrWhiteSpace(i.Vendor) ? "—" : i.Vendor)} · {(string.IsNullOrWhiteSpace(i.InvoiceNumber) ? "—" : i.InvoiceNumber)}").Bold().FontSize(9);
-                                foreach (var a in i.Adjustments)
-                                {
-                                    var kind = a.Kind switch { "discount" => "Giảm giá", "fee" => "Phí", "tax" => "Thuế", _ => "Khác" };
-                                    var note = !InvoiceMath.AffectsTotal(a) ? " (đã gồm trong giá, không cộng)" : "";
-                                    c.Item().Text($"  {kind}: {(string.IsNullOrWhiteSpace(a.Label) ? kind : a.Label)}{(a.Rate.HasValue ? $" ({a.Rate.Value:0.##}%)" : "")}{note}: {(a.Amount < 0 ? "−" : "+")}{WigoUi.Money(Math.Abs(a.Amount))}").FontSize(9);
-                                }
-                                if (i.Adjustments.Count > 0)
-                                {
-                                    var priced = i.Items.Where(x => x.UnitPrice != 0 || x.LineTotal.HasValue).ToList();
-                                    var baseAmount = priced.Count > 0 ? InvoiceMath.ItemsSubtotal(priced) : (i.Subtotal is > 0 ? i.Subtotal.Value : (decimal?)null);
-                                    var adjTotal = InvoiceMath.AdjustmentsTotal(i.Adjustments);
-                                    c.Item().Text(baseAmount != null
-                                        ? $"  Tạm tính {WigoUi.Money(baseAmount.Value)} {(adjTotal < 0 ? "−" : "+")} {WigoUi.Money(Math.Abs(adjTotal))} = {WigoUi.Money(baseAmount.Value + adjTotal)}; số tiền hóa đơn {WigoUi.Money(i.Amount)}"
-                                        : $"  Σ điều chỉnh {(adjTotal < 0 ? "−" : "+")}{WigoUi.Money(Math.Abs(adjTotal))}; số tiền hóa đơn {WigoUi.Money(i.Amount)}").FontSize(9);
-                                }
-                                if (!string.IsNullOrWhiteSpace(i.AmountEditReason))
-                                    c.Item().Text($"  Lý do người nộp sửa số tiền: {i.AmountEditReason}").FontSize(9).Italic();
-                            });
-                        }
-                    }
+                    // 4. Hóa đơn (1w23 đợt 3): mỗi hóa đơn của các giao dịch đã ghi nhận một dòng, sắp theo ngày hóa đơn (dùng chung với PDF Reports/Portal).
+                    var invoiceCount = AddInvoiceSection(col, recorded, "4. Hóa đơn của các giao dịch đã ghi nhận", isPublic: false);
 
-                    col.Item().Text($"{(invoiceRows.Count > 0 ? 5 : 4)}. Tác động do ban tổ chức nhập").Bold().FontColor(Purple);
+                    col.Item().Text($"{(invoiceCount > 0 ? 5 : 4)}. Tác động do ban tổ chức nhập").Bold().FontColor(Purple);
                     col.Item().Background(Colors.Orange.Lighten5).Padding(8).Text(string.IsNullOrWhiteSpace(p.ImpactNote) ? "Chưa cập nhật" : p.ImpactNote);
                 });
 

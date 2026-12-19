@@ -206,7 +206,7 @@ Danh sách các điểm đã xác nhận trong code và cần biết khi dùng h
 
 **Mã theo dõi.** `TrackingToken.ExpiresAt` được đặt bằng một năm sau lúc nộp nhưng không có code nào kiểm tra khi tra cứu (trong khi thông báo lỗi nhắc "đã hết hạn"). Các cột `UsedAt`, `IpAddress`, `UserAgent` không được ghi.
 
-**Trạng thái chỉ được ràng buộc ở giao diện.** `DecideAsync` và `ResubmitAsync` không kiểm tra trạng thái hiện tại của giao dịch; chỉ giao diện giới hạn quyết định ở "Chờ duyệt"/"Cần bổ sung" và nút nộp bổ sung ở "Cần bổ sung".
+**Trạng thái chỉ được ràng buộc ở giao diện.** `DecideAsync` không kiểm tra trạng thái hiện tại của giao dịch; chỉ giao diện giới hạn quyết định ở "Chờ duyệt"/"Cần bổ sung". `ResubmitAsync` thì đã chặn: chỉ chạy khi giao dịch đang "Cần bổ sung" (đã ghi sổ hoặc bị từ chối không kéo về "Chờ duyệt" được).
 
 **Trạng thái dự án.** Dự án tạo mới ở "Chuẩn bị" và không có thao tác nào chuyển sang "Đang chạy" ngoài việc lưu trữ rồi mở lại (`ToggleArchive`). Dự án "Chuẩn bị" vẫn nhận giao dịch và công khai nếu hai cờ tương ứng được bật.
 

@@ -26,7 +26,7 @@
     string Tone(string action) => action switch { "approved" => "bg-success-soft text-success", "needs_more" or "flagged" => "bg-warning-soft text-warning", "rejected" => "bg-danger-soft text-destructive", _ => "bg-secondary text-primary" };
 }
 
-<div class="flex flex-col justify-between gap-5 border-b border-primary/10 pb-6 lg:flex-row lg:items-end">
+<div class="flex flex-col justify-between gap-5 border-b border-primary/10 pb-6 [overflow-wrap:anywhere] lg:flex-row lg:items-end">
     <div class="max-w-3xl">
         <p class="eyebrow mb-2 text-primary">@e.Code · @e.SubmittedText</p>
         <h1 class="text-balance text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink sm:text-[34px]">@e.Title</h1>
@@ -35,7 +35,7 @@
     <div class="flex shrink-0 flex-wrap gap-2"><partial name="_ExpenseStatusBadge" model="e.Status" /></div>
 </div>
 
-<div class="mt-7 grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_380px]">
+<div class="mt-7 grid grid-cols-[minmax(0,1fr)] gap-6 [overflow-wrap:anywhere] xl:grid-cols-[minmax(0,1.35fr)_380px]">
     <div class="space-y-6">
         @if (e.Invoices.Count > 0)
         {
@@ -97,6 +97,14 @@
                         <div>
                             <partial name="_EvidenceCard" model='("transfer", (string?)t.FileUrl, (string?)(e.EvidenceUrls.Contains(t.FileUrl) ? EvidenceHref(t.FileUrl) : null), false)' />
                             <p class="mt-2 text-xs text-muted-foreground">Số tiền: <b class="money text-brand-ink">@(t.Amount.HasValue ? WigoUi.Money(t.Amount.Value) : "—")</b> · Ngày: <b class="text-brand-ink">@(t.TransferDate?.ToString("dd/MM/yyyy") ?? "—")</b></p>
+                            @if (t.HasParties)
+                            {
+                                string Party(string? name, string? account, string? bank) => string.Join(" · ", new[] { name, account, bank }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                                <dl class="mt-1 grid min-w-0 grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs">
+                                    <dt class="text-muted-foreground">Người chuyển:</dt><dd class="min-w-0 font-medium text-brand-ink [overflow-wrap:anywhere]">@(Party(t.SenderName, t.SenderAccount, t.SenderBank) is { Length: > 0 } s1 ? s1 : "—")</dd>
+                                    <dt class="text-muted-foreground">Người nhận:</dt><dd class="min-w-0 font-medium text-brand-ink [overflow-wrap:anywhere]">@(Party(t.ReceiverName, t.ReceiverAccount, t.ReceiverBank) is { Length: > 0 } s2 ? s2 : "—")</dd>
+                                </dl>
+                            }
                         </div>
                     }
                 </div>

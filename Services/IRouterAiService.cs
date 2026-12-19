@@ -35,7 +35,14 @@ public record OcrExtractionResult(
     string? InvoiceSymbol = null,
     // 1w29: các dòng điều chỉnh có dấu (voucher, phí, thuế cộng thêm...). null = model/bản cũ không trả; rỗng = hóa đơn không có.
     // Subtotal = tạm tính in trên hóa đơn (thiếu thì tổng thành tiền các món); DiscountAmount/DiscountNote vẫn điền (= −Σ dòng giảm giá) cho code cũ.
-    IReadOnlyList<Wigo.Models.InvoiceAdjustment>? Adjustments = null
+    IReadOnlyList<Wigo.Models.InvoiceAdjustment>? Adjustments = null,
+    // 1w25: người chuyển / người nhận in trên ảnh chuyển khoản (null với hóa đơn hoặc phản hồi cũ không có trường này).
+    string? SenderName = null,
+    string? SenderAccount = null,
+    string? SenderBank = null,
+    string? ReceiverName = null,
+    string? ReceiverAccount = null,
+    string? ReceiverBank = null
 );
 
 /// <summary>Phân loại lỗi OCR: api (gọi dịch vụ thất bại), parse (không đọc được phản hồi), config (thiếu cấu hình / không phải ảnh).</summary>

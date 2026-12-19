@@ -38,4 +38,13 @@
     <Content Include="DemoAssets\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- File tải lên (ảnh chứng từ, logo...) không bao giờ là một phần của bản build/publish và không vào manifest static web assets,
+       nên MapStaticAssets không thể phục vụ chúng công khai (file chỉ trả qua action có kiểm quyền, xem Helpers/UploadedFiles.cs). -->
+  <ItemGroup>
+    <Content Remove="wwwroot\uploads\**" />
+    <None Remove="wwwroot\uploads\**" />
+    <EmbeddedResource Remove="wwwroot\uploads\**" />
+    <Compile Remove="wwwroot\uploads\**" />
+  </ItemGroup>
+
 </Project>

@@ -29,11 +29,15 @@ public static class UploadedFiles
         _ => "application/octet-stream",
     };
 
-    /// <summary>Xóa các file đã tải lên theo URL (bỏ qua URL không hợp lệ hoặc file đang bị khóa).</summary>
+    /// <summary>File dùng chung không bao giờ xóa: ảnh bộ demo (/uploads/demo/), được cài lại mỗi lần khởi động và nhiều dòng cùng trỏ tới.</summary>
+    public static bool IsShared(string? url) => url != null && url.StartsWith("/uploads/demo/", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Xóa các file đã tải lên theo URL (bỏ qua URL không hợp lệ, file demo dùng chung hoặc file đang bị khóa).</summary>
     public static void DeleteUrls(string webRootPath, IEnumerable<string> urls)
     {
         foreach (var url in urls)
         {
+            if (IsShared(url)) continue;
             var resolved = Resolve(webRootPath, url);
             if (resolved == null) continue;
             try { if (File.Exists(resolved.Value.Path)) File.Delete(resolved.Value.Path); }

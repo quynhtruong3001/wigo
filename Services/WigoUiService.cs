@@ -46,9 +46,12 @@ public interface IWigoUiService
     Task<WigoExpense?> DecideAsync(int expenseId, string decision, string? note);
     /// <summary>guest != null: nộp của người ngoài qua link ngắn hạn (1w1 đợt E): userId = null, giới hạn của link được kiểm trước khi lưu file.</summary>
     Task<(bool Success, string? Error, int ExpenseId)> SubmitAsync(WigoSubmitInput input, string? userId, GuestSubmitContext? guest = null);
-    Task<bool> ResubmitAsync(int expenseId, List<IFormFile>? files);
+    /// <summary>Bổ sung chứng từ: chỉ khi giao dịch đang ở "cần bổ sung". kinds[i] = invoice | transfer cho files[i] (mặc định hóa đơn).</summary>
+    Task<(bool Ok, string Message)> ResubmitAsync(int expenseId, List<IFormFile>? files, List<string>? kinds = null);
+    Task<bool> IsNeedsMoreAsync(int expenseId);
     Task<WigoMemberBillsVm> GetMemberBillsAsync(string? userId, string? memberName, int? projectId, IReadOnlyCollection<string>? tokens = null);
-    Task<bool> CanResubmitAsync(int expenseId, string? userId, bool isLead, IReadOnlyCollection<string> tokens);
+    /// <summary>isManager = người có quyền duyệt (CanApprove) trên dự án của giao dịch hoặc Admin; không còn đặc quyền toàn cục cho mọi FinanceLead.</summary>
+    Task<bool> CanResubmitAsync(int expenseId, string? userId, bool isManager, IReadOnlyCollection<string> tokens);
     Task<WigoPublicOrganizationVm> GetPublicOrganizationAsync(string? year, string? source);
 
     // ---- traceability, alerts, branding ----
@@ -237,6 +240,8 @@ public class WigoUiService : IWigoUiService
             Transfers = (e.Transfers ?? new List<ExpenseTransfer>()).OrderBy(t => t.SortOrder).Select(t => new WigoTransfer
             {
                 Id = t.Id, FileUrl = t.FileUrl, FileSha256 = t.FileSha256, FileName = t.FileName, Amount = t.Amount, TransferDate = t.TransferDate,
+                SenderName = t.SenderName, SenderAccount = t.SenderAccount, SenderBank = t.SenderBank,
+                ReceiverName = t.ReceiverName, ReceiverAccount = t.ReceiverAccount, ReceiverBank = t.ReceiverBank,
                 DocKind = t.DocKind, DocOther = t.DocOther, DocEvidence = t.DocEvidence, DocSuspicious = t.DocSuspicious,
             }).ToList(),
             SubmittedAt = submitted,
@@ -251,6 +256,8 @@ public class WigoUiService : IWigoUiService
             NoEvidence = e.NoEvidence && urls.Count == 0,
             NoEvidenceReason = e.NoEvidenceReason,
             Recipient = !string.IsNullOrWhiteSpace(e.RecipientName) ? e.RecipientName! : e.Amount > 0 ? "Quỹ dự án" : (vendor ?? "—"),
+            RecipientNameRaw = string.IsNullOrWhiteSpace(e.RecipientName) ? null : e.RecipientName,
+            RefundAccountName = string.IsNullOrWhiteSpace(e.RefundAccountName) ? null : e.RefundAccountName,
             ReviewedBy = e.ReviewedByName,
             ReviewedAt = e.ReviewedAt.HasValue ? ToLocal(e.ReviewedAt.Value) : null,
             Items = hasInvoices ? invoices.SelectMany(i => i.Items).ToList() : ParseItems(e.ItemsJson),
@@ -505,6 +512,8 @@ public class WigoUiService : IWigoUiService
         redactedUrls.AddRange((await _ctx.ExpenseRefunds.AsNoTracking().Where(r => r.Expense.ProjectId == projectId).Select(r => r.ProofUrl).ToListAsync())
             .Where(u => !string.IsNullOrEmpty(u)));
         redactedUrls.AddRange((await _ctx.Expenses.AsNoTracking().Where(e => e.ProjectId == projectId && e.RefundQrUrl != null).Select(e => e.RefundQrUrl!).ToListAsync()));
+        // C3: file chứng từ gốc của các giao dịch trong dự án; chỉ xóa file không còn hàng nào ở dự án khác dùng chung.
+        var evidenceUrls = await UploadCleanup.EvidenceUrlsAsync(_ctx, e => e.ProjectId == projectId);
         // Thứ tự xóa: các bảng tham chiếu nguồn / giao dịch bằng NoAction phải biến mất trước khi nguồn và giao dịch bị cascade xóa.
         _ctx.SponsorQuestions.RemoveRange(_ctx.SponsorQuestions.Where(q => q.ProjectId == projectId));
         _ctx.SponsorBenefits.RemoveRange(_ctx.SponsorBenefits.Where(b => b.ProjectId == projectId));
@@ -517,7 +526,11 @@ public class WigoUiService : IWigoUiService
         _ctx.Projects.Remove(p); // categories, funding sources and expenses cascade
         var deleted = await _ctx.SaveChangesAsync() > 0;
         await tx.CommitAsync();
-        if (deleted) UploadedFiles.DeleteUrls(_env.WebRootPath, redactedUrls);
+        if (deleted)
+        {
+            UploadedFiles.DeleteUrls(_env.WebRootPath, redactedUrls);
+            await UploadCleanup.DeleteUnreferencedAsync(_ctx, _env.WebRootPath, evidenceUrls);
+        }
         return deleted;
     }
 
@@ -752,6 +765,49 @@ public class WigoUiService : IWigoUiService
         NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString,
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull, // ItemsJson cũ không có trường mới thì không ghi null
     };
+
+    private static readonly JsonSerializerOptions TransferJson = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Đọc <c>TransfersJson</c> (sha256 → thông tin người chuyển / nhận); JSON hỏng hoặc rỗng → rỗng (rơi về kết quả AI đã đệm).</summary>
+    private static Dictionary<string, WigoTransferInput> ParseTransferParties(string? json)
+    {
+        var map = new Dictionary<string, WigoTransferInput>();
+        if (string.IsNullOrWhiteSpace(json)) return map;
+        try
+        {
+            foreach (var t in JsonSerializer.Deserialize<List<WigoTransferInput>>(json, TransferJson) ?? new())
+                if (t != null && !string.IsNullOrWhiteSpace(t.Sha256)) map[t.Sha256.Trim().ToLowerInvariant()] = t;
+        }
+        catch (JsonException) { }
+        return map;
+    }
+
+    private static string? Clip(string? value, int max)
+    {
+        var v = value?.Trim();
+        return string.IsNullOrEmpty(v) ? null : v.Length > max ? v[..max] : v;
+    }
+
+    /// <summary>Điền người chuyển / người nhận cho ảnh chuyển khoản: giá trị người nộp gửi lên (đã có thể sửa) được ưu tiên, không có thì lấy kết quả AI đã đệm.</summary>
+    private static void ApplyParties(ExpenseTransfer t, WigoTransferInput? edited, OcrExtractionResult? hit)
+    {
+        if (edited != null)
+        {
+            t.SenderName = Clip(edited.SenderName, 200); t.SenderAccount = Clip(edited.SenderAccount, 50); t.SenderBank = Clip(edited.SenderBank, 100);
+            t.ReceiverName = Clip(edited.ReceiverName, 200); t.ReceiverAccount = Clip(edited.ReceiverAccount, 50); t.ReceiverBank = Clip(edited.ReceiverBank, 100);
+        }
+        else if (hit != null)
+        {
+            t.SenderName = Clip(hit.SenderName, 200); t.SenderAccount = Clip(hit.SenderAccount, 50); t.SenderBank = Clip(hit.SenderBank, 100);
+            t.ReceiverName = Clip(hit.ReceiverName, 200); t.ReceiverAccount = Clip(hit.ReceiverAccount, 50); t.ReceiverBank = Clip(hit.ReceiverBank, 100);
+        }
+    }
+
+    private async Task<IReadOnlyDictionary<string, OcrExtractionResult>> LookupOcrResultsAsync(IEnumerable<string> hashes)
+    {
+        try { return await _ocrCache.LookupByHashAsync(hashes.ToList()); }
+        catch (Exception) { return new Dictionary<string, OcrExtractionResult>(); }
+    }
 
     /// <summary>Đọc <c>InvoicesJson</c>: null khi trường trống (form cũ / nhập tay), danh sách (có thể rỗng) khi có; lỗi cú pháp trả <paramref name="error"/>.</summary>
     private static List<WigoInvoiceInput>? ParseInvoiceCards(string? json, out string? error)
@@ -1052,11 +1108,13 @@ public class WigoUiService : IWigoUiService
             expense.Subtotal = null; expense.DiscountAmount = null; expense.DiscountNote = null; expense.OcrData = null;
         }
         var order = 0;
+        var transferParties = ParseTransferParties(input.TransfersJson);
+        var partyHits = await LookupOcrResultsAsync(savedTransfers.Select(t => t.Hash));
         foreach (var t in savedTransfers)
         {
             var hit = ocrFiles.FirstOrDefault(o => o.Sha256 == t.Hash && o.Found);
             var entry = ocrFiles.FirstOrDefault(o => o.Sha256 == t.Hash);
-            expense.Transfers.Add(new ExpenseTransfer
+            var newTransfer = new ExpenseTransfer
             {
                 SortOrder = order++,
                 FileUrl = t.Url,
@@ -1069,7 +1127,9 @@ public class WigoUiService : IWigoUiService
                 DocOther = entry?.DocOther,
                 DocEvidence = entry?.DocEvidence,
                 DocSuspicious = entry?.DocSuspicious,
-            });
+            };
+            ApplyParties(newTransfer, transferParties.GetValueOrDefault(t.Hash), partyHits.GetValueOrDefault(t.Hash));
+            expense.Transfers.Add(newTransfer);
         }
         var invDates = expense.Invoices.Where(i => i.InvoiceDate.HasValue).Select(i => i.InvoiceDate!.Value).ToList();
         expense.DateFrom = invDates.Count > 0 ? invDates.Min() : txDate;
@@ -1096,31 +1156,85 @@ public class WigoUiService : IWigoUiService
         return (true, null, expense.Id);
     }
 
-    public async Task<bool> ResubmitAsync(int expenseId, List<IFormFile>? files)
+    public Task<bool> IsNeedsMoreAsync(int expenseId) => _ctx.Expenses.AnyAsync(e => e.Id == expenseId && e.Status == ExpenseStatus.NeedsMore);
+
+    public async Task<(bool Ok, string Message)> ResubmitAsync(int expenseId, List<IFormFile>? files, List<string>? kinds = null)
     {
-        var e = await _ctx.Expenses.FirstOrDefaultAsync(x => x.Id == expenseId);
-        if (e == null || files == null || files.Count == 0) return false;
-        var (urls, error) = await SaveFilesAsync(files);
-        if (error != null || urls.Count == 0) return false;
-        // Cập nhật OcrData với file bổ sung (xếp loại "invoice"); so lại với số liệu hiện có của giao dịch.
-        var oldOcr = OcrComparison.Parse(e.OcrData);
-        var newEntries = await BuildOcrFilesAsync(files.Select(f => (f, "invoice")));
-        var allEntries = (oldOcr?.Files ?? new()).Concat(newEntries.Where(n => (oldOcr?.Files ?? new()).All(o => o.Sha256 != n.Sha256))).ToList();
-        var rebuilt = OcrComparison.Build(allEntries, Math.Abs(e.Amount), e.TransactionDate, e.Vendor, e.InvoiceNumber, oldOcr?.UserEditedFields, oldOcr?.CapturedAt ?? DateTime.UtcNow, e.DiscountAmount);
-        e.OcrData = rebuilt == null ? e.OcrData : OcrComparison.Serialize(rebuilt);
-        e.EvidenceUrls = string.Join('|', new[] { e.EvidenceUrls }.Where(s => !string.IsNullOrEmpty(s)).Concat(urls));
-        if (string.IsNullOrEmpty(e.ReceiptUrl)) e.ReceiptUrl = urls[0];
+        var e = await _ctx.Expenses.Include(x => x.Invoices).Include(x => x.Transfers).FirstOrDefaultAsync(x => x.Id == expenseId);
+        if (e == null) return (false, "Không tìm thấy giao dịch.");
+        if (e.Status != ExpenseStatus.NeedsMore) return (false, "Giao dịch này không ở trạng thái cần bổ sung nên không nhận thêm ảnh.");
+        var picked = (files ?? new List<IFormFile>())
+            .Select((f, i) => (File: f, Kind: kinds != null && i < kinds.Count && kinds[i] == "transfer" ? "transfer" : "invoice"))
+            .Where(p => p.File.Length > 0).ToList();
+        if (picked.Count == 0) return (false, "Chưa chọn file.");
+        var saved = await SaveFilesDetailedAsync(picked.Select(p => p.File));
+
+        // Bỏ file đã có trong giao dịch (cùng SHA-256) và file trùng nhau trong cùng lần gửi.
+        var known = e.Invoices.Select(i => i.FileSha256).Concat(e.Transfers.Select(t => t.FileSha256))
+            .Concat((e.EvidenceUrls ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries).Select(UploadedFiles.HashOfUrl))
+            .Where(h => !string.IsNullOrEmpty(h)).Select(h => h!.ToLowerInvariant()).ToHashSet();
+        var fresh = new List<(IFormFile File, string Url, string Hash, string Kind)>();
+        for (var i = 0; i < saved.Count; i++)
+            if (known.Add(saved[i].Hash)) fresh.Add((saved[i].File, saved[i].Url, saved[i].Hash, picked[i].Kind));
+        if (fresh.Count == 0) return (false, "File trùng với chứng từ đã nộp.");
+
+        var ocrFiles = await BuildOcrFilesAsync(fresh.Select(f => (f.File, f.Kind)));
+        var partyHits = await LookupOcrResultsAsync(fresh.Where(f => f.Kind == "transfer").Select(f => f.Hash));
+        var legacyHasData = !string.IsNullOrWhiteSpace(e.Vendor) || !string.IsNullOrWhiteSpace(e.InvoiceNumber) || !string.IsNullOrWhiteSpace(e.ItemsJson) || e.Subtotal > 0 || e.DiscountAmount > 0;
+        var nextInvoiceOrder = e.Invoices.Count == 0 ? 0 : e.Invoices.Max(i => i.SortOrder) + 1;
+        var nextTransferOrder = e.Transfers.Count == 0 ? 0 : e.Transfers.Max(t => t.SortOrder) + 1;
+        var movedLegacy = false;
+        foreach (var f in fresh)
+        {
+            var hit = ocrFiles.FirstOrDefault(o => o.Sha256 == f.Hash);
+            var fileName = Truncate(Path.GetFileName(f.File.FileName), 260);
+            if (f.Kind == "transfer")
+            {
+                var added = new ExpenseTransfer
+                {
+                    SortOrder = nextTransferOrder++, FileUrl = f.Url, FileSha256 = f.Hash, FileName = fileName,
+                    Amount = hit is { Found: true } ? hit.Amount : null, TransferDate = ParseDate(hit?.Date), OcrModelKey = hit?.ModelKey,
+                    DocKind = hit?.DocKind, DocOther = hit?.DocOther, DocEvidence = hit?.DocEvidence, DocSuspicious = hit?.DocSuspicious,
+                };
+                ApplyParties(added, null, partyHits.GetValueOrDefault(f.Hash));
+                e.Transfers.Add(added);
+                continue;
+            }
+            var row = new ExpenseInvoice { SortOrder = nextInvoiceOrder++, FileUrl = f.Url, FileSha256 = f.Hash, FileName = fileName };
+            if (e.Invoices.Count == 0 && legacyHasData && !movedLegacy)
+            {
+                // Giao dịch cũ chỉ có số liệu hóa đơn ở cột cũ: chuyển thành hàng hóa đơn đầu tiên để không bị che khi có hàng hóa đơn.
+                movedLegacy = true;
+                row.Vendor = e.Vendor; row.InvoiceNumber = e.InvoiceNumber; row.InvoiceDate = e.TransactionDate; row.ItemsJson = e.ItemsJson; row.Subtotal = e.Subtotal;
+                row.Amount = Math.Abs(e.Amount);
+                row.AdjustmentsJson = InvoiceMath.SerializeAdjustments(InvoiceMath.FromLegacyDiscount(e.DiscountAmount, e.DiscountNote));
+                row.OcrData = e.OcrData;
+                e.Vendor = null; e.InvoiceNumber = null; e.ItemsJson = null; e.Subtotal = null; e.DiscountAmount = null; e.DiscountNote = null; e.OcrData = null;
+            }
+            else
+            {
+                row.Vendor = Truncate(hit?.Vendor?.Trim(), 200);
+                row.InvoiceNumber = Truncate(hit?.InvoiceNumber?.Trim(), 100);
+                row.InvoiceDate = ParseDate(hit?.Date);
+                row.Amount = hit is { Found: true } && hit.Amount is > 0 ? hit.Amount.Value : 0;
+                var one = OcrComparison.Build(new List<OcrFileEntry> { hit! }, row.Amount > 0 ? row.Amount : null, row.InvoiceDate, row.Vendor, row.InvoiceNumber, null, DateTime.UtcNow);
+                row.OcrData = one == null ? null : OcrComparison.Serialize(one);
+            }
+            e.Invoices.Add(row);
+        }
+        e.EvidenceUrls = string.Join('|', new[] { e.EvidenceUrls }.Where(s => !string.IsNullOrEmpty(s)).Concat(fresh.Select(f => f.Url)));
+        if (string.IsNullOrEmpty(e.ReceiptUrl)) e.ReceiptUrl = fresh[0].Url;
         e.Status = ExpenseStatus.Pending;
         if (e.NoEvidence) e.NoEvidence = false;
-        AddLog(await CurrentActorAsync(e.SubmitterName), "resubmitted", e.ProjectId, e.Id, $"{urls.Count} ảnh bổ sung");
+        AddLog(await CurrentActorAsync(e.SubmitterName), "resubmitted", e.ProjectId, e.Id, $"{fresh.Count} ảnh bổ sung");
         await _ctx.SaveChangesAsync();
         await CheckAndNotifyAsync(e.Id, "resubmitted");
-        return true;
+        return (true, "");
     }
 
-    public async Task<bool> CanResubmitAsync(int expenseId, string? userId, bool isLead, IReadOnlyCollection<string> tokens)
+    public async Task<bool> CanResubmitAsync(int expenseId, string? userId, bool isManager, IReadOnlyCollection<string> tokens)
     {
-        if (isLead) return true;
+        if (isManager) return true;
         var tokenList = tokens.ToList();
         return await _ctx.Expenses.AnyAsync(e => e.Id == expenseId && userId != null && e.CreatedByUserId == userId)
             || await _ctx.TrackingTokens.AnyAsync(t => t.ExpenseId == expenseId && tokenList.Contains(t.Token));

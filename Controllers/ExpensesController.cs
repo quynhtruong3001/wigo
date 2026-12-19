@@ -417,8 +417,12 @@ public class ExpensesController : Controller
         return draft == null ? NotFound() : this.PrivateFile(_drafts.ResolveFile(draft, name));
     }
 
-    private Task<bool> CanResubmitAsync(int id) =>
-        _ui.CanResubmitAsync(id, User.FindFirstValue(ClaimTypes.NameIdentifier), User.IsInRole("FinanceLead") || User.IsInRole("Admin"), Request.TrackedTokens());
+    /// <summary>Quản lý chỉ được bổ sung hộ khi có quyền duyệt (CanApprove) trên dự án của giao dịch hoặc là Admin; người nộp và người có mã theo dõi giữ quyền.</summary>
+    private async Task<bool> CanResubmitAsync(int id)
+    {
+        var role = await ExpenseProjectRoleAsync(id);
+        return await _ui.CanResubmitAsync(id, User.FindFirstValue(ClaimTypes.NameIdentifier), WigoRoles.CanApprove(role), Request.TrackedTokens());
+    }
 
     [HttpGet]
     [AllowAnonymous]
@@ -426,22 +430,30 @@ public class ExpensesController : Controller
     {
         if (RequireMember() is { } login) return login;
         if (!await CanResubmitAsync(id)) return NotFound();
+        if (!await _ui.IsNeedsMoreAsync(id))
+        {
+            this.Toast("Không cần bổ sung", "Giao dịch này không ở trạng thái cần bổ sung chứng từ.", "warning");
+            return RedirectToAction(nameof(MyExpenses));
+        }
         var vm = await _ui.GetExpenseAsync(id);
         if (vm == null) return NotFound();
+        ViewData["PostUrl"] = Url.Action(nameof(Resubmit), new { id });
+        ViewData["CancelUrl"] = Url.Action(nameof(MyExpenses));
         return View(vm);
     }
 
     [HttpPost]
     [AllowAnonymous]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Resubmit(int id, List<IFormFile>? files)
+    public async Task<IActionResult> Resubmit(int id, List<IFormFile>? files, List<string>? kinds)
     {
         if (RequireMember() is { } login) return login;
         if (!await CanResubmitAsync(id)) return NotFound();
-        if (await _ui.ResubmitAsync(id, files))
+        var (ok, message) = await _ui.ResubmitAsync(id, files, kinds);
+        if (ok)
             this.Toast("Đã bổ sung ảnh mới", "Ảnh cũ vẫn được giữ trong lịch sử để người phụ trách đối chiếu.");
         else
-            this.Toast("Chưa gửi được ảnh", "File trùng với chứng từ đã nộp hoặc chưa chọn file.", "warning");
+            this.Toast("Chưa gửi được ảnh", message, "warning");
         return RedirectToAction(nameof(MyExpenses));
     }
 

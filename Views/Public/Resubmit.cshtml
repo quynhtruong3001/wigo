@@ -1,0 +1,11 @@
+@model Wigo.ViewModels.WigoExpensePageVm
+@* Người ngoài (không tài khoản) bổ sung chứng từ bằng mã theo dõi: track/{token}/bo-sung *@
+@{
+    ViewData["Title"] = "Bổ sung chứng từ";
+    Layout = "_Layout";
+}
+<main class="app-canvas min-h-screen">
+    <div class="mx-auto max-w-xl px-5 py-10">
+        <partial name="~/Views/Expenses/_ResubmitForm.cshtml" model="Model" />
+    </div>
+</main>

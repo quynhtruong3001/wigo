@@ -110,6 +110,15 @@ public class WigoTransfer
     /// <summary>Số tiền AI đọc từ ảnh; null = chưa đọc được.</summary>
     public decimal? Amount { get; set; }
     public DateTime? TransferDate { get; set; }
+    /// <summary>Người chuyển / người nhận in trên ảnh (null = không có).</summary>
+    public string? SenderName { get; set; }
+    public string? SenderAccount { get; set; }
+    public string? SenderBank { get; set; }
+    public string? ReceiverName { get; set; }
+    public string? ReceiverAccount { get; set; }
+    public string? ReceiverBank { get; set; }
+    public bool HasParties => !string.IsNullOrWhiteSpace(SenderName) || !string.IsNullOrWhiteSpace(SenderAccount) || !string.IsNullOrWhiteSpace(SenderBank)
+        || !string.IsNullOrWhiteSpace(ReceiverName) || !string.IsNullOrWhiteSpace(ReceiverAccount) || !string.IsNullOrWhiteSpace(ReceiverBank);
     public string? DocKind { get; set; }
     public double? DocOther { get; set; }
     public double? DocEvidence { get; set; }
@@ -177,6 +186,9 @@ public class WigoExpense
     public string? NoEvidenceReason { get; set; }
     /// <summary>Ai nhận tiền.</summary>
     public string Recipient { get; set; } = "—";
+    /// <summary>Tên người nhận do người nộp ghi (null = không ghi) và tên chủ tài khoản nhận hoàn tiền; dùng để đối chiếu với người nhận trên ảnh chuyển khoản.</summary>
+    public string? RecipientNameRaw { get; set; }
+    public string? RefundAccountName { get; set; }
     public string? ReviewedBy { get; set; }
     public DateTime? ReviewedAt { get; set; }
     /// <summary>Rule-based warnings (Services/Rules/AnomalyRules), each with its reason.</summary>
@@ -667,6 +679,8 @@ public class WigoSubmitInput
     public string? InvoicesJson { get; set; }
     /// <summary>"none" = form không còn ảnh nào; null = form cũ (giữ hết ảnh nháp).</summary>
     public string? TransferHashes { get; set; }
+    /// <summary>1w25: mảng JSON { sha256, senderName, senderAccount, senderBank, receiverName, receiverAccount, receiverBank } cho từng ảnh chuyển khoản (giá trị AI đọc, người nộp có thể sửa). Rỗng = lấy từ kết quả AI đã lưu đệm.</summary>
+    public string? TransfersJson { get; set; }
     /// <summary>1w30: thành viên tự ứng tiền, cần quỹ hoàn lại; bỏ qua với khoản thu.</summary>
     public bool NeedsRefund { get; set; }
     /// <summary>1w30: ngân hàng nhận hoàn tiền (mã BIN VietQR).</summary>
@@ -697,6 +711,18 @@ public class WigoInvoiceInput
     public string? AmountEditReason { get; set; }
     public List<WigoInvoiceItemInput>? Items { get; set; }
     public List<string>? EditedFields { get; set; }
+}
+
+/// <summary>Một ảnh chuyển khoản trong <see cref="WigoSubmitInput.TransfersJson"/>.</summary>
+public class WigoTransferInput
+{
+    public string? Sha256 { get; set; }
+    public string? SenderName { get; set; }
+    public string? SenderAccount { get; set; }
+    public string? SenderBank { get; set; }
+    public string? ReceiverName { get; set; }
+    public string? ReceiverAccount { get; set; }
+    public string? ReceiverBank { get; set; }
 }
 
 public class WigoInvoiceItemInput

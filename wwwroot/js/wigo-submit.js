@@ -174,7 +174,18 @@
         if (autosaveOn) scheduleSave(0);
     }
 
+    // Cảnh báo "có thể không phải chứng từ" ngay ở bước 1 (kết quả kiểm file của AI), bên cạnh cảnh báo ở thẻ file bước 2.
+    function renderStep1DocWarn() {
+        var box = $('docWarnStep1');
+        if (!box) return;
+        var names = allItems().filter(function (x) { return !x.removed && x.docCheck && x.docCheck.suspicious; }).map(function (x) { return '“' + short(x.file.name) + '”'; });
+        box.classList.toggle('hidden', names.length === 0); box.classList.toggle('flex', names.length > 0);
+        var list = box.querySelector('[data-docwarn-list]');
+        if (list) list.textContent = names.length ? 'Có thể không phải hóa đơn hay ảnh chuyển khoản: ' + names.join(', ') + '. Hãy kiểm tra lại file; bạn vẫn gửi được, người duyệt sẽ thấy cảnh báo này.' : '';
+    }
+
     function afterListChange() {
+        renderStep1DocWarn();
         syncInputs();
         renderBoxes();
         refreshButton();
@@ -321,8 +332,9 @@
             if (j.it.token !== j.token || j.it.removed) return; // thẻ đã xóa / đổi ảnh / đọc lại trong lúc chờ: bỏ kết quả cũ
             applyOcr(j.it, results ? results[i] : null, failMsg, checks ? checks[i] : null);
         });
+        renderStep1DocWarn();
         if (checks && checks.some(function (c) { return c && c.suspicious; })) {
-            toast('Có file có thể không phải chứng từ', 'Xem dòng cảnh báo màu vàng dưới file. Bạn vẫn gửi được.', 'warning');
+            toast('Có file có thể không phải chứng từ', 'Xem dòng cảnh báo màu vàng ở mục Chứng từ. Bạn vẫn gửi được.', 'warning');
         }
         refreshButton();
         refreshTotals();
@@ -338,6 +350,9 @@
             it.amount = ok && r.totalAmount ? Number(r.totalAmount) : null;
             it.date = ok ? toVnDate(r.transactionDate) : '';
             it.conf = ok ? (r.amountConfidence || 0) : 0;
+            // 1w25: người chuyển / người nhận AI đọc từ ảnh; người nộp đã sửa tay thì giữ giá trị của họ.
+            it.parties = it.parties || {};
+            PARTY_KEYS.forEach(function (k) { if (!it.partyEdited || !it.partyEdited[k]) it.parties[k] = ok && r[k] ? String(r[k]) : ''; });
         }
         renderState(it);
     }
@@ -394,6 +409,32 @@
             holder.appendChild(img);
         } else holder.textContent = isPdf(it.file) ? 'PDF' : 'FILE';
     }
+    var PARTY_KEYS = ['senderName', 'senderAccount', 'senderBank', 'receiverName', 'receiverAccount', 'receiverBank'];
+    var PARTY_LABELS = { senderName: 'Người chuyển', senderAccount: 'STK người chuyển', senderBank: 'Ngân hàng người chuyển', receiverName: 'Người nhận', receiverAccount: 'STK người nhận', receiverBank: 'Ngân hàng người nhận' };
+    function partiesHtml() {
+        return '<details data-parties class="mt-2 text-[11px]"><summary class="cursor-pointer font-semibold text-primary">Người chuyển / người nhận</summary><div class="mt-2 grid gap-1.5 sm:grid-cols-2">' +
+            PARTY_KEYS.map(function (k) {
+                return '<label class="min-w-0"><span class="block text-[10px] text-muted-foreground">' + PARTY_LABELS[k] + '</span><input data-party="' + k + '" maxlength="' + (/Name$/.test(k) ? 200 : /Account$/.test(k) ? 50 : 100) + '" class="' + CTL + 'w-full min-w-0" /></label>';
+            }).join('') + '</div></details>';
+    }
+    function fillParties(t) {
+        var box = t.el && t.el.querySelector('[data-parties]');
+        if (!box) return;
+        var p = t.parties || {}, any = false;
+        PARTY_KEYS.forEach(function (k) {
+            var inp = box.querySelector('[data-party="' + k + '"]');
+            if (document.activeElement !== inp) inp.value = p[k] || '';
+            if (p[k]) any = true;
+        });
+        if (any && !box.dataset.touched) box.open = true;
+    }
+    function buildTransfersJson() {
+        return JSON.stringify(transfers.filter(function (t) { return !t.removed; }).map(function (t) {
+            var o = { sha256: t.hash };
+            PARTY_KEYS.forEach(function (k) { o[k] = (t.parties && t.parties[k]) || ''; });
+            return o;
+        }));
+    }
     function buildTransfer(t) {
         var div = document.createElement('div');
         div.className = 'flex items-start gap-3 rounded-2xl border border-primary/10 bg-card p-3';
@@ -402,8 +443,15 @@
             '<button type="button" data-act="view" data-thumb class="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-primary/10 bg-secondary text-xs font-bold text-primary" aria-label="Xem ảnh lớn"></button>' +
             '<div class="min-w-0 flex-1"><p data-name class="truncate text-xs font-semibold text-brand-ink"></p>' +
                 '<p data-status class="mt-0.5 text-[11px] text-muted-foreground"></p>' +
-                '<div class="mt-1 flex flex-wrap gap-1">' + actBtn('view', 'eye', 'Xem') + actBtn('replace', 'image', 'Đổi') + actBtn('reread', 'refresh-cw', 'Đọc lại') + actBtn('remove', 'trash-2', 'Xóa', 'text-destructive') + '</div></div>';
+                '<div class="mt-1 flex flex-wrap gap-1">' + actBtn('view', 'eye', 'Xem') + actBtn('replace', 'image', 'Đổi') + actBtn('reread', 'refresh-cw', 'Đọc lại') + actBtn('remove', 'trash-2', 'Xóa', 'text-destructive') + '</div>' + partiesHtml() + '</div>';
         t.el = div;
+        div.querySelectorAll('[data-party]').forEach(function (inp) {
+            inp.addEventListener('input', function () {
+                t.parties = t.parties || {}; t.partyEdited = t.partyEdited || {};
+                t.parties[inp.dataset.party] = inp.value; t.partyEdited[inp.dataset.party] = true;
+            });
+        });
+        div.querySelector('[data-parties]').addEventListener('toggle', function () { this.dataset.touched = '1'; });
         div.querySelector('[data-name]').textContent = short(t.file.name);
         div.querySelector('[data-name]').title = t.file.name;
         fillThumb(t);
@@ -447,6 +495,7 @@
             line.className = 'mt-0.5 text-[11px] ' + (st === 'error' ? 'text-warning' : 'text-muted-foreground');
             el.querySelector('[data-act=reread]').disabled = st === 'reading';
             renderDocWarn(it, line.parentElement);
+            fillParties(it);
             return;
         }
         var badge = el.querySelector('[data-status]');
@@ -540,7 +589,7 @@
             '<div class="mt-3 overflow-hidden rounded-lg border"><div class="ui-table-wrap"><table class="ui-table" style="min-width:680px"><thead class="bg-[#faf9f7]"><tr><th class="px-2">Tên món</th><th class="text-right">SL</th><th class="text-right">Đơn giá</th><th>Giảm giá món</th><th class="text-right">VAT %</th><th class="px-2 text-right">Thành tiền</th><th></th></tr></thead><tbody data-items></tbody></table></div></div>';
     }
     function adjustmentsHtml() {
-        return '<div class="mt-5"><div class="flex items-end justify-between gap-2"><div><label class="label">Điều chỉnh</label><p class="mt-1 text-[11px] text-muted-foreground">Voucher, phí dịch vụ, vận chuyển, VAT… theo thứ tự in trên hóa đơn.</p></div><button type="button" data-act="addadj" class="btn btn-ghost btn-sm shrink-0"><i data-lucide="plus"></i> Thêm điều chỉnh</button></div>' +
+        return '<div class="mt-5"><div class="flex items-end justify-between gap-2"><div class="min-w-0"><label class="label shrink-0 whitespace-nowrap">Điều chỉnh</label><p class="mt-1 text-[11px] text-muted-foreground">Voucher, phí dịch vụ, vận chuyển, VAT… theo thứ tự in trên hóa đơn.</p></div><button type="button" data-act="addadj" class="btn btn-ghost btn-sm shrink-0"><i data-lucide="plus"></i> Thêm điều chỉnh</button></div>' +
             '<div data-adjs class="mt-2 space-y-2"></div></div>';
     }
     function summaryHtml() {
@@ -557,7 +606,7 @@
         var div = document.createElement('div');
         div.setAttribute('data-disc', '');
         div.className = 'flex items-center gap-1';
-        div.innerHTML = '<input data-d="label" maxlength="100" placeholder="Nhãn" class="' + CTL + 'w-16" /><input data-d="amount" inputmode="numeric" placeholder="Số tiền" class="' + CTL + 'w-20 text-right" />' +
+        div.innerHTML = '<input data-d="label" maxlength="100" placeholder="Nhãn" class="' + CTL + 'w-24" /><input data-d="amount" inputmode="numeric" placeholder="Số tiền" class="' + CTL + 'w-20 text-right" />' +
             '<button type="button" data-act="deldisc" class="px-1 text-sm text-destructive" aria-label="Xóa giảm giá">×</button>';
         div.querySelector('[data-d=label]').value = d && d.label ? d.label : '';
         div.querySelector('[data-d=amount]').value = numText(d ? Math.abs(Number(d.amount) || 0) : '');
@@ -650,8 +699,8 @@
             '<input data-a="label" maxlength="100" placeholder="Tên (ví dụ: Voucher 20K)" class="' + CTL + 'min-w-[8rem] flex-1" />' +
             '<select data-a="sign" class="' + CTL + 'hidden h-8" aria-label="Dấu"><option value="+">+ (cộng)</option><option value="-">− (trừ)</option></select>' +
             '<input data-a="amount" inputmode="numeric" placeholder="Số tiền" class="' + CTL + 'w-28 text-right" />' +
-            '<span data-a-tax class="hidden items-center gap-2"><input data-a="rate" inputmode="decimal" placeholder="% thuế" class="' + CTL + 'w-16 text-right" />' +
-                '<label class="flex items-center gap-1 text-[11px] text-brand-ink"><input type="checkbox" data-a="included" class="accent-primary" /> Đã gồm trong giá</label></span>' +
+            '<span data-a-rate class="hidden items-center gap-2"><input data-a="rate" inputmode="decimal" placeholder="% thuế/phí" class="' + CTL + 'w-20 text-right" aria-label="Tỉ lệ phần trăm" />' +
+                '<label data-a-incl class="hidden items-center gap-1 text-[11px] text-brand-ink"><input type="checkbox" data-a="included" class="accent-primary" /> Đã gồm trong giá</label></span>' +
             '<button type="button" data-act="deladj" class="px-1 text-base text-destructive" aria-label="Xóa điều chỉnh">×</button>';
         div.querySelector('[data-a=kind]').value = kind;
         div.querySelector('[data-a=label]').value = a.label || '';
@@ -665,8 +714,10 @@
     }
     function syncAdjRow(div) {
         var kind = div.querySelector('[data-a=kind]').value;
-        var tax = div.querySelector('[data-a-tax]'), sign = div.querySelector('[data-a=sign]');
-        tax.classList.toggle('hidden', kind !== 'tax'); tax.classList.toggle('flex', kind === 'tax');
+        var rate = div.querySelector('[data-a-rate]'), incl = div.querySelector('[data-a-incl]'), sign = div.querySelector('[data-a=sign]');
+        var hasRate = kind === 'tax' || kind === 'fee';
+        rate.classList.toggle('hidden', !hasRate); rate.classList.toggle('flex', hasRate);
+        incl.classList.toggle('hidden', kind !== 'tax'); incl.classList.toggle('flex', kind === 'tax');
         sign.classList.toggle('hidden', kind !== 'other');
     }
     function adjModel(div) {
@@ -674,7 +725,9 @@
         var abs = parseMoney(div.querySelector('[data-a=amount]').value);
         var amount = kind === 'discount' ? -abs : kind === 'other' && div.querySelector('[data-a=sign]').value === '-' ? -abs : abs;
         var m = { kind: kind, label: div.querySelector('[data-a=label]').value.trim() || null, amount: amount };
-        if (kind === 'tax') { m.rate = parseRate(div.querySelector('[data-a=rate]').value); m.included = div.querySelector('[data-a=included]').checked; }
+        // Tỉ lệ gửi cho mọi loại có ô % (thuế, phí); "đã gồm trong giá" chỉ có ở thuế.
+        if (kind === 'tax' || kind === 'fee') m.rate = parseRate(div.querySelector('[data-a=rate]').value);
+        if (kind === 'tax') m.included = div.querySelector('[data-a=included]').checked;
         return m;
     }
     function readAdjs(s) { // dòng số tiền 0 bị bỏ
@@ -712,7 +765,7 @@
             adjs.forEach(function (a) {
                 var name = a.label || KIND_NAMES[a.kind];
                 var info = !adjAffects(a);
-                rows += '<div class="flex justify-between gap-3' + (info ? ' text-muted-foreground' : '') + '"><span class="min-w-0 [overflow-wrap:anywhere]">' + esc(name) + (a.kind === 'tax' && a.rate != null ? ' ' + esc(String(a.rate).replace('.', ',')) + '%' : '') + (info ? ' (đã gồm trong giá, không cộng)' : '') +
+                rows += '<div class="flex justify-between gap-3' + (info ? ' text-muted-foreground' : '') + '"><span class="min-w-0 [overflow-wrap:anywhere]">' + esc(name) + (a.rate != null ? ' ' + esc(String(a.rate).replace('.', ',')) + '%' : '') + (info ? ' (đã gồm trong giá, không cộng)' : '') +
                     '</span><span class="money shrink-0">' + (a.amount < 0 ? '−' : '+') + money(Math.abs(a.amount)) + '</span></div>';
             });
             rows += '<div class="mt-1 flex justify-between gap-3 border-t border-primary/10 pt-1 font-semibold text-brand-ink"><span>Tổng theo hóa đơn</span><span class="money">' + money(expected) + '</span></div>';
@@ -1254,6 +1307,7 @@
         $('adjustmentsJson').value = useCards() || !legAdjs.length ? '' : JSON.stringify(legAdjs); // rỗng = server coi như không có điều chỉnh
         $('amountEditReason').value = useCards() ? '' : reasonText(legacy);
         $('invoicesJson').value = manualMode ? '' : buildInvoicesJson();
+        $('transfersJson').value = manualMode ? '' : buildTransfersJson();
         // 'none' = form không còn ảnh chuyển khoản nào (chuỗi rỗng sẽ bị model binding đổi thành null, server hiểu là "form cũ, giữ hết ảnh nháp").
         $('transferHashes').value = manualMode ? '' : (transfers.length ? transfers.map(function (t) { return t.hash; }).join(',') : 'none');
         // Chỉ để hiển thị cho người duyệt (đường cũ không có thẻ): trường AI đã điền rồi bị người nộp sửa lại.

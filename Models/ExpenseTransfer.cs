@@ -36,6 +36,14 @@ public class ExpenseTransfer
     [StringLength(100)]
     public string? OcrModelKey { get; set; }
 
+    /// <summary>Người chuyển / người nhận in trên ảnh chuyển khoản (AI đọc, người nộp sửa được); null = không đọc được.</summary>
+    [StringLength(200)] public string? SenderName { get; set; }
+    [StringLength(50)] public string? SenderAccount { get; set; }
+    [StringLength(100)] public string? SenderBank { get; set; }
+    [StringLength(200)] public string? ReceiverName { get; set; }
+    [StringLength(50)] public string? ReceiverAccount { get; set; }
+    [StringLength(100)] public string? ReceiverBank { get; set; }
+
     /// <summary>Phân loại "có phải chứng từ" của file (1w33): receipt | bank_transfer | other; null nếu chưa kiểm.</summary>
     [MaxLength(20)] public string? DocKind { get; set; }
     public double? DocOther { get; set; }

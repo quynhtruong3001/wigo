@@ -74,11 +74,11 @@ public class DenyDemoAttribute : ActionFilterAttribute
 
 /// <summary>
 /// Bộ lọc toàn cục: mỗi request tải file lên của tài khoản demo tính vào giới hạn file / dung lượng trong ngày.
-/// Bỏ qua các endpoint chỉ đọc ảnh để lấy kết quả (OCR, đọc mã QR) và lưu nháp: OCR tính ở giới hạn AI, nháp là file tạm.
+/// Bỏ qua các endpoint chỉ đọc ảnh để lấy kết quả (OCR, đọc mã QR): OCR tính ở giới hạn AI. File tải lên khi lưu nháp (SaveDraft) CÓ tính vào giới hạn file / MB.
 /// </summary>
 public class DemoUploadFilter : IAsyncActionFilter
 {
-    private static readonly HashSet<string> Skipped = new(StringComparer.OrdinalIgnoreCase) { "ExtractOcr", "ExtractOcrBatch", "ReadRefundQr", "SaveDraft", "RedactionSuggest" };
+    private static readonly HashSet<string> Skipped = new(StringComparer.OrdinalIgnoreCase) { "ExtractOcr", "ExtractOcrBatch", "ReadRefundQr", "RedactionSuggest" };
     private readonly IDemoLimitService _limits;
 
     public DemoUploadFilter(IDemoLimitService limits) => _limits = limits;
