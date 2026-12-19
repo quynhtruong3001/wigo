@@ -26,7 +26,6 @@ public interface IWigoUiService
     Task<int?> DefaultProjectIdAsync();
     /// <summary>Dự án đang nhận chứng từ (chưa lưu trữ, đã mở nhận) trong tập được phép (null = tất cả).</summary>
     Task<List<WigoSubmitProject>> GetSubmittableProjectsAsync(HashSet<int>? allowedProjectIds);
-    Task<List<WigoSponsorProject>> GetSponsorProjectsAsync(HashSet<int> projectIds);
     Task<int> CreateProjectAsync(WigoCreateProjectInput input, string? userId);
     Task<bool> UpdateProjectAsync(WigoEditProjectInput input);
     Task<bool> DeleteProjectAsync(int projectId);
@@ -42,6 +41,8 @@ public interface IWigoUiService
     Task<bool> SetSubmissionsOpenAsync(int projectId, bool open);
     Task<bool> AddCategoryAsync(int projectId, string name, decimal total, string? color);
     Task<bool> AddFundingSourceAsync(int projectId, string name, decimal amount);
+    /// <summary>Đổi tên nguồn tài trợ; khoản chi lưu TÊN nguồn nên đổi theo trong cùng lần lưu. Error khác null khi bị từ chối.</summary>
+    Task<(bool Ok, string? Error)> RenameFundingSourceAsync(int projectId, int sourceId, string name);
     Task<WigoExpense?> DecideAsync(int expenseId, string decision, string? note);
     /// <summary>guest != null: nộp của người ngoài qua link ngắn hạn (1w1 đợt E): userId = null, giới hạn của link được kiểm trước khi lưu file.</summary>
     Task<(bool Success, string? Error, int ExpenseId)> SubmitAsync(WigoSubmitInput input, string? userId, GuestSubmitContext? guest = null);
@@ -439,14 +440,6 @@ public class WigoUiService : IWigoUiService
             .Where(p => !p.IsArchived && p.SubmissionsOpen && (allowedProjectIds == null || allowedProjectIds.Contains(p.Id)))
             .OrderBy(p => p.Id).Select(p => new WigoSubmitProject(p.Id, p.Name)).ToListAsync();
 
-    public async Task<List<WigoSponsorProject>> GetSponsorProjectsAsync(HashSet<int> projectIds)
-    {
-        var rows = await _ctx.Projects.AsNoTracking().Where(p => projectIds.Contains(p.Id)).OrderBy(p => p.Id)
-            .Select(p => new { p.Id, p.Name, p.PublicEnabled, p.PublicToken, Sources = p.FundingSources.OrderBy(f => f.Id).Select(f => new WigoFundingSource { Id = f.Id, Name = f.Name }).ToList() })
-            .ToListAsync();
-        return rows.Select(r => new WigoSponsorProject { Id = r.Id, Name = r.Name, PublicEnabled = r.PublicEnabled, PublicToken = r.PublicToken, Sources = r.Sources }).ToList();
-    }
-
     // ------------------------------------------------------------------ project commands
 
     public async Task<int> CreateProjectAsync(WigoCreateProjectInput input, string? userId)
@@ -506,6 +499,10 @@ public class WigoUiService : IWigoUiService
             .Concat(await _ctx.SponsorContributions.AsNoTracking().Where(c => c.ProjectId == projectId && c.ProofUrls != null).Select(c => c.ProofUrls!).ToListAsync())
             .SelectMany(s => s.Split('|', StringSplitOptions.RemoveEmptyEntries)).ToList();
         redactedUrls.AddRange(sponsorUrls);
+        // 1w34: chứng từ hoàn tiền và ảnh QR tài khoản của các giao dịch trong dự án.
+        redactedUrls.AddRange((await _ctx.ExpenseRefunds.AsNoTracking().Where(r => r.Expense.ProjectId == projectId).Select(r => r.ProofUrl).ToListAsync())
+            .Where(u => !string.IsNullOrEmpty(u)));
+        redactedUrls.AddRange((await _ctx.Expenses.AsNoTracking().Where(e => e.ProjectId == projectId && e.RefundQrUrl != null).Select(e => e.RefundQrUrl!).ToListAsync()));
         // Thứ tự xóa: các bảng tham chiếu nguồn / giao dịch bằng NoAction phải biến mất trước khi nguồn và giao dịch bị cascade xóa.
         _ctx.SponsorQuestions.RemoveRange(_ctx.SponsorQuestions.Where(q => q.ProjectId == projectId));
         _ctx.SponsorBenefits.RemoveRange(_ctx.SponsorBenefits.Where(b => b.ProjectId == projectId));
@@ -601,10 +598,31 @@ public class WigoUiService : IWigoUiService
     public async Task<bool> AddFundingSourceAsync(int projectId, string name, decimal amount)
     {
         if (string.IsNullOrWhiteSpace(name) || !await _ctx.Projects.AnyAsync(p => p.Id == projectId)) return false;
+        if (await _ctx.FundingSources.AnyAsync(f => f.ProjectId == projectId && f.Name == name.Trim())) return false;
         _ctx.FundingSources.Add(new FundingSource { ProjectId = projectId, Name = name.Trim(), Amount = Math.Max(0, amount) });
         AddLog(await CurrentActorAsync(), "funding_added", projectId, null, $"{name.Trim()} · {WigoUi.Money(Math.Max(0, amount))}");
         await _ctx.SaveChangesAsync();
         return true;
+    }
+
+    public async Task<(bool Ok, string? Error)> RenameFundingSourceAsync(int projectId, int sourceId, string name)
+    {
+        name = (name ?? string.Empty).Trim();
+        if (name.Length == 0) return (false, "Vui lòng nhập tên nguồn.");
+        if (name.Length > 150) return (false, "Tên nguồn tối đa 150 ký tự.");
+        var source = await _ctx.FundingSources.FirstOrDefaultAsync(f => f.Id == sourceId && f.ProjectId == projectId);
+        if (source == null) return (false, "Không tìm thấy nguồn tài trợ.");
+        var old = source.Name;
+        if (old == name) return (true, null);
+        if (await _ctx.FundingSources.AnyAsync(f => f.ProjectId == projectId && f.Id != sourceId && f.Name == name))
+            return (false, "Dự án đã có nguồn tài trợ tên này.");
+        // Khoản chi lưu TÊN nguồn (Expense.FundingSourceName), nên đổi theo trong cùng lần lưu để không mất liên kết.
+        var expenses = await _ctx.Expenses.Where(e => e.ProjectId == projectId && e.FundingSourceName == old).ToListAsync();
+        foreach (var e in expenses) e.FundingSourceName = name;
+        source.Name = name;
+        AddLog(await CurrentActorAsync(), "funding_renamed", projectId, null, $"{old} → {name} · cập nhật {expenses.Count} khoản chi");
+        await _ctx.SaveChangesAsync();
+        return (true, null);
     }
 
     // ------------------------------------------------------------------ expense commands

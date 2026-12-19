@@ -216,3 +216,10 @@ Mỗi phiên một mục ở cuối file, không sửa mục cũ. Mẫu: ngày �
 - **Review Opus vòng 1:** hàng chờ che chỉ tạo cho khoản công khai nên khi cổng tắt nhà tài trợ không thấy chứng từ → sửa: dự án có nhà tài trợ đang hoạt động thì mọi khoản đã ghi sổ vào hàng chờ (`HasActiveSponsorAsync`), nhãn "Chỉ nhà tài trợ xem"; cổng công khai không đổi. Sonnet sửa thêm lỗi xóa dự án có liên kết nhà tài trợ.
 - **Lệnh:** `dotnet build` → 0 lỗi, 0 cảnh báo; `dotnet ef migrations add Sponsors1w32`; chạy app trên `WigoDev` + script HTTP khoảng 80 kiểm tra (phạm vi dự án, 403/404, chỉ ảnh đã che, xác nhận một lần, thông báo, cổng `benefits`, dọn file khi xóa dự án) → đạt.
 - **Dở / lưu ý:** chưa thử trên trình duyệt; vài tài khoản thử `sp*@t.vn` còn trong `WigoDev`. Việc còn lại ở BACKLOG 1w35.
+
+## 19/12/2026 — 1w34 + 1w35: thử hoàn tiền và nhà tài trợ trên trình duyệt, sửa lỗi
+- **Người làm:** Sonnet 5.5 thử bằng Chrome trên `WigoDev`, Opus review. Người dùng cho sửa luôn mọi lỗi không cần migration.
+- **Đạt:** form hoàn tiền (bật/tắt ứng trước, đọc QR, chuyển Thu/Chi), duyệt + hoàn nhiều lần + `track/{token}`, gắn nguồn khi duyệt nhà tài trợ, `/Sponsor/{id}`, tab "Nhà tài trợ", mục `benefits` trên cổng.
+- **Đã sửa:** nháp mất lựa chọn hoàn tiền + tài khoản (`wigo-submit.js`, `wigo-refund.js`); ghi nhận hoàn tiền khóa dòng giao dịch (`UPDLOCK`) và đọc lại số còn lại trong transaction (thử 6 lần song song chỉ 1 lần được ghi); xóa giao dịch / dự án dọn file `/uploads/refunds/`, `/uploads/refund-qr/`; thêm đổi tên nguồn tài trợ (nút bút chì ở tab Ngân sách, cập nhật `FundingSourceName` của khoản chi, chặn trùng tên, log `funding_renamed`); bỏ `GetSponsorProjectsAsync` / `WigoSponsorProject`; "Không cần che" hàng loạt (`Projects/{id}/Redactions/BulkNotNeeded`, máy chủ tự đọc ảnh gốc, bỏ qua PDF); `ExpenseService` xóa câu hỏi nhà tài trợ trước khi xóa khoản chi; form nộp tràn ngang ở 390px.
+- **Lệnh:** `dotnet build` → 0 lỗi, 0 cảnh báo.
+- **Còn lại:** BACKLOG 1w37. Dữ liệu thử trong `WigoDev`: dự án 14, tài khoản `thu.*@wigo.test`.

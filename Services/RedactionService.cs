@@ -129,6 +129,20 @@ public class RedactionService : IRedactionService
     public async Task<EvidenceRedaction?> GetAsync(int redactionId) =>
         await _ctx.EvidenceRedactions.AsNoTracking().Include(r => r.Expense).FirstOrDefaultAsync(r => r.Id == redactionId);
 
+    public async Task<(bool Ok, string? Error)> MarkNotNeededFromOriginalAsync(int redactionId)
+    {
+        var r = await _ctx.EvidenceRedactions.AsNoTracking().FirstOrDefaultAsync(x => x.Id == redactionId);
+        if (r == null) return (false, "Không tìm thấy chứng từ.");
+        if (r.Status != RedactionStatus.Pending) return (false, "Dòng này không còn ở trạng thái Chờ che.");
+        if (IsPdfUrl(r.SourceUrl)) return (false, "PDF cần mở từng dòng để tách trang.");
+        var resolved = UploadedFiles.Resolve(_env.WebRootPath, r.SourceUrl);
+        if (resolved == null) return (false, "Không đọc được file gốc.");
+        var bytes = await File.ReadAllBytesAsync(resolved.Value.Path);
+        await using var ms = new MemoryStream(bytes);
+        var file = new FormFile(ms, 0, bytes.Length, "pages", Path.GetFileName(resolved.Value.Path));
+        return await SaveRedactedAsync(redactionId, RedactionStatus.NotNeeded, new[] { file });
+    }
+
     public async Task<(bool Ok, string? Error)> SaveRedactedAsync(int redactionId, RedactionStatus status, IReadOnlyList<IFormFile> pages)
     {
         if (status is not (RedactionStatus.Redacted or RedactionStatus.NotNeeded))

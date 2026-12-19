@@ -160,14 +160,30 @@ public class RefundService : IRefundService
 
         var actor = await ActorNameAsync(by);
         var actorId = UserId(by);
-        _ctx.ExpenseRefunds.Add(new ExpenseRefund
+        // Chống vượt số còn lại khi hai người duyệt ghi nhận cùng lúc: khóa dòng giao dịch (UPDLOCK) trong một giao dịch,
+        // đọc lại tổng đã hoàn rồi mới ghi; người đến sau chờ khóa và thấy số còn lại đã giảm.
+        try
         {
-            ExpenseId = e.Id, Amount = amount, PaidOn = date, ProofUrl = url, Note = note,
-            CreatedByUserId = actorId, CreatedByName = actor, CreatedAt = DateTime.UtcNow,
-        });
-        Log(e.ProjectId, e.Id, "refund_recorded", actor, actorId,
-            $"{WigoUi.Code(e.Id)} · hoàn {WigoUi.Money(amount)} ngày {date:dd/MM/yyyy} · còn {WigoUi.Money(remaining - amount)}");
-        try { await _ctx.SaveChangesAsync(); }
+            await using var tx = await _ctx.Database.BeginTransactionAsync();
+            await _ctx.Database.ExecuteSqlInterpolatedAsync($"SELECT Id FROM Expenses WITH (UPDLOCK, ROWLOCK) WHERE Id = {expenseId}");
+            refunded = await _ctx.ExpenseRefunds.Where(r => r.ExpenseId == expenseId).SumAsync(r => (decimal?)r.Amount) ?? 0;
+            remaining = RefundRules.Remaining(Math.Abs(e.Amount), refunded);
+            if (amount > remaining)
+            {
+                await tx.RollbackAsync();
+                UploadedFiles.DeleteUrls(_env.WebRootPath, new[] { url });
+                return (false, $"Số tiền hoàn vượt số còn phải hoàn ({WigoUi.Money(remaining)}). Có thể người duyệt khác vừa ghi nhận một lần hoàn; hãy tải lại trang.");
+            }
+            _ctx.ExpenseRefunds.Add(new ExpenseRefund
+            {
+                ExpenseId = e.Id, Amount = amount, PaidOn = date, ProofUrl = url, Note = note,
+                CreatedByUserId = actorId, CreatedByName = actor, CreatedAt = DateTime.UtcNow,
+            });
+            Log(e.ProjectId, e.Id, "refund_recorded", actor, actorId,
+                $"{WigoUi.Code(e.Id)} · hoàn {WigoUi.Money(amount)} ngày {date:dd/MM/yyyy} · còn {WigoUi.Money(remaining - amount)}");
+            await _ctx.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
         catch
         {
             UploadedFiles.DeleteUrls(_env.WebRootPath, new[] { url });

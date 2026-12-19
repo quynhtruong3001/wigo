@@ -66,7 +66,7 @@ else
                     @foreach (var f in p.FundingSources)
                     {
                         var percent = f.Amount > 0 ? Math.Max(0, (int)Math.Round(f.Spent / f.Amount * 100)) : 0;
-                        <div><div class="flex justify-between gap-3"><div><p class="text-xs font-semibold text-brand-ink">@f.Name</p><p class="money mt-1 text-[11px] text-muted-foreground">@WigoUi.Money(Math.Max(0, f.Spent)) / @WigoUi.Money(f.Amount)</p></div><span class="money text-xs font-semibold">@percent%</span></div><div class="progress mt-2"><span style="width:@Math.Min(percent, 100)%"></span></div></div>
+                        <div><div class="flex justify-between gap-3"><div><p class="text-xs font-semibold text-brand-ink">@f.Name <button type="button" class="ml-1 text-muted-foreground hover:text-brand-ink" title="Đổi tên nguồn" aria-label="Đổi tên nguồn @f.Name" onclick="openRenameFunding(@f.Id, this.dataset.name)" data-name="@f.Name"><i data-lucide="pencil" class="size-3"></i></button></p><p class="money mt-1 text-[11px] text-muted-foreground">@WigoUi.Money(Math.Max(0, f.Spent)) / @WigoUi.Money(f.Amount)</p></div><span class="money text-xs font-semibold">@percent%</span></div><div class="progress mt-2"><span style="width:@Math.Min(percent, 100)%"></span></div></div>
                     }
                 </div>
             </section>
@@ -108,3 +108,22 @@ else
     </form>
     <button type="button" class="btn btn-ghost btn-icon-sm absolute top-2 right-2" onclick="this.closest('dialog').close()" aria-label="Close"><i data-lucide="x"></i></button>
 </dialog>
+
+<dialog id="renameFundingDialog" class="ui-dialog" aria-labelledby="renameFundingTitle" onclick="if (event.target === this) this.close()">
+    <form asp-action="RenameFundingSource" asp-route-id="@p.Id" method="post" class="grid gap-4">
+        <input type="hidden" name="sourceId" id="rename-fund-id" />
+        <div class="flex flex-col gap-2"><h2 id="renameFundingTitle" class="ui-dialog-title">Đổi tên nguồn tài trợ</h2><p class="ui-dialog-desc">Các khoản chi đã gắn nguồn này sẽ đổi theo tên mới.</p></div>
+        <div class="grid gap-4 py-2">
+            <div class="space-y-2"><label class="label" for="rename-fund-name">Tên mới</label><input id="rename-fund-name" name="name" class="input" maxlength="150" required /></div>
+        </div>
+        <div class="ui-dialog-footer"><button type="button" class="btn btn-outline" onclick="this.closest('dialog').close()">Hủy</button><button type="submit" class="btn btn-primary">Lưu tên</button></div>
+    </form>
+    <button type="button" class="btn btn-ghost btn-icon-sm absolute top-2 right-2" onclick="this.closest('dialog').close()" aria-label="Close"><i data-lucide="x"></i></button>
+</dialog>
+<script>
+    function openRenameFunding(id, name) {
+        document.getElementById('rename-fund-id').value = id;
+        document.getElementById('rename-fund-name').value = name;
+        document.getElementById('renameFundingDialog').showModal();
+    }
+</script>

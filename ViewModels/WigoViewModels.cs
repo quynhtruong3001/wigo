@@ -426,16 +426,6 @@ public class WigoJoinRequest
 /// <summary>Dự án mà người dùng được nộp chứng từ vào (form nộp giao dịch).</summary>
 public record WigoSubmitProject(int Id, string Name);
 
-/// <summary>Dự án mà người dùng có vai trò Nhà tài trợ (trang SponsorWelcome).</summary>
-public class WigoSponsorProject
-{
-    public int Id { get; set; }
-    public string Name { get; set; } = string.Empty;
-    public bool PublicEnabled { get; set; }
-    public string? PublicToken { get; set; }
-    public List<WigoFundingSource> Sources { get; set; } = new();
-}
-
 public static class WigoRoles
 {
     public const string Owner = "owner";

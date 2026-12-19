@@ -29,6 +29,19 @@
         [qr, bank, account, holder].forEach(function (el) { if (el) el.disabled = !on; });
     }
     window.wigoRefund = {
+        // Nháp trên server: lưu / khôi phục lựa chọn hoàn tiền và tài khoản nhận (ảnh QR không lưu, chỉ cần các ô đã điền).
+        get: function () {
+            return { needsRefund: wantsRefund(), bank: bank ? bank.value : '', account: account ? account.value : '', holder: holder ? holder.value : '' };
+        },
+        set: function (v) {
+            if (!v) return;
+            var r = box.querySelector('input[name="NeedsRefund"][value="' + (v.needsRefund ? 'true' : 'false') + '"]');
+            if (r && txTypeValue() !== 'thu') r.checked = true;
+            sync();   // bật các ô trước khi gán giá trị
+            if (bank && v.bank !== undefined) bank.value = v.bank || '';
+            if (account && v.account !== undefined) account.value = v.account || '';
+            if (holder && v.holder !== undefined) holder.value = v.holder || '';
+        },
         onType: function (t) {
             box.classList.toggle('hidden', t === 'thu');
             if (t === 'thu') {

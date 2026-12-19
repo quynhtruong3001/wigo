@@ -244,6 +244,13 @@ public class ExpenseService : IExpenseService
         var redactedUrls = (await _ctx.EvidenceRedactions.AsNoTracking().Where(r => r.ExpenseId == id && r.RedactedUrls != null).Select(r => r.RedactedUrls!).ToListAsync())
             .SelectMany(s => s.Split('|', StringSplitOptions.RemoveEmptyEntries)).ToList();
 
+        // 1w34: chứng từ hoàn tiền (/uploads/refunds/) và ảnh QR tài khoản (/uploads/refund-qr/) cũng phải được dọn.
+        redactedUrls.AddRange((await _ctx.ExpenseRefunds.AsNoTracking().Where(r => r.ExpenseId == id).Select(r => r.ProofUrl).ToListAsync())
+            .Where(u => !string.IsNullOrEmpty(u)));
+        if (!string.IsNullOrEmpty(expense.RefundQrUrl)) redactedUrls.Add(expense.RefundQrUrl);
+
+        // Câu hỏi của nhà tài trợ tham chiếu giao dịch bằng NoAction nên phải xóa trước, nếu không bị lỗi khóa ngoại.
+        _ctx.SponsorQuestions.RemoveRange(_ctx.SponsorQuestions.Where(q => q.ExpenseId == id));
         _ctx.Expenses.Remove(expense);
         await _ctx.SaveChangesAsync();
         UploadedFiles.DeleteUrls(_env.WebRootPath, redactedUrls);

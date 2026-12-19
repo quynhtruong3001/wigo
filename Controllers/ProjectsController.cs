@@ -178,7 +178,18 @@ public class ProjectsController : Controller
         if (!await CanManageAsync(id)) return NoAccess(id);
         var value = decimal.TryParse(new string((amount ?? "").Where(char.IsDigit).ToArray()), out var a) ? a : 0;
         if (await _ui.AddFundingSourceAsync(id, name, value)) this.Toast("Đã thêm nguồn tài trợ", name);
-        else this.Toast("Chưa thêm được nguồn tài trợ", "Vui lòng nhập tên và số tiền.", "warning");
+        else this.Toast("Chưa thêm được nguồn tài trợ", "Vui lòng nhập tên (chưa trùng nguồn khác) và số tiền.", "warning");
+        return RedirectToAction(nameof(Budget), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RenameFundingSource(int id, int sourceId, string name)
+    {
+        if (!await CanManageAsync(id)) return NoAccess(id);
+        var (ok, error) = await _ui.RenameFundingSourceAsync(id, sourceId, name);
+        if (ok) this.Toast("Đã đổi tên nguồn tài trợ", name);
+        else this.Toast("Chưa đổi được tên nguồn", error ?? "Vui lòng thử lại.", "warning");
         return RedirectToAction(nameof(Budget), new { id });
     }
 
@@ -597,6 +608,37 @@ public class ProjectsController : Controller
             ? Url.Action(nameof(RedactionEdit), new { rid = nextId.Value })
             : Url.Action(nameof(Redactions), new { id = projectId });
         return Ok(new { ok = true, next = next ?? $"/Projects/{projectId}/Redactions" });
+    }
+
+    /// <summary>Đánh dấu "Không cần che" hàng loạt cho các dòng đang chờ (1w35); dùng lại SaveRedactedAsync của từng dòng nên file sạch được tạo như thao tác đơn lẻ.</summary>
+    [HttpPost, Route("Projects/{id:int}/Redactions/BulkNotNeeded"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> RedactionBulkNotNeeded(int id, List<int>? rids)
+    {
+        if (!await CanApproveAsync(id)) return NoAccess(id);
+        var ids = (rids ?? new List<int>()).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            this.Toast("Chưa chọn dòng nào", "Hãy tick các chứng từ cần đánh dấu \"Không cần che\".", "warning");
+            return RedirectToAction(nameof(Redactions), new { id, filter = "pending" });
+        }
+        var pendingIds = (await _redactions.ListAsync(id))
+            .Where(r => r.EvidenceIndex >= 0 && r.Status == RedactionStatus.Pending).Select(r => r.Id).ToHashSet();
+        int done = 0, failed = 0, pdfs = 0;
+        foreach (var rid in ids)
+        {
+            // Chỉ nhận dòng thuộc dự án này và đang chờ che; id lạ bị bỏ qua.
+            if (!pendingIds.Contains(rid)) continue;
+            var (ok, error) = await _redactions.MarkNotNeededFromOriginalAsync(rid);
+            if (ok) done++;
+            else if (error != null && error.StartsWith("PDF")) pdfs++;
+            else failed++;
+        }
+        var notes = new List<string>();
+        if (pdfs > 0) notes.Add($"{pdfs} PDF cần mở từng dòng để che hoặc đánh dấu");
+        if (failed > 0) notes.Add($"{failed} chứng từ lỗi, hãy thử lại");
+        if (notes.Count == 0) this.Toast("Đã đánh dấu Không cần che", $"{done} chứng từ.");
+        else this.Toast("Đánh dấu một phần", $"{done} chứng từ xong; " + string.Join("; ", notes) + ".", "warning");
+        return RedirectToAction(nameof(Redactions), new { id, filter = "pending" });
     }
 
     /// <summary>Gợi ý vùng che bằng AI cho một trang của chứng từ (1w31). Trình che gọi lần lượt từng trang.</summary>

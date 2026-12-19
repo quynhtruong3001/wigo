@@ -36,6 +36,8 @@ public interface IRedactionService
     Task<EvidenceRedaction?> GetAsync(int redactionId);
 
     /// <summary>Lưu các ảnh đã che (1–30 trang, mỗi file ≤ 8 MB) cho một chứng từ.</summary>
+    /// <summary>"Không cần che" hàng loạt (1w35): server tự đọc file gốc (ảnh) rồi chạy cùng luồng <see cref="SaveRedactedAsync"/> (giải mã lại, xóa metadata, lưu JPEG sạch). PDF phải mở từng dòng vì chỉ trình duyệt tách được trang.</summary>
+    Task<(bool Ok, string? Error)> MarkNotNeededFromOriginalAsync(int redactionId);
     Task<(bool Ok, string? Error)> SaveRedactedAsync(int redactionId, RedactionStatus status, IReadOnlyList<IFormFile> pages);
 
     /// <summary>Không công khai file này (xóa ảnh đã che nếu có).</summary>

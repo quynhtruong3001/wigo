@@ -1292,7 +1292,7 @@
         return {
             v: 2, type: type(), manual: manualMode,
             step: $('stepReview').classList.contains('hidden') ? 'submit' : 'review',
-            fields: fields, commitment: $('commitment').checked,
+            fields: fields, refund: window.wigoRefund ? window.wigoRefund.get() : null, commitment: $('commitment').checked,
             items: snapItems(legacy), legacyAdjs: readAdjs(legacy), legacyReason: legacy.el.querySelector('[data-cf=amountEditReason]').value, confs: confs, confirmed: confirmed, recipientTouched: recipientTouched,
             reviewInit: reviewInit, legacyInit: legacyInit,
             cards: cards.map(snapshotCard),
@@ -1402,6 +1402,7 @@
                 }
                 el.value = fields[n];
             });
+            if (st.refund && window.wigoRefund) window.wigoRefund.set(st.refund);   // 1w30: lựa chọn hoàn tiền + tài khoản nhận
             $('commitment').checked = !!st.commitment;
             recipientTouched = !!st.recipientTouched;
             confs = st.confs || {};
