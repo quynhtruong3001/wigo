@@ -21,7 +21,7 @@ Tài liệu này mô tả mọi tính năng đã nằm trên nhánh `dev` nhưng
 
 **Site:** `<địa chỉ site>`. Database production đã được xóa sạch và seed lại từ đầu trong đợt deploy này: mọi tài khoản cũ không còn; ứng dụng tự tạo `lead@wigo.vn` (SuperAdmin) lúc khởi động, còn 8 tài khoản demo và bộ dữ liệu demo được nạp bằng `reset-demo`. Vì vậy các ghi chú chuyển đổi dữ liệu cũ của từng migration không còn liên quan.
 
-**Mật khẩu:** tài khoản demo dùng chung "mật khẩu demo (`Seed:DemoPassword`)"; `lead@wigo.vn` dùng `Seed:LeadPassword`. Cả hai nằm trong cấu hình, không ghi trong tài liệu này.
+**Mật khẩu:** tài khoản demo dùng chung "mật khẩu demo (`Seed:DemoPassword`)"; `lead@wigo.vn` dùng `Seed:LeadPassword` (hai giá trị phải khác nhau). Cả hai nằm trong cấu hình, không ghi trong tài liệu này. Khi `Seed:Demo` bật và `Seed:DemoPassword` có giá trị, **hộp "Tài khoản demo"** ở trang chủ, `/Account/Login` và `/Account/MemberLogin` hiện mật khẩu chung (có nút sao chép) và danh sách 8 tài khoản; ở hai trang đăng nhập bấm một tài khoản sẽ điền sẵn tên đăng nhập và mật khẩu (không tự gửi). Người xem demo không cần xin thông tin đăng nhập; `lead@wigo.vn` không bao giờ hiện trong hộp.
 
 **Đăng nhập:** quản lý (Trưởng tài chính, Admin) vào `<địa chỉ site>/Account/Login` bằng email ("Đăng nhập quản lý" trên trang chủ). Thành viên vào `<địa chỉ site>/Account/MemberLogin` ("Nộp giao dịch") bằng số điện thoại hoặc email + mật khẩu. Nhà tài trợ đăng nhập bằng email và được đưa tới `/Sponsor`.
 
@@ -30,16 +30,16 @@ Tài liệu này mô tả mọi tính năng đã nằm trên nhánh `dev` nhưng
 | Tài khoản | Tên | Vai trò hệ thống | Vai trò theo dự án |
 |---|---|---|---|
 | `chu.du-an@demo.wigo.vn` | Phạm Thu Hà | Trưởng tài chính | Trưởng dự án cả 4 dự án |
-| `nguoi.duyet@demo.wigo.vn` | Trần Quốc Việt | Trưởng tài chính | Người duyệt: Giáng sinh, Đông ấm |
-| `nguoi.xem@demo.wigo.vn` | Lê Ngọc Mai | Trưởng tài chính | Người xem: Giáng sinh, Đông ấm |
-| `thanh.vien@demo.wigo.vn` / `0901000001` | Nguyễn Minh Anh | Thành viên | Thành viên nộp: Giáng sinh, Đông ấm, Trung thu |
-| `0901000002` | Lê Thảo Vy | Thành viên | Thành viên nộp: Giáng sinh, Trung thu |
-| `0901000003` | Trần Gia Huy | Thành viên | Thành viên nộp Giáng sinh, **đã bị vô hiệu hóa** |
-| `0901000004` | Đặng Minh Khoa | Thành viên | Chưa thuộc dự án nào; có **yêu cầu tham gia đang chờ** ở Giáng sinh |
-| `tai.tro@demo.wigo.vn` | Đại diện nhà tài trợ | Nhà tài trợ | Giáng sinh (nguồn Quỹ Vì Trẻ Em); Đông ấm (Công ty ABC và Quỹ Vì Trẻ Em) |
+| `nguoi.duyet@demo.wigo.vn` | Trần Quốc Việt | Trưởng tài chính | Người duyệt cả 4 dự án |
+| `nguoi.xem@demo.wigo.vn` | Lê Ngọc Mai | Trưởng tài chính | Người xem cả 4 dự án |
+| `thanh.vien@demo.wigo.vn` / `0901000001` | Nguyễn Minh Anh | Thành viên | Thành viên nộp cả 4 dự án |
+| `0901000002` | Lê Thảo Vy | Thành viên | Thành viên nộp cả 4 dự án |
+| `0901000003` | Trần Gia Huy | Thành viên | Thành viên nộp cả 4 dự án |
+| `0901000004` | Đặng Minh Khoa | Thành viên | Thành viên nộp cả 4 dự án |
+| `tai.tro@demo.wigo.vn` | Đại diện nhà tài trợ | Nhà tài trợ | Nhà tài trợ cả 4 dự án: Giáng sinh (nguồn Quỹ Vì Trẻ Em); Đông ấm và Trung thu (Công ty ABC và Quỹ Vì Trẻ Em); Sách cho em (Công ty ABC) |
 | `lead@wigo.vn` | (không phải tài khoản demo) | SuperAdmin | Trưởng dự án cả 4 dự án; không bị giới hạn demo |
 
-Tài khoản chỉ có số điện thoại (Vy, Huy, Khoa) đăng nhập ở `/Account/MemberLogin` bằng SĐT + mật khẩu demo; tài khoản demo không bị yêu cầu bổ sung email.
+Mọi tài khoản demo có mặt ở cả 4 dự án (dự án đã lưu trữ "Trung thu cho em 2026" và dự án "Sách cho em" đang chuẩn bị chỉ xem được, chưa nộp được). Tài khoản chỉ có số điện thoại (Vy, Huy, Khoa) đăng nhập ở `/Account/MemberLogin` bằng SĐT + mật khẩu demo; tài khoản demo không bị yêu cầu bổ sung email.
 
 ### Dữ liệu demo (29 giao dịch, ảnh chứng từ tự vẽ)
 
@@ -52,7 +52,7 @@ Tài khoản chỉ có số điện thoại (Vy, Huy, Khoa) đăng nhập ở `/
 
 Giao dịch đáng dùng khi demo (tên đúng như trong sổ):
 
-- Giáng sinh, **chờ duyệt**: "Tập vẽ và bút màu" (Anh, khớp hóa đơn và chuyển khoản), "Thuê xe chở quà (gửi lại)" (Vy, trùng hóa đơn đã ghi sổ), "Bánh kem cho đêm hội" (4.680.000, khoản lớn), "Đèn lồng và bóng bay trang trí" (Vy, hóa đơn Shopee có 3 voucher và phí vận chuyển), "Thuê sân khấu và bàn ghế" (hóa đơn 3.500.000 nhưng chuyển khoản 3.000.000), "In banner sân khấu và backdrop", "Gửi xe và phí cầu đường" (không có chứng từ, có lý do), "Dây buộc và băng keo" (Huy, đã bị vô hiệu hóa nên bị giữ), "Nước và bánh mì cho tình nguyện viên".
+- Giáng sinh, **chờ duyệt**: "Tập vẽ và bút màu" (Anh, khớp hóa đơn và chuyển khoản), "Thuê xe chở quà (gửi lại)" (Vy, trùng hóa đơn đã ghi sổ), "Bánh kem cho đêm hội" (4.680.000, khoản lớn), "Đèn lồng và bóng bay trang trí" (Vy, hóa đơn Shopee có 3 voucher và phí vận chuyển), "Thuê sân khấu và bàn ghế" (hóa đơn 3.500.000 nhưng chuyển khoản 3.000.000), "In banner sân khấu và backdrop", "Gửi xe và phí cầu đường" (không có chứng từ, có lý do), "Dây buộc và băng keo" (Huy, bình thường chờ duyệt), "Nước và bánh mì cho tình nguyện viên".
 - Giáng sinh, **cần bổ sung**: "Thuê loa và âm thanh" (ảnh mờ). **Từ chối**: "Liên hoan ban tổ chức" (Nhà hàng Sen Vàng, có phí dịch vụ 5% và VAT 8%).
 - Giáng sinh, **đã ghi sổ**: "Thuê xe chở quà", "In poster sự kiện" (Anh ứng trước 450.000, chưa hoàn), "Nhu yếu phẩm và nồi cơm điện tặng điểm trường" (hóa đơn GTGT hai mức thuế 8% và 10%; đã hoàn 1.000.000 trên 1.743.320), "Nguyên liệu bữa trưa tình nguyện viên" (đã hoàn đủ 152.000, ẩn khỏi cổng), "Doanh thu bán áo gây quỹ" (khoản thu), "Chạy quảng cáo fanpage".
 - Đông ấm: "Gạo và mì gói cho 60 hộ" (chiết khấu mua sỉ), "Cơm trưa đoàn công tác (đặt qua ứng dụng)" (phí giao hàng, phí đóng gói, mã giảm giá), "Xe ôm chở hàng lên điểm trường" (người ngoài nộp qua link, cần hoàn, mã theo dõi `tk_DEMOGUEST0001`), cùng các khoản đã ghi sổ như "Mua 100 áo khoác ấm trẻ em", "In banner và tờ rơi".
@@ -81,7 +81,7 @@ Sau khi thử (duyệt, nộp, xóa làm dữ liệu thay đổi), đưa về tr
 | 6–8 | Hoàn tiền: quét VietQR, ghi nhận lần hoàn, người ngoài xem trạng thái ở `/track/…` | 1w30 | `nguoi.duyet@demo.wigo.vn` |
 | 8–10 | Che chứng từ (có gợi ý AI), bật cổng, mở `/p/…` như công chúng | 1w31 | `chu.du-an@demo.wigo.vn` |
 | 10–12 | Nhà tài trợ: đã góp / đã chi / còn lại, chứng từ đã che, hỏi một khoản; Trưởng dự án trả lời | 1w32 | `tai.tro@demo.wigo.vn` rồi `chu.du-an@demo.wigo.vn` |
-| 12–13 | Thành viên dự án: yêu cầu tham gia của Khoa, người bị vô hiệu hóa | 1w1 (C, D) | `chu.du-an@demo.wigo.vn` |
+| 12–13 | Thành viên dự án: duyệt yêu cầu tham gia (tài khoản mới đăng ký qua link mời), vô hiệu hóa một thành viên | 1w1 (C, D) | `lead@wigo.vn` (tạo link mời); `chu.du-an@demo.wigo.vn` |
 | 13–15 | Hỏi WIGO, xuất báo cáo Excel / PDF có hóa đơn chi tiết; kết thúc bằng `/Guide` | 1w29, 1w39 | `nguoi.xem@demo.wigo.vn` |
 
 Nếu thiếu thời gian, giữ các mục 2, 3, 4, 5, 6. Chạy `reset-demo` trước buổi thật.
@@ -142,8 +142,8 @@ Chia 5 đợt A–E, cùng một chủ đề: ai được vào dự án và nộ
 **Làm gì.** Tab "Chia sẻ" (`Projects/Share/{id}`) có 5 vai trò: Trưởng dự án (toàn quyền), Người duyệt (duyệt / bổ sung / từ chối), Người xem (chỉ xem), Thành viên nộp (chỉ nộp, không thấy trang quản lý), Nhà tài trợ (chỉ xem báo cáo nhà tài trợ và cổng). Thêm trực tiếp bằng email hoặc SĐT của tài khoản đã có (SĐT chưa có tài khoản: từ chối; vai trò quản lý chỉ cấp cho tài khoản quản lý). Chỉ thành viên của dự án mới nộp được vào dự án đó; thuộc nhiều dự án thì có ô chọn; không thuộc dự án nào thì thấy trang "chưa có dự án" (`Expenses/NoProject`).
 
 **Kịch bản.**
-1. Đăng nhập `chu.du-an@demo.wigo.vn`, vào "Giáng sinh ấm áp 2026" > tab "Chia sẻ": danh sách thành viên với nhãn vai trò, nhãn "Người nộp đã bị vô hiệu hóa" ở Huy.
-2. Đăng nhập Anh (`0901000001`) ở cửa sổ ẩn danh: form nộp có ô chọn dự án giữa Giáng sinh, Đông ấm, Trung thu (không có "Sách cho em" vì Anh không thuộc dự án đó). Anh mở `/Projects`: không vào được trang quản lý.
+1. Đăng nhập `chu.du-an@demo.wigo.vn`, vào "Giáng sinh ấm áp 2026" > tab "Chia sẻ": danh sách thành viên với nhãn vai trò; cả 8 tài khoản demo đều có mặt (Huy và Khoa là thành viên bình thường).
+2. Đăng nhập Anh (`0901000001`) ở cửa sổ ẩn danh: form nộp có ô chọn dự án giữa các dự án đang mở nộp (Giáng sinh, Đông ấm; "Sách cho em" và "Trung thu" đã đóng nộp). Muốn thấy cảnh "không thuộc dự án" thì đăng ký một tài khoản mới. Anh mở `/Projects`: không vào được trang quản lý.
 3. Đăng nhập `nguoi.xem@demo.wigo.vn`: xem được sổ, cảnh báo, hỏi đáp; không có nút duyệt.
 
 ### D. Link mời có duyệt, vô hiệu hóa thành viên
@@ -151,12 +151,11 @@ Chia 5 đợt A–E, cùng một chủ đề: ai được vào dự án và nộ
 **Làm gì.** Trưởng dự án tạo "Link mời tham gia" theo vai trò, hạn dùng và số lượt tùy chọn, thu hồi được. Người mở `/Join/{mã}` phải đăng nhập rồi gửi yêu cầu; mọi yêu cầu chờ Trưởng dự án "Duyệt" hoặc "Từ chối" (huy hiệu số yêu cầu trên tab). Trưởng dự án "Vô hiệu hóa" một thành viên kèm lý do bắt buộc: người đó mất quyền ngay, không xin vào lại được tới khi được mở lại; giao dịch cũ giữ nguyên với nhãn "Người nộp đã bị vô hiệu hóa", giao dịch chờ duyệt và khoản chờ hoàn tiền bị giữ (từ chối / yêu cầu bổ sung vẫn được).
 
 **Kịch bản.**
-1. `chu.du-an@demo.wigo.vn` > "Giáng sinh ấm áp 2026" > "Chia sẻ" > "Yêu cầu tham gia": thấy yêu cầu của Đặng Minh Khoa (vai trò Thành viên nộp, lời nhắn "Mình là sinh viên tình nguyện…"). Bấm "Duyệt": Khoa thành thành viên.
-2. Mục "Link mời tham gia" liệt kê "Link mời tình nguyện viên", "Link mời nhà tài trợ" (có hạn và số lượt). Mở `<địa chỉ site>/Join/demo-moi-tinh-nguyen` ở cửa sổ ẩn danh: trang mời yêu cầu đăng nhập rồi cho gửi yêu cầu.
+1. Mục "Link mời tham gia" (tab "Chia sẻ" của "Giáng sinh ấm áp 2026") liệt kê "Link mời tình nguyện viên", "Link mời nhà tài trợ" (có hạn và số lượt). Mở `<địa chỉ site>/Join/demo-moi-tinh-nguyen` ở cửa sổ ẩn danh bằng một tài khoản vừa đăng ký mới (8 tài khoản demo đã là thành viên): trang mời cho gửi yêu cầu tham gia với lời nhắn.
+2. Trở lại `chu.du-an@demo.wigo.vn` > "Chia sẻ" > "Yêu cầu tham gia": thấy yêu cầu vừa gửi (vai trò Thành viên nộp). Bấm "Duyệt": tài khoản mới thành thành viên và nộp được.
 3. Với `lead@wigo.vn` (tài khoản demo không tạo được link mới): "Tạo link mời" chọn vai trò, đặt hạn; thử "Thu hồi" rồi mở lại link: báo link không còn hiệu lực.
-4. Ở danh sách thành viên bấm "Vô hiệu hóa" một người (ví dụ Vy): bắt buộc chọn lý do. Giao dịch "Nước và bánh mì cho tình nguyện viên" của Vy chuyển trạng thái bị giữ.
-5. Mở giao dịch "Dây buộc và băng keo" (của Huy, đã bị vô hiệu hóa): nhãn "Người nộp đã bị vô hiệu hóa", nút "Duyệt" bị khóa; "Từ chối" và "Bổ sung" vẫn dùng được.
-6. Bấm "Mở lại" ở thành viên bị vô hiệu hóa: quyền trở lại.
+4. Ở danh sách thành viên bấm "Vô hiệu hóa" một người (ví dụ Vy): bắt buộc chọn lý do. Giao dịch chờ duyệt "Nước và bánh mì cho tình nguyện viên" của Vy chuyển trạng thái bị giữ: nhãn "Người nộp đã bị vô hiệu hóa", nút "Duyệt" bị khóa; "Từ chối" và "Bổ sung" vẫn dùng được.
+5. Bấm "Mở lại" ở thành viên bị vô hiệu hóa: quyền trở lại. (Dữ liệu reset định kỳ nên không cần dọn.)
 
 ### E. Link nộp dài hạn và ngắn hạn cho người ngoài
 
@@ -216,7 +215,7 @@ Chia 5 đợt A–E, cùng một chủ đề: ai được vào dự án và nộ
 4. Ghi nhận hoàn 200.000 kèm ảnh (ví dụ `hoan-sieu-thi` trong `DemoAssets`): còn lại 250.000, trạng thái "Hoàn một phần". Thử hoàn 300.000: báo vượt số còn phải hoàn. Hoàn 250.000: "Đã hoàn đủ số tiền đã duyệt.", hết mã QR.
 5. Mở "Nguyên liệu bữa trưa tình nguyện viên" (đã hoàn đủ 152.000): lịch sử "Các lần đã hoàn" kèm ảnh chứng từ.
 6. Người ngoài: mở `<địa chỉ site>/track/tk_DEMOGUEST0001`: thông tin hoàn tiền, số tài khoản chỉ 4 số cuối. Duyệt khoản "Xe ôm chở hàng lên điểm trường" rồi hoàn; tải lại trang theo dõi để thấy "Đã hoàn" và chứng từ.
-7. Người bị vô hiệu hóa: trong "Chia sẻ", khoản chờ hoàn của người đó chuyển "Tạm giữ" cho tới khi mở lại.
+7. Sau khi Trưởng dự án vô hiệu hóa một thành viên (ví dụ Anh, người ứng trước khoản chờ hoàn): trong "Chia sẻ", khoản chờ hoàn của người đó chuyển "Tạm giữ" cho tới khi mở lại.
 
 **Chưa thử / giới hạn.** Xóa một lần hoàn, trạng thái "Tạm giữ" đầu cuối trên trình duyệt chưa thử. Danh sách ngân hàng VietQR là danh sách tĩnh (`Helpers/VietQr.cs`), đã đối chiếu 19/12 ([notes/doi-chieu-bin-vietqr.md](notes/doi-chieu-bin-vietqr.md)).
 
@@ -262,7 +261,7 @@ Chia 5 đợt A–E, cùng một chủ đề: ai được vào dự án và nộ
 
 ## 1w36 — Bộ dữ liệu demo, reset-demo, giới hạn tài khoản demo
 
-**Làm gì.** `DemoAssets/` chứa 49 ảnh chứng từ tự vẽ (và 16 bản đã che) kèm `manifest.json` là nguồn số liệu duy nhất; `DemoSeeder` tạo 4 dự án, 29 giao dịch đủ trạng thái (cờ cảnh báo chạy qua luật thật), 5 vai trò dự án, người bị vô hiệu hóa, yêu cầu tham gia, link mời / nộp, hoàn tiền, nhà tài trợ, cổng đã bật, 8 tài khoản demo. Ngày giao dịch tính từ ngày mốc 19/12/2026 để khớp ngày in trên ảnh. `dotnet run -- reset-demo` làm sạch và nạp lại; ảnh demo được chép vào thư mục tải lên lúc khởi động nếu thiếu. Database mới tinh vẫn có 5 dự án mẫu cũ của migration đầu tiên nên app không tự nạp demo; production ngày 19/12/2026 được nạp bằng `reset-demo` (BACKLOG 1w41). Giới hạn demo mô tả ở phần "Chuẩn bị demo".
+**Làm gì.** `DemoAssets/` chứa 49 ảnh chứng từ tự vẽ (và 16 bản đã che) kèm `manifest.json` là nguồn số liệu duy nhất; `DemoSeeder` tạo 4 dự án, 29 giao dịch đủ trạng thái (cờ cảnh báo chạy qua luật thật), 5 vai trò dự án (mỗi tài khoản demo có mặt ở cả 4 dự án), link mời / nộp, hoàn tiền, nhà tài trợ, cổng đã bật, 8 tài khoản demo. Ngày giao dịch tính từ ngày mốc 19/12/2026 để khớp ngày in trên ảnh. `dotnet run -- reset-demo` làm sạch và nạp lại; ảnh demo được chép vào thư mục tải lên lúc khởi động nếu thiếu. Database mới tinh vẫn có 5 dự án mẫu cũ của migration đầu tiên nên app không tự nạp demo; production ngày 19/12/2026 được nạp bằng `reset-demo` (BACKLOG 1w41). Giới hạn demo mô tả ở phần "Chuẩn bị demo".
 
 **Kịch bản (2 phút).**
 1. Đăng nhập `lead@wigo.vn`, `/Users`, cuộn tới khung "Tài khoản demo": mức dùng "Hôm nay (đã dùng / mức)" của từng tài khoản; nút "Đặt lại giới hạn", "Gỡ khóa tất cả".

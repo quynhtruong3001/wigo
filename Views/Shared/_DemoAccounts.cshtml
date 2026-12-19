@@ -1,0 +1,67 @@
+@model string
+@using Wigo.Services.Demo
+@inject IConfiguration Config
+@*
+    Hộp "Tài khoản demo" công khai. Model: "home" (chỉ liệt kê, dẫn tới trang đăng nhập đúng), "login" (/Account/Login) hoặc "member" (/Account/MemberLogin):
+    ở hai trang đăng nhập, bấm một tài khoản thuộc trang đó sẽ điền sẵn ô tên đăng nhập và mật khẩu (không tự gửi).
+    Chỉ hiện khi Seed:Demo bật VÀ Seed:DemoPassword có giá trị; mật khẩu lấy từ cấu hình lúc chạy, không có trong code. Danh sách lấy từ DemoSeeder.Accounts.
+    Không bao giờ liệt kê lead@wigo.vn (không nằm trong DemoSeeder.Accounts).
+*@
+@{
+    var demoPassword = Config["Seed:DemoPassword"];
+    var where = Model ?? "home";
+}
+@if (Config.GetValue("Seed:Demo", false) && !string.IsNullOrWhiteSpace(demoPassword))
+{
+    <section id="demo-box" data-page="@where" data-password="@demoPassword" class="mt-5 rounded-2xl border border-primary/15 bg-white/95 p-4 text-left shadow-[0_12px_32px_rgb(55_27_92/8%)]">
+        <div class="flex items-center gap-2"><i data-lucide="flask-conical" class="size-4 text-primary"></i><h2 class="text-sm font-bold text-brand-ink">Tài khoản demo</h2></div>
+        <p class="mt-2 flex flex-wrap items-center gap-2 text-xs text-brand-ink">
+            <span>Mật khẩu chung: <code class="rounded bg-muted px-1.5 py-0.5 font-semibold">@demoPassword</code></span>
+            <button type="button" id="demo-copy" class="btn btn-outline h-7 rounded-full px-3 text-[11px]">Sao chép</button>
+        </p>
+        <ul class="mt-3 divide-y divide-primary/8 rounded-xl border border-primary/10 text-xs">
+            @foreach (var acc in DemoSeeder.Accounts)
+            {
+                var id = acc.Email ?? acc.Phone ?? "";
+                var isMember = acc.Role == SystemRoles.Member;
+                var target = isMember ? "member" : "login";
+                var href = isMember ? Url.Action("MemberLogin", "Account") : Url.Action("Login", "Account");
+                var tag = isMember ? "Nộp giao dịch" : "Đăng nhập quản lý";
+                var fill = where == target;
+                <li>
+                    <a href="@href" @(fill ? "data-demo-fill" : null) data-id="@id" class="flex items-start justify-between gap-2 px-3 py-2 hover:bg-secondary/60">
+                        <span class="min-w-0">
+                            <span class="block truncate font-mono text-[12px] font-semibold text-primary">@id</span>
+                            <span class="block text-[11px] text-muted-foreground">@acc.Name · @WigoRoles.Label(acc.ProjectRole)</span>
+                        </span>
+                        <span class="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-primary">@tag</span>
+                    </a>
+                </li>
+            }
+        </ul>
+        <p class="mt-3 text-[11px] leading-5 text-muted-foreground">Dữ liệu demo được đặt lại định kỳ. Tài khoản demo có giới hạn: không đổi được mật khẩu / email, và có hạn mức AI và số lần nộp mỗi ngày.@if (where == "member") { <text> Ở bước nhập mật khẩu, dùng nút “Sao chép” phía trên.</text> }</p>
+    </section>
+    <script>
+        (function () {
+            var box = document.getElementById('demo-box');
+            if (!box) return;
+            var password = box.dataset.password;
+            var copy = document.getElementById('demo-copy');
+            copy.addEventListener('click', function () {
+                var done = function () { copy.textContent = 'Đã chép'; setTimeout(function () { copy.textContent = 'Sao chép'; }, 1500); };
+                if (navigator.clipboard) navigator.clipboard.writeText(password).then(done, function () { });
+            });
+            box.querySelectorAll('a[data-demo-fill]').forEach(function (a) {
+                a.addEventListener('click', function (ev) {
+                    var user = document.getElementById('email') || document.getElementById('Identifier');
+                    if (!user || user.readOnly) return;   // MemberLogin ở bước sau: để link đi tiếp về bước nhập số / email
+                    ev.preventDefault();
+                    user.value = a.dataset.id;
+                    var pw = document.getElementById('Password');
+                    if (pw) pw.value = password;
+                    user.focus();
+                });
+            });
+        })();
+    </script>
+}

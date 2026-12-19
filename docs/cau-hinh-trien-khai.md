@@ -115,7 +115,7 @@ Khóa cấu hình (đặt trong `appsettings.*.json` hoặc biến môi trườn
 | Khóa | Mặc định | Ý nghĩa |
 |---|---|---|
 | `Seed:Demo` | `false` | `true`: khi khởi động, nếu database chưa có dự án nào thì nạp bộ demo. |
-| `Seed:DemoPassword` | (trống) | Mật khẩu chung của tài khoản demo. Trống: không tạo tài khoản demo (dữ liệu vẫn nạp). Không ghi giá trị thật vào repo. |
+| `Seed:DemoPassword` | (trống) | Mật khẩu chung của tài khoản demo. Trống: không tạo tài khoản demo (dữ liệu vẫn nạp). **Hiển thị công khai** trong hộp "Tài khoản demo" ở trang chủ và hai trang đăng nhập khi `Seed:Demo` bật, nên phải khác `Seed:LeadPassword` và không được dùng cho tài khoản thật. Không ghi giá trị thật vào repo. |
 | `Demo:Limits:AiPerDay` | 20 | Số lần gọi model AI mỗi tài khoản demo mỗi ngày (đọc chứng từ OCR, gợi ý che, kiểm file); mỗi ảnh thật sự gửi đi tính một lần, ảnh trúng đệm không tính. |
 | `Demo:Limits:SubmissionsPerDay` | 20 | Số giao dịch nộp mỗi ngày. |
 | `Demo:Limits:FilesPerDay` | 30 | Số file tải lên mỗi ngày (không tính file gửi để đọc OCR / QR / gợi ý che / lưu nháp). |

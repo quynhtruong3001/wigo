@@ -58,18 +58,19 @@ public class DemoSeeder : IDemoSeeder
 
     private record CardItem(string Name, int Quantity, decimal UnitPrice, List<InvoiceItemDiscount>? Discounts = null, decimal? VatRate = null, decimal? LineTotal = null);
 
-    private record DemoAccount(string Key, string? Email, string? Phone, string Name, string Role);
+    /// <summary>Tài khoản demo (nguồn duy nhất: seeder và hộp "Tài khoản demo" ở trang chủ / đăng nhập cùng đọc danh sách này). <c>ProjectRole</c> = vai trò trong cả 4 dự án demo.</summary>
+    public record DemoAccount(string Key, string? Email, string? Phone, string Name, string Role, string ProjectRole);
 
-    private static readonly DemoAccount[] Accounts =
+    public static readonly DemoAccount[] Accounts =
     [
-        new("chu", "chu.du-an" + DemoDomain, null, "Phạm Thu Hà", SystemRoles.FinanceLead),
-        new("duyet", "nguoi.duyet" + DemoDomain, null, "Trần Quốc Việt", SystemRoles.FinanceLead),
-        new("xem", "nguoi.xem" + DemoDomain, null, "Lê Ngọc Mai", SystemRoles.FinanceLead),
-        new("anh", "thanh.vien" + DemoDomain, "0901000001", "Nguyễn Minh Anh", SystemRoles.Member),
-        new("vy", null, "0901000002", "Lê Thảo Vy", SystemRoles.Member),
-        new("huy", null, "0901000003", "Trần Gia Huy", SystemRoles.Member),
-        new("khoa", null, "0901000004", "Đặng Minh Khoa", SystemRoles.Member),
-        new("taitro", "tai.tro" + DemoDomain, null, "Đại diện nhà tài trợ", SystemRoles.Sponsor),
+        new("chu", "chu.du-an" + DemoDomain, null, "Phạm Thu Hà", SystemRoles.FinanceLead, WigoRoles.Owner),
+        new("duyet", "nguoi.duyet" + DemoDomain, null, "Trần Quốc Việt", SystemRoles.FinanceLead, WigoRoles.Approver),
+        new("xem", "nguoi.xem" + DemoDomain, null, "Lê Ngọc Mai", SystemRoles.FinanceLead, WigoRoles.Viewer),
+        new("anh", "thanh.vien" + DemoDomain, "0901000001", "Nguyễn Minh Anh", SystemRoles.Member, WigoRoles.Submitter),
+        new("vy", null, "0901000002", "Lê Thảo Vy", SystemRoles.Member, WigoRoles.Submitter),
+        new("huy", null, "0901000003", "Trần Gia Huy", SystemRoles.Member, WigoRoles.Submitter),
+        new("khoa", null, "0901000004", "Đặng Minh Khoa", SystemRoles.Member, WigoRoles.Submitter),
+        new("taitro", "tai.tro" + DemoDomain, null, "Đại diện nhà tài trợ", SystemRoles.Sponsor, WigoRoles.Sponsor),
     ];
 
     /// <summary>Một giao dịch cần tạo. Chứng từ tham chiếu theo khóa trong manifest.</summary>
@@ -195,9 +196,9 @@ public class DemoSeeder : IDemoSeeder
         Cat(ProjectTrungThu, 2, "Vận chuyển & hậu cần", 10_000_000m, "#f49e1b");
         await _ctx.SaveChangesAsync(ct);
 
-        // ---------------------------------------------------------------- thành viên dự án (5 vai trò + một người bị vô hiệu hóa)
+        // ---------------------------------------------------------------- thành viên dự án (5 vai trò, mỗi tài khoản demo có mặt ở cả 4 dự án)
         var members = new Dictionary<(string, string), ProjectMember>();
-        ProjectMember Member(string project, string accountKey, string role, bool disabled = false)
+        ProjectMember Member(string project, string accountKey, string role)
         {
             var acc = Accounts.First(a => a.Key == accountKey);
             var user = accounts.GetValueOrDefault(accountKey);
@@ -206,30 +207,21 @@ public class DemoSeeder : IDemoSeeder
                 ProjectId = PID(project), UserId = user?.Id, Email = acc.Email?.ToLowerInvariant(), DisplayName = acc.Name, Role = role,
                 CreatedAt = Utc(60, "09:30"), AddedBy = Name("chu"),
             };
-            if (disabled)
-            {
-                m.Status = ProjectMember.StatusDisabled; m.DisabledReason = "left"; m.DisabledAt = Utc(5, "10:00"); m.DisabledByName = Name("chu");
-                m.DisabledNote = "Đã rời nhóm từ giữa tháng; giao dịch còn chờ duyệt của bạn này được giữ lại.";
-            }
             members[(project, accountKey)] = m;
             _ctx.ProjectMembers.Add(m);
             return m;
         }
+        // Mọi tài khoản demo có vai trò của mình trong cả 4 dự án (kể cả dự án đã lưu trữ: chỉ không nộp thêm được).
         if (accounts.Count > 0)
-        {
-            foreach (var p in new[] { ProjectGiangSinh, ProjectDongAm, ProjectSach, ProjectTrungThu }) Member(p, "chu", WigoRoles.Owner);
-            foreach (var p in new[] { ProjectGiangSinh, ProjectDongAm }) { Member(p, "duyet", WigoRoles.Approver); Member(p, "xem", WigoRoles.Viewer); Member(p, "taitro", WigoRoles.Sponsor); Member(p, "anh", WigoRoles.Submitter); }
-            Member(ProjectGiangSinh, "vy", WigoRoles.Submitter);
-            Member(ProjectGiangSinh, "huy", WigoRoles.Submitter, disabled: true);
-            Member(ProjectTrungThu, "anh", WigoRoles.Submitter); Member(ProjectTrungThu, "vy", WigoRoles.Submitter);
-        }
+            foreach (var p in projects.Keys)
+                foreach (var acc in Accounts) Member(p, acc.Key, acc.ProjectRole);
         if (lead != null)
             foreach (var p in projects.Keys)
                 _ctx.ProjectMembers.Add(new ProjectMember { ProjectId = PID(p), UserId = lead.Id, Email = lead.Email?.ToLowerInvariant(), DisplayName = lead.FullName, Role = WigoRoles.Owner, CreatedAt = Utc(60, "09:30"), AddedBy = Name("chu") });
         await _ctx.SaveChangesAsync(ct);
 
         // ---------------------------------------------------------------- link mời + yêu cầu tham gia, link nộp cho người ngoài
-        var invVolunteer = new ProjectInvite { ProjectId = PID(ProjectGiangSinh), Token = InviteVolunteer, Role = WigoRoles.Submitter, Label = "Link mời tình nguyện viên", CreatedAt = Utc(40, "09:00"), CreatedByName = Name("chu"), UseCount = accounts.ContainsKey("khoa") ? 1 : 0 };
+        var invVolunteer = new ProjectInvite { ProjectId = PID(ProjectGiangSinh), Token = InviteVolunteer, Role = WigoRoles.Submitter, Label = "Link mời tình nguyện viên", CreatedAt = Utc(40, "09:00"), CreatedByName = Name("chu"), UseCount = 0 };
         _ctx.ProjectInvites.AddRange(invVolunteer,
             new ProjectInvite { ProjectId = PID(ProjectGiangSinh), Token = InviteSponsor, Role = WigoRoles.Sponsor, Label = "Link mời nhà tài trợ", ExpiresAt = DateTime.UtcNow.AddDays(30), MaxUses = 3, CreatedAt = Utc(20, "09:00"), CreatedByName = Name("chu") },
             new ProjectInvite { ProjectId = PID(ProjectDongAm), Token = InviteDongAm, Role = WigoRoles.Submitter, Label = "Link mời thành viên Đông ấm", CreatedAt = Utc(60, "09:00"), CreatedByName = Name("chu") });
@@ -240,12 +232,6 @@ public class DemoSeeder : IDemoSeeder
         };
         _ctx.ProjectSubmitLinks.Add(guestLink);
         await _ctx.SaveChangesAsync(ct);
-        if (accounts.TryGetValue("khoa", out var khoa))
-            _ctx.ProjectJoinRequests.Add(new ProjectJoinRequest
-            {
-                ProjectId = PID(ProjectGiangSinh), UserId = khoa.Id, InviteId = invVolunteer.Id, RequestedRole = WigoRoles.Submitter,
-                Message = "Mình là sinh viên tình nguyện, xin được tham gia nộp chứng từ cho chương trình.", CreatedAt = Utc(1, "20:15"),
-            });
 
         // ---------------------------------------------------------------- giao dịch
         var txs = new List<Tx>
@@ -556,10 +542,12 @@ public class DemoSeeder : IDemoSeeder
         var sponsor = accounts["taitro"];
         const string sponsorName = "Đại diện nhà tài trợ";
         var gs = projects[ProjectGiangSinh]; var da = projects[ProjectDongAm];
-        // Liên kết: ở Giáng sinh ấm áp đại diện Quỹ Vì Trẻ Em; ở Đông ấm đại diện Công ty ABC và Quỹ Vì Trẻ Em.
-        _ctx.SponsorSourceLinks.Add(new SponsorSourceLink { ProjectMemberId = members[(ProjectGiangSinh, "taitro")].Id, FundingSourceId = funding[(ProjectGiangSinh, "Quỹ Vì Trẻ Em")].Id, CreatedAt = DateTime.UtcNow });
-        _ctx.SponsorSourceLinks.Add(new SponsorSourceLink { ProjectMemberId = members[(ProjectDongAm, "taitro")].Id, FundingSourceId = funding[(ProjectDongAm, "Công ty ABC")].Id, CreatedAt = DateTime.UtcNow });
-        _ctx.SponsorSourceLinks.Add(new SponsorSourceLink { ProjectMemberId = members[(ProjectDongAm, "taitro")].Id, FundingSourceId = funding[(ProjectDongAm, "Quỹ Vì Trẻ Em")].Id, CreatedAt = DateTime.UtcNow });
+        // Liên kết: ở Giáng sinh ấm áp đại diện Quỹ Vì Trẻ Em; ở Đông ấm Công ty ABC và Quỹ Vì Trẻ Em; ở Sách cho em (chỉ có Công ty ABC) và Trung thu (cả hai nguồn).
+        void Link(string project, string source) => _ctx.SponsorSourceLinks.Add(new SponsorSourceLink { ProjectMemberId = members[(project, "taitro")].Id, FundingSourceId = funding[(project, source)].Id, CreatedAt = DateTime.UtcNow });
+        Link(ProjectGiangSinh, "Quỹ Vì Trẻ Em");
+        Link(ProjectDongAm, "Công ty ABC"); Link(ProjectDongAm, "Quỹ Vì Trẻ Em");
+        Link(ProjectSach, "Công ty ABC");
+        Link(ProjectTrungThu, "Công ty ABC"); Link(ProjectTrungThu, "Quỹ Vì Trẻ Em");
 
         // Khoản góp: một đã xác nhận (đã cộng vào nguồn: 25 triệu + 5 triệu = 30 triệu), một đang chờ xác nhận.
         var qvte = manifest.Get("gop-qvte"); var abc = manifest.Get("gop-abc");

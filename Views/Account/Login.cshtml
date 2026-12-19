@@ -28,3 +28,4 @@
     <button type="submit" class="btn btn-primary btn-lg mt-6 w-full"><i data-lucide="user-round"></i> Đăng nhập</button>
     <div class="mt-5 text-center text-xs text-muted-foreground">Chưa có tài khoản? <a asp-action="Register" asp-route-returnUrl="@(Model.ReturnUrl != "/" ? Model.ReturnUrl : null)" class="font-semibold text-primary hover:underline">Đăng ký miễn phí</a></div>
 </form>
+<partial name="_DemoAccounts" model='"login"' />
