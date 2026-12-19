@@ -2,7 +2,7 @@
 
 ## Bàn giao (đọc đầu tiên — cập nhật cuối MỖI phiên, tối đa khoảng 25 dòng)
 
-**Cập nhật lần cuối:** 19/12/2026 (1w39, 1w25, 1w40 xong; deploy production với database mới).
+**Cập nhật lần cuối:** 19/12/2026 (sửa tổng số trong báo cáo PDF; deploy production với database mới).
 
 **Đang ở đâu**
 - Mã nguồn ở repo `quynhtruong3001/wigo` (nhánh `master`), push `master` tự deploy. Nhánh `dev` đã merge vào `master` và deploy production ngày 18/12 (commit 9775671); từ đây merge = deploy, phải hỏi người dùng.

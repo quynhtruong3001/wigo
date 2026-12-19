@@ -287,3 +287,7 @@ Mỗi phiên một mục ở cuối file, không sửa mục cũ. Mẫu: ngày �
 - **An toàn:** EF chỉ ghi tên migration đã chạy, không chạy lại, nên production và `WigoDev` không bị ảnh hưởng.
 - **Lệnh:** `dotnet build` 0 lỗi; `has-pending-model-changes` không có thay đổi; database trống `WigoFresh1w41`: 27 migration chạy, tự nạp demo (4 dự án, 29 giao dịch, 9 tài khoản), `reset-demo` đạt, đã xóa database thử; `WigoDev` khởi động bình thường.
 - **Deploy:** xóa sạch database production (0 bảng) rồi deploy `59b69df`; app tự tạo 27 migration, 4 dự án demo, 29 giao dịch, 9 tài khoản (8 demo × 4 dự án + `lead@wigo.vn`), không có mã `tk_7R2K9M`; trang chủ có hộp demo, `/org` 2 dự án, `/p/…01`, `/g/demo-nop-ho-tro` 200.
+## 19/12/2026 — Sửa tổng số trong báo cáo PDF (Tải báo cáo)
+- **Lỗi:** PDF `/p/{token}/pdf` (và Reports → ExportPdf) tính tổng từ các dòng đang liệt kê: tiền vào thiếu tiền nguồn tài trợ, tổng chi thiếu khoản đã ghi sổ nhưng không công khai, tồn quỹ âm (Giáng sinh: −7.893.320₫ so với 44.954.680₫ trên trang công khai); giờ xuất dùng `DateTime.Now` (giờ máy chủ LA).
+- **Việc:** `ReportExportService.GeneratePdfReportAsync` tính ba ô tổng theo cùng công thức `WigoUiService.MapProject` (nguồn tài trợ + khoản thu đã ghi sổ; mọi khoản chi đã ghi sổ), thêm dòng giải thích thành phần tiền vào, dòng khoản ẩn ghi "đã tính vào tổng"; giờ xuất `WigoUi.NowLocal()`. Bảng giao dịch không đổi. Người làm: Sonnet 5.5, Opus review.
+- **Lệnh:** `dotnet build` 0 lỗi 0 cảnh báo. Chưa mở PDF mới (không chạy app).

@@ -95,8 +95,28 @@ public class ReportExportService : IReportExportService
             hiddenTotal = hidden.Sum(a => Math.Abs(a));
         }
 
-        var totalIncome = items.Where(e => e.Amount > 0).Sum(e => e.Amount);
-        var totalExpense = items.Where(e => e.Amount < 0).Sum(e => Math.Abs(e.Amount));
+        // Ba ô tổng khớp trang cổng công khai (cùng công thức WigoUiService.MapProject): tiền vào = nguồn tài trợ + khoản thu đã ghi sổ,
+        // tiền ra = mọi khoản chi đã ghi sổ (kể cả không công khai); không phụ thuộc bộ lọc onlyRecorded/onlyPublic của bảng giao dịch.
+        decimal fundingTotal = 0, recordedIncome = 0;
+        var fundingCount = 0;
+        decimal totalIncome, totalExpense;
+        if (project != null)
+        {
+            var fundingAmounts = await _context.FundingSources.AsNoTracking()
+                .Where(f => f.ProjectId == project.Id).Select(f => f.Amount).ToListAsync();
+            var recordedAmounts = await _context.Expenses.AsNoTracking()
+                .Where(e => e.ProjectId == project.Id && e.Status == ExpenseStatus.Recorded).Select(e => e.Amount).ToListAsync();
+            fundingCount = fundingAmounts.Count;
+            fundingTotal = fundingAmounts.Sum();
+            recordedIncome = recordedAmounts.Where(a => a > 0).Sum();
+            totalIncome = fundingTotal + recordedIncome;
+            totalExpense = recordedAmounts.Where(a => a < 0).Sum(a => -a);
+        }
+        else
+        {
+            totalIncome = items.Where(e => e.Amount > 0).Sum(e => e.Amount);
+            totalExpense = items.Where(e => e.Amount < 0).Sum(e => Math.Abs(e.Amount));
+        }
         var balance = totalIncome - totalExpense;
 
         var document = Document.Create(container =>
@@ -110,20 +130,23 @@ public class ReportExportService : IReportExportService
                 page.Header().Column(col =>
                 {
                     col.Item().Text("BÁO CÁO MINH BẠCH TÀI CHÍNH — WIGO").Bold().FontSize(16).FontColor(Colors.Purple.Darken2);
-                    col.Item().Text($"Dự án: {project?.Name ?? "Tất cả dự án"} | Ngày xuất: {DateTime.Now:dd/MM/yyyy HH:mm}").FontSize(9).FontColor(Colors.Grey.Darken1);
+                    col.Item().Text($"Dự án: {project?.Name ?? "Tất cả dự án"} | Ngày xuất: {WigoUi.NowLocal():dd/MM/yyyy HH:mm}").FontSize(9).FontColor(Colors.Grey.Darken1);
                 });
 
                 page.Content().PaddingVertical(16).Column(col =>
                 {
                     col.Item().PaddingBottom(12).Row(row =>
                     {
-                        row.RelativeItem().Border(1).BorderColor(Colors.Grey.Lighten2).Padding(8).Text($"Tổng thu: +{totalIncome:N0} ₫").Bold().FontColor(Colors.Green.Darken2);
+                        row.RelativeItem().Border(1).BorderColor(Colors.Grey.Lighten2).Padding(8).Text($"Tiền vào: +{totalIncome:N0} ₫").Bold().FontColor(Colors.Green.Darken2);
                         row.RelativeItem().Border(1).BorderColor(Colors.Grey.Lighten2).Padding(8).Text($"Tổng chi: -{totalExpense:N0} ₫").Bold().FontColor(Colors.Red.Darken2);
                         row.RelativeItem().Border(1).BorderColor(Colors.Grey.Lighten2).Padding(8).Text($"Tồn quỹ: {balance:N0} ₫").Bold().FontColor(Colors.Purple.Darken2);
                     });
 
+                    if (project != null)
+                        col.Item().PaddingBottom(onlyPublic && hiddenCount > 0 ? 4 : 12).Text($"Gồm {fundingTotal:N0} ₫ từ {fundingCount} nguồn tài trợ + {recordedIncome:N0} ₫ khoản thu đã ghi nhận. Chỉ tính các khoản đã ghi nhận.").FontSize(9).FontColor(Colors.Grey.Darken1);
+
                     if (onlyPublic && hiddenCount > 0)
-                        col.Item().PaddingBottom(12).Text($"{hiddenCount} khoản đã ghi sổ không công khai, tổng {hiddenTotal:N0} ₫").FontSize(9).FontColor(Colors.Grey.Darken1);
+                        col.Item().PaddingBottom(12).Text($"{hiddenCount} khoản đã ghi sổ không công khai, tổng {hiddenTotal:N0} ₫ (đã tính vào tổng, không liệt kê bên dưới)").FontSize(9).FontColor(Colors.Grey.Darken1);
 
                     col.Item().Table(table =>
                     {
