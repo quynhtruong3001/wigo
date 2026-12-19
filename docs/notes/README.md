@@ -22,6 +22,7 @@ updated: 2026-12-19
 - [Luồng nghiệp vụ](../luong-nghiep-vu.md) — nộp, duyệt, cảnh báo, báo cáo
 - [Xác thực và phân quyền](../xac-thuc-phan-quyen.md) — hai cách đăng nhập, role, quyền theo dự án
 - [Cấu hình và triển khai](../cau-hinh-trien-khai.md) — khóa cấu hình, chạy trên máy, deploy
+- [Tính năng mới và kịch bản demo](../tinh-nang-va-kich-ban-demo.md) — mọi tính năng `dev` thêm so với `master` (1w1, 1w25–1w40), từng kịch bản demo và thứ tự demo 10–15 phút
 - [Tiến độ](../PROGRESS.md) · [Backlog](../BACKLOG.md) · [Nhật ký phiên](../SESSION-LOG.md)
 
 ## Nguồn (tóm tắt một nguồn ngoài)

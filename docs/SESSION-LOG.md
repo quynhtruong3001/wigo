@@ -261,3 +261,9 @@ Mỗi phiên một mục ở cuối file, không sửa mục cũ. Mẫu: ngày �
 - **Lệnh:** `dotnet build` 0 lỗi (3 cảnh báo cũ); `node --check` 3 file JS đạt; thử trên Chrome cả 7 mục; `WigoDev` đã `reset-demo` sau khi thử.
 - **Chưa thử:** mở lại nháp trên trình duyệt sau khi đổi placeholder, tải ảnh HEIC.
 - **Quyết định:** người dùng chốt xóa sạch database production (mọi bảng, kể cả tài khoản cũ), không sao lưu, seed lại từ đầu khi merge `dev` → `master`.
+
+## 19/12/2026 — Deploy production với database mới + tài liệu tính năng
+- **Người dùng chốt:** xóa sạch database production (mọi bảng, kể cả tài khoản cũ), không sao lưu; tài liệu tính năng + kịch bản demo đặt cả trong repo và tài liệu chia sẻ riêng.
+- **Lệnh:** cập nhật secret `APPSETTINGS_PRODUCTION` (thêm `Seed:LeadPassword`, `Seed:Demo=true`, AI GPT-6 Luna); script xóa mọi bảng chạy bằng `sqlcmd` trong container `wigo-sql` (0 bảng còn lại); `git merge --ff-only dev` vào `master` + push → workflow deploy đạt (1m26s). App tạo 26 migration + `lead@wigo.vn`, nhưng `Seed:Demo` bỏ qua vì `InitialCreate` đã chèn 5 dự án mẫu (BACKLOG 1w41) → chạy `ASPNETCORE_ENVIRONMENT=Production dotnet run -- reset-demo`: nạp 4 dự án, 29 giao dịch, 49 ảnh, 8 tài khoản demo. `/p/...01`, `/g/demo-nop-ho-tro`, `/Expenses/Submitted?token=tk_DEMO0001` trả 200.
+- **Sửa:** tài khoản demo chỉ có SĐT bị chuyển tới `/Account/AddEmail` (trang `[DenyDemo]`) từ lần đăng nhập 2 → `AccountController` miễn tài khoản demo (khớp `WigoClaimsPrincipalFactory`). Build đạt.
+- **Tài liệu:** `docs/tinh-nang-va-kich-ban-demo.md` (Sonnet viết từ ảnh chụp `52a7a72..a302fdf`: 31 commit, 15 migration; mọi tính năng + kịch bản demo + thứ tự demo 10–15 phút).

@@ -1,6 +1,6 @@
 # Backlog
 
-Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục liên quan. Số mục giữ nguyên; mục mới lấy số kế tiếp — **đang tới 1w41**. Mục xong: xóa (chi tiết ghi ở `SESSION-LOG.md`). Repo public: không ghi chi tiết khai thác lỗ hổng, thông tin host hay tài khoản (để ở `../CLAUDE.md` ngoài repo).
+Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục liên quan. Số mục giữ nguyên; mục mới lấy số kế tiếp — **đang tới 1w42**. Mục xong: xóa (chi tiết ghi ở `SESSION-LOG.md`). Repo public: không ghi chi tiết khai thác lỗ hổng, thông tin host hay tài khoản (để ở `../CLAUDE.md` ngoài repo).
 
 **Ưu tiên (người dùng chốt 16/12/2026):** làm trước nhóm "OCR chứng từ" và "Phòng thử OCR", các nhóm khác để sau. Nhóm OCR đã xong phần code (1w8, 1w9, 1w10, 1w11, 1w20, 1w21, 1w22, phần code 1w13; 16–17/12/2026). Còn 1w13 phần ngoài code. 1w23 (giao dịch nhiều hóa đơn) xong 17/12/2026. Đợt kế tiếp do người dùng chọn: 1w18 (chốt hướng) rồi 1w1, hoặc 1w14; 1w25 khi cần.
 
@@ -18,6 +18,7 @@ Model cần so: `gemini-3.8-flash`, `gemini-3.5-flash-lite` (gọi thẳng Googl
 1w31. **Cổng minh bạch — việc còn lại (19/12/2026):** gợi ý che bằng AI đã thử với GPT-6 Luna (OpenRouter), production cũng dùng GPT-6 Luna (người dùng chốt 19/12/2026). Nếu sau này đổi sang Gemini: thử lại tọa độ `box_2d`.
 
 ### Khác
+1w41. **Database trống vẫn nhận 5 dự án mẫu cũ (19/12/2026):** migration `InitialCreate` chèn dữ liệu mẫu (5 dự án, 7 giao dịch) và `RemovePristineLegacySampleAsync` chỉ dọn khi có đúng 1 dự án, nên `Seed:Demo` bỏ qua bộ demo trên database mới; phải chạy `reset-demo`. Sửa: nhận diện đúng bộ mẫu của `InitialCreate` trên database chưa có tài khoản nào ngoài `lead@wigo.vn` rồi xóa trước khi nạp demo.
 1w33. **Cảnh báo file không phải chứng từ — việc còn lại, làm TRƯỚC KHI DÙNG DỮ LIỆU THẬT, không chặn deploy demo (xong 19/12/2026, CHỈ LOCAL trên `dev`, chi tiết ở SESSION-LOG):** production cần khóa OpenRouter trong `RouterAi:Providers:openrouter` (thiếu thì bỏ qua lặng lẽ) và kiểm điều khoản ZDR của TypeSafe; thử với ảnh chụp thật bằng điện thoại (mới thử ảnh vẽ bằng máy) rồi chỉnh ngưỡng `RouterAi:DocumentCheck:*`; thêm lần gọi làm form chậm hơn khoảng 1 giây mỗi lượt đọc.
 1w14. **Dọn nhỏ khi chạy local:** `cau-hinh-trien-khai.md` chỉ hướng dẫn LocalDB, thêm cách chạy SQL Server bằng Docker và khóa `Seed:LeadPassword` vào mẫu `appsettings.Development.json`; sửa 3 cảnh báo nullable CS8602 (`ExpensesController.cs:39`, `Views/Public/Portal.cshtml:89`, `:165`).
 1w5. **Domain riêng (nếu có):** gắn domain, SSL, cập nhật redirect URI của Google.

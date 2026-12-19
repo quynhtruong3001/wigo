@@ -404,7 +404,8 @@ public class AccountController : Controller
         await _signInManager.SignOutAsync();          // replaces any manager session in this browser
         await _signInManager.SignInAsync(user, isPersistent: true);   // claims are built after LoginCount was incremented
 
-        var noEmail = string.IsNullOrWhiteSpace(user.Email);
+        // Tài khoản demo không bổ sung email được ([DenyDemo]) nên không bị chuyển tới /Account/AddEmail (khớp WigoClaimsPrincipalFactory).
+        var noEmail = string.IsNullOrWhiteSpace(user.Email) && !user.IsDemo;
         if (user.MustChangePassword)
         {
             this.Toast("Hãy đổi mật khẩu", "Bạn đang dùng mật khẩu tạm do quản trị viên đặt; đổi mật khẩu để tiếp tục.", "warning");

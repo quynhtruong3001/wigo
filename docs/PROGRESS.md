@@ -2,7 +2,7 @@
 
 ## Bàn giao (đọc đầu tiên — cập nhật cuối MỖI phiên, tối đa khoảng 25 dòng)
 
-**Cập nhật lần cuối:** 19/12/2026 (xong 1w39 tour hướng dẫn và 1w25 thử trên trình duyệt).
+**Cập nhật lần cuối:** 19/12/2026 (1w39, 1w25, 1w40 xong; deploy production với database mới).
 
 **Đang ở đâu**
 - Mã nguồn ở repo `quynhtruong3001/wigo` (nhánh `master`), push `master` tự deploy. Nhánh `dev` đã merge vào `master` và deploy production ngày 18/12 (commit 9775671); từ đây merge = deploy, phải hỏi người dùng.
@@ -23,7 +23,8 @@
 - Lỗi nhỏ A–D trước deploy đã sửa 19/12 (chi tiết ở SESSION-LOG). Migration mới `TransferParties1w25`. `Seed:DemoPassword` đã có trong `appsettings.Production.json` và secret.
 - 1w39 xong 19/12, CHỈ LOCAL trên `dev`: trang `/Guide` (tour theo vai trò), engine `wwwroot/js/wigo-tour.js` (driver.js 1.14.0 CDN + con trỏ giả), kịch bản `wigo-tours.js` bám `data-tour`, 3 tour chào mừng + 14 tour; tour chào mừng tự mở khi `User.TourSeenAt` null. Migration mới `GuideTour1w39`; sau deploy mọi tài khoản cũ thấy tour chào mừng một lần.
 - 1w25 xong 19/12 (thử trên trình duyệt form nộp, bổ sung chứng từ, 17 tour; sửa 2 lỗi ở `wigo-submit.js`). 1w40 (lỗi giao diện nhỏ, bổ sung chứng từ nhận PDF) xong cùng ngày.
-- Thứ tự kế tiếp (người dùng chốt 19/12: XÓA SẠCH database production rồi seed lại từ đầu, không sao lưu): cập nhật secret `APPSETTINGS_PRODUCTION` (đã thêm `Seed:LeadPassword`, `Seed:Demo=true` ở file local) → xóa mọi bảng production → merge `dev` → `master` → app tự migrate + seed (không cần reset-demo) → kiểm site (mỗi bước đụng production hỏi người dùng).
+- **19/12 ĐÃ DEPLOY:** database production xóa sạch (không sao lưu, người dùng chốt), `dev` merge `master` (`a302fdf`), app tự migrate; demo nạp bằng `reset-demo` vào production (database mới vẫn có 5 dự án mẫu cũ của `InitialCreate`, xem 1w41). Production có `lead@wigo.vn` + 8 tài khoản demo + 4 dự án / 29 giao dịch. Sửa lỗi tài khoản demo chỉ có SĐT bị chuyển tới `/Account/AddEmail` (bị `[DenyDemo]`) ở lần đăng nhập 2: commit trên `dev`, CHỜ người dùng cho push `master`.
+- Việc kế tiếp: người dùng thử site thật; chọn `gpt-6-luna` làm model OCR mặc định ở `/OcrLab` nếu cần; tài liệu tính năng + kịch bản demo ở [tinh-nang-va-kich-ban-demo.md](tinh-nang-va-kich-ban-demo.md).
 - **Người dùng:** thử trên site thật: giao dịch cũ hiển thị đúng, nộp giao dịch nhiều hóa đơn, `/OcrLab`; chọn model OCR mặc định.
 - AI production (người dùng chốt 19/12): GPT-6 Luna qua OpenRouter cho mọi lời gọi chung (`RouterAi:VisionModel`/`ChatModel`), cấu hình local đã sửa; còn cập nhật secret `APPSETTINGS_PRODUCTION`, và sau deploy chọn `gpt-6-luna` làm model OCR mặc định ở `/OcrLab` (lưu trong database).
 - **Đợt code kế tiếp do người dùng chọn:** 1w18 (chốt hướng gói) rồi 1w1, hoặc 1w14. Xem [BACKLOG.md](BACKLOG.md).
