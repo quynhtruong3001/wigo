@@ -2,7 +2,7 @@
 
 ## Bàn giao (đọc đầu tiên — cập nhật cuối MỖI phiên, tối đa khoảng 25 dòng)
 
-**Cập nhật lần cuối:** 19/12/2026 (PDF đúng tổng đã deploy; 40 mẫu OCR mới + sửa mẫu + xem bản đã che đã commit `dev`, chưa deploy; kế tiếp 1w43 chấm Gợi ý che).
+**Cập nhật lần cuối:** 19/12/2026 (production = `0f431b0`: PDF đúng tổng, 51 mẫu OCR chuẩn + sửa mẫu, xem bản đã che, trình xem ảnh toàn site, chọn mẫu mặc định tắt; demo đã reset. Việc tay: bấm "Nhập bộ mẫu chuẩn" ở `/OcrLab/Samples`; chạy 51 mẫu × 4 model khi người dùng bảo (ước tính 0,17–0,47 USD, chia 2 lần chạy vì trần 0,50 USD). Kế tiếp 1w43).
 
 **Đang ở đâu**
 - Mã nguồn ở repo `quynhtruong3001/wigo` (nhánh `master`), push `master` tự deploy. Nhánh `dev` đã merge vào `master` và deploy production ngày 18/12 (commit 9775671); từ đây merge = deploy, phải hỏi người dùng.
