@@ -60,6 +60,7 @@ Quyền được kiểm hai tầng: vai trò hệ thống bằng attribute, vai 
 | `IExpenseService` / `ExpenseService` | Thế hệ cũ. | Chỉ các action `Edit`, `Delete`, `Review` của `ExpensesController`. |
 | `IProjectService` / `ProjectService` | Thế hệ cũ. | Chỉ `ProjectsController.ToggleArchive` (gọi `ToggleArchiveAsync`). |
 | `IRedactionService` / `RedactionService` | Hàng chờ che chứng từ (1w31): đồng bộ dòng `EvidenceRedaction`, lưu ảnh đã che (ImageSharp, xóa metadata), danh sách ảnh công khai của một khoản. | `ProjectsController` (hàng chờ, trình che), `PortalController`, `PublicController` (trang theo dõi). |
+| `IRedactionSuggestService` / `RedactionSuggestService` | Gợi ý vùng che bằng AI cho một trang ảnh (1w31): gọi `chat/completions` của model OCR mặc định (`IOcrModelCatalog`), prompt yêu cầu `box_2d` thang 0–1000 cho 8 loại thông tin cá nhân, trả tọa độ 0..1 có lề, tối đa 40 vùng, kèm token và chi phí ước tính. Không log ảnh hay nội dung model trả. |
 | `IPublicPortalService` / `PublicPortalService` | Cổng công khai thế hệ cũ. | Không có nơi nào gọi. |
 | `IMemberOtpService` / `MemberOtpService` | Tạo và kiểm tra mã OTP SMS cho đăng nhập bằng số điện thoại. | Không có nơi nào gọi. |
 | `ISmsSender` | Gửi SMS. Triển khai chọn theo `Sms:Provider`: `EsmsSmsSender`, `TwilioSmsSender`, hoặc `LogSmsSender` (mặc định, chỉ ghi log). | Chỉ `MemberOtpService`. |

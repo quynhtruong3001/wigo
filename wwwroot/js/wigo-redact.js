@@ -9,6 +9,8 @@ function start(root) {
     const src = root.dataset.src || '';
     const isPdf = root.dataset.pdf === '1';
     const saveUrl = root.dataset.save || '';
+    const suggestUrl = root.dataset.suggest || '';
+    const aiModel = root.dataset.aiModel || 'AI';
     const tokenInput = document.querySelector('input[name="__RequestVerificationToken"]');
     const token = tokenInput ? tokenInput.value : '';
 
@@ -17,8 +19,10 @@ function start(root) {
     const confirmBtn = document.getElementById('redactConfirm');
     const cleanBtn = document.getElementById('redactClean');
     const clearBtn = document.getElementById('redactClear');
+    const suggestBtn = document.getElementById('redactSuggest');
+    const suggestStatus = document.getElementById('redactSuggestStatus');
     const savingEl = document.getElementById('redactSaving');
-    const buttons = [confirmBtn, cleanBtn, clearBtn].filter(Boolean);
+    const buttons = [confirmBtn, cleanBtn, clearBtn, suggestBtn].filter(Boolean);
 
     const pages = [];
     let selected = null; // { page, box }
@@ -39,7 +43,7 @@ function start(root) {
 
     function setBusy(value) {
         busy = value;
-        buttons.forEach(btn => { btn.disabled = value; });
+        buttons.forEach(btn => { btn.disabled = value || (btn === suggestBtn && btn.dataset.done === '1'); });
         if (savingEl) savingEl.classList.toggle('hidden', !value);
     }
 
@@ -142,6 +146,10 @@ function start(root) {
         el.style.outline = '2px solid transparent';
         el.style.cursor = 'pointer';
         el.style.touchAction = 'none';
+        if (box.ai === true) {
+            el.style.border = '2px dashed #f59e0b';
+            el.title = box.label || 'Gợi ý của AI';
+        }
 
         const del = document.createElement('button');
         del.type = 'button';
@@ -266,6 +274,127 @@ function start(root) {
             dirty = true;
         });
     }
+
+    // ---------------------------------------------------------------- gợi ý vùng che bằng AI
+
+    // Ảnh trang gửi cho AI: cạnh dài tối đa 1600px, nền trắng, chưa có ô che.
+    function pageBlobForAi(base) {
+        const sw = base.width || 0;
+        const sh = base.height || 0;
+        const scale = Math.min(1, 1600 / Math.max(sw, sh, 1));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(sw * scale));
+        canvas.height = Math.max(1, Math.round(sh * scale));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(base, 0, 0, canvas.width, canvas.height);
+        return new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.85));
+    }
+
+    async function suggest() {
+        if (busy || !pages.length || !suggestUrl) return;
+        if (!confirm('Gửi ' + pages.length + ' trang của chứng từ này cho ' + aiModel + ' để tìm vùng cần che? Ảnh sẽ được gửi ra dịch vụ AI bên ngoài.')) return;
+
+        setBusy(true);
+        if (savingEl) savingEl.classList.add('hidden');
+        showError('');
+
+        let added = 0;
+        let done = 0;
+        let totalCost = 0;
+        let costUnknown = false;
+        let stopMessage = '';
+        let stopIndex = -1;
+        let currentIndex = 0;
+
+        try {
+            for (let i = 0; i < pages.length; i++) {
+                currentIndex = i;
+                if (suggestStatus) {
+                    suggestStatus.textContent = 'AI đang xem trang ' + (i + 1) + '/' + pages.length + '...';
+                    suggestStatus.classList.remove('hidden');
+                }
+
+                const blob = await pageBlobForAi(pages[i].base);
+                const form = new FormData();
+                form.append('page', blob, 'page-' + (i + 1) + '.jpg');
+                form.append('pageIndex', String(i));
+                form.append('pageCount', String(pages.length));
+                form.append('__RequestVerificationToken', token);
+
+                const res = await fetch(suggestUrl, {
+                    method: 'POST',
+                    body: form,
+                    headers: { 'X-Requested-With': 'fetch' },
+                    credentials: 'same-origin'
+                });
+
+                if (res.status === 429) {
+                    stopMessage = 'Gọi AI quá nhiều trong một phút, vui lòng thử lại sau.';
+                    stopIndex = i;
+                    break;
+                }
+
+                let data = {};
+                try { data = await res.json(); } catch (e) { data = {}; }
+                if (!res.ok || !data.ok) {
+                    stopMessage = data.error || 'Không gọi được AI.';
+                    stopIndex = i;
+                    break;
+                }
+
+                const regions = Array.isArray(data.regions) ? data.regions : [];
+                for (const r of regions) {
+                    if (!r) continue;
+                    const rx = Number(r.x);
+                    const ry = Number(r.y);
+                    const rw = Number(r.w);
+                    const rh = Number(r.h);
+                    if (![rx, ry, rw, rh].every(Number.isFinite)) continue;
+                    const x = clamp(rx);
+                    const y = clamp(ry);
+                    const w = Math.min(Math.max(0, rw), 1 - x);
+                    const h = Math.min(Math.max(0, rh), 1 - y);
+                    if (w <= 0 || h <= 0) continue;
+                    const box = { x, y, w, h, el: null, ai: true, label: r.label || '' };
+                    pages[i].boxes.push(box);
+                    pages[i].overlay.appendChild(createBox(pages[i], box));
+                    added++;
+                }
+
+                if (typeof data.costUsd === 'number') totalCost += data.costUsd;
+                else costUnknown = true;
+                done++;
+            }
+        } catch (err) {
+            stopMessage = 'Không kết nối được máy chủ, vui lòng thử lại.';
+            stopIndex = currentIndex;
+        } finally {
+            if (!stopMessage && suggestBtn) suggestBtn.dataset.done = '1';
+            setBusy(false);
+            if (added > 0) dirty = true;
+
+            const costText = costUnknown && totalCost === 0
+                ? 'chưa rõ'
+                : '$' + totalCost.toFixed(6).replace(/0+$/, '').replace(/\.$/, '') + (costUnknown && totalCost > 0 ? ' (chưa đủ)' : '');
+            if (suggestStatus) {
+                suggestStatus.textContent = 'AI gợi ý ' + added + ' vùng trên ' + done + '/' + pages.length + ' trang · chi phí ước tính ' + costText;
+                suggestStatus.classList.remove('hidden');
+            }
+
+            if (stopMessage) {
+                showError('Gợi ý bằng AI dừng ở trang ' + (stopIndex + 1) + ': ' + stopMessage + ' Các ô đã gợi ý vẫn được giữ.');
+                toast('Gợi ý bằng AI chưa xong', stopMessage, 'warning');
+            } else if (added === 0) {
+                toast('AI không thấy vùng cần che', 'Vẫn nên xem lại cả trang trước khi xác nhận.', 'neutral');
+            } else {
+                toast('Đã thêm ' + added + ' ô che do AI gợi ý', 'Kiểm tra từng ô (viền vàng nét đứt) rồi bấm “Xác nhận đã che”.', 'success');
+            }
+        }
+    }
+
+    if (suggestBtn) suggestBtn.addEventListener('click', suggest);
 
     // ---------------------------------------------------------------- xuất ảnh JPEG + gửi lên máy chủ
 

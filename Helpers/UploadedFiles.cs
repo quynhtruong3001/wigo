@@ -29,6 +29,19 @@ public static class UploadedFiles
         _ => "application/octet-stream",
     };
 
+    /// <summary>Xóa các file đã tải lên theo URL (bỏ qua URL không hợp lệ hoặc file đang bị khóa).</summary>
+    public static void DeleteUrls(string webRootPath, IEnumerable<string> urls)
+    {
+        foreach (var url in urls)
+        {
+            var resolved = Resolve(webRootPath, url);
+            if (resolved == null) continue;
+            try { if (File.Exists(resolved.Value.Path)) File.Delete(resolved.Value.Path); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
     /// <summary>
     /// SHA-256 của file chứng từ, lấy từ tiền tố tên file lưu (<c>{64 ký tự hex}_{tên gốc}</c>); null nếu tên không theo mẫu đó.
     /// </summary>

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Wigo.Data;
+using Wigo.Helpers;
 using Wigo.Models;
 using Wigo.Models.Enums;
 using Wigo.ViewModels;
@@ -240,8 +241,12 @@ public class ExpenseService : IExpenseService
         var expense = await _ctx.Expenses.FirstOrDefaultAsync(e => e.Id == id);
         if (expense == null) return false;
 
+        var redactedUrls = (await _ctx.EvidenceRedactions.AsNoTracking().Where(r => r.ExpenseId == id && r.RedactedUrls != null).Select(r => r.RedactedUrls!).ToListAsync())
+            .SelectMany(s => s.Split('|', StringSplitOptions.RemoveEmptyEntries)).ToList();
+
         _ctx.Expenses.Remove(expense);
         await _ctx.SaveChangesAsync();
+        UploadedFiles.DeleteUrls(_env.WebRootPath, redactedUrls);
 
         return true;
     }

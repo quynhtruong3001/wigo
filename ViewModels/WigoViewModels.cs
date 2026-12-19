@@ -279,6 +279,7 @@ public class WigoAuditEntry
         "redaction_not_needed" => "Chứng từ không cần che",
         "redaction_not_public" => "Không công khai file chứng từ",
         "redaction_reset" => "Đặt lại trạng thái che",
+        "redaction_ai_suggest" => "Gửi chứng từ cho AI gợi ý vùng che",
         _ => Action,
     };
 
@@ -301,6 +302,7 @@ public class WigoAuditEntry
         "expense_hidden" or "redaction_not_public" => "eye-off",
         "expense_public" => "eye",
         "redacted" or "redaction_not_needed" or "redaction_reset" => "scan-eye",
+        "redaction_ai_suggest" => "sparkles",
         "portal_link_regenerated" => "refresh-cw",
         _ => "history",
     };
@@ -722,4 +724,7 @@ public class WigoRedactionEditVm
     public List<string> RedactedImageUrls { get; set; } = new();
     public int? NextId { get; set; }
     public int PendingLeft { get; set; }
+    public bool AiAvailable { get; set; }
+    public string? AiModelName { get; set; }
+    public string SuggestUrl { get; set; } = "";
 }

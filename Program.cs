@@ -27,6 +27,16 @@ builder.Services.AddRateLimiter(options =>
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0
         }));
+    // 1w31: gợi ý vùng che bằng AI, mỗi trang một lần gọi.
+    options.AddPolicy("redactai", httpContext => RateLimitPartition.GetFixedWindowLimiter(
+        "ra|" + (httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anon"),
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("RouterAi:RedactSuggestPerMinute", 40),
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
     // 1w1 đợt E: các POST ẩn danh của link nộp cho người ngoài (nộp, đọc QR tài khoản) giới hạn theo địa chỉ IP; OCR của họ dùng thêm chính sách "ocr".
     options.AddPolicy("guest", httpContext => RateLimitPartition.GetFixedWindowLimiter(
         "g|" + (httpContext.Connection.RemoteIpAddress?.ToString() ?? "anon"),
@@ -110,6 +120,7 @@ builder.Services.AddScoped<IProjectAccessService, ProjectAccessService>();
 builder.Services.AddScoped<IProjectInviteService, ProjectInviteService>();
 builder.Services.AddScoped<ISubmitLinkService, SubmitLinkService>();
 builder.Services.AddScoped<IRedactionService, RedactionService>();
+builder.Services.AddScoped<IRedactionSuggestService, RedactionSuggestService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
 
 // Member sign-in by phone + SMS OTP. "Sms:Provider": "Esms" | "Twilio" | "Log" (default: no SMS, code in the log /

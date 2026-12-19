@@ -15,6 +15,7 @@ public class RedactionService : IRedactionService
     private const int MaxPages = 30;
     private const long MaxFileBytes = 8 * 1024 * 1024;
     private const int MaxWidth = 2400;
+    private const int MaxSourcePixels = 10000;
 
     private readonly WigoDbContext _ctx;
     private readonly IWebHostEnvironment _env;
@@ -146,6 +147,28 @@ public class RedactionService : IRedactionService
 
         foreach (var page in pages)
         {
+            ImageInfo? info;
+            try
+            {
+                await using var probe = page.OpenReadStream();
+                info = await Image.IdentifyAsync(probe);
+            }
+            catch (Exception)
+            {
+                DeletePaths(writtenPaths);
+                return (false, "File không phải ảnh hợp lệ.");
+            }
+            if (info == null)
+            {
+                DeletePaths(writtenPaths);
+                return (false, "File không phải ảnh hợp lệ.");
+            }
+            if (info.Width > MaxSourcePixels || info.Height > MaxSourcePixels)
+            {
+                DeletePaths(writtenPaths);
+                return (false, $"Ảnh quá lớn (tối đa {MaxSourcePixels} px mỗi chiều).");
+            }
+
             Image? image;
             try
             {

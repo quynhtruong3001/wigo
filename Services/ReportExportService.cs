@@ -55,7 +55,7 @@ public class ReportExportService : IReportExportService
             ws.Cells[row, 4].Value = item.Amount >= 0 ? "Thu" : "Chi";
             ws.Cells[row, 5].Value = item.Amount;
             ws.Cells[row, 5].Style.Numberformat.Format = "#,##0";
-            ws.Cells[row, 6].Value = item.Status.ToString();
+            ws.Cells[row, 6].Value = WigoUi.StatusLabel(item.Status);
         }
 
         ws.Cells.AutoFitColumns();
@@ -148,7 +148,7 @@ public class ReportExportService : IReportExportService
                             table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(5).Text(item.CreatedDate.ToString("dd/MM/yyyy"));
                             table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(5).Text(item.Description ?? "");
                             table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(5).AlignRight().Text($"{(item.Amount >= 0 ? "+" : "-")}{Math.Abs(item.Amount):N0} ₫");
-                            table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(5).Text(item.Status.ToString());
+                            table.Cell().BorderBottom(1).BorderColor(Colors.Grey.Lighten3).Padding(5).Text(WigoUi.StatusLabel(item.Status));
                         }
                     });
                 });

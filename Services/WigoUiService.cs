@@ -517,8 +517,12 @@ public class WigoUiService : IWigoUiService
         if (p == null) return false;
         var tokens = await _ctx.TrackingTokens.Where(t => t.Expense != null && t.Expense.ProjectId == projectId).ToListAsync();
         _ctx.TrackingTokens.RemoveRange(tokens);
+        var redactedUrls = (await _ctx.EvidenceRedactions.AsNoTracking().Where(r => r.Expense != null && r.Expense.ProjectId == projectId && r.RedactedUrls != null).Select(r => r.RedactedUrls!).ToListAsync())
+            .SelectMany(s => s.Split('|', StringSplitOptions.RemoveEmptyEntries)).ToList();
         _ctx.Projects.Remove(p); // categories, funding sources and expenses cascade
-        return await _ctx.SaveChangesAsync() > 0;
+        var deleted = await _ctx.SaveChangesAsync() > 0;
+        if (deleted) UploadedFiles.DeleteUrls(_env.WebRootPath, redactedUrls);
+        return deleted;
     }
 
     public async Task<bool> SetPublicAsync(int projectId, bool enabled)

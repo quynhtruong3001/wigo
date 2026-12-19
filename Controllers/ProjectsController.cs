@@ -1,7 +1,9 @@
 ﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using QuestPDF.Fluent;
+using SixLabors.ImageSharp;
 using Wigo.Models.Enums;
 using Wigo.Helpers;
 using Wigo.Services;
@@ -19,12 +21,14 @@ public class ProjectsController : Controller
     private readonly IProjectInviteService _invites;
     private readonly ISubmitLinkService _submitLinks;
     private readonly IRedactionService _redactions;
+    private readonly IRedactionSuggestService _suggest;
 
-    public ProjectsController(IProjectService projectService, IWigoUiService ui, IProjectAccessService access, IReportExportService reports, IProjectInviteService invites, ISubmitLinkService submitLinks, IRedactionService redactions)
+    public ProjectsController(IProjectService projectService, IWigoUiService ui, IProjectAccessService access, IReportExportService reports, IProjectInviteService invites, ISubmitLinkService submitLinks, IRedactionService redactions, IRedactionSuggestService suggest)
     {
         _invites = invites;
         _submitLinks = submitLinks;
         _redactions = redactions;
+        _suggest = suggest;
         _projectService = projectService;
         _ui = ui;
         _access = access;
@@ -504,6 +508,7 @@ public class ProjectsController : Controller
         var nextId = all.Where(r => r.Status == RedactionStatus.Pending && r.ExpenseIsPublic && r.Id != rid)
             .Select(r => (int?)r.Id).FirstOrDefault();
         var redactedPageCount = redaction.RedactedUrlList.Count;
+        var (aiOk, aiModel) = await _suggest.AvailabilityAsync(HttpContext.RequestAborted);
         this.RememberProject(projectId);
         return View(new WigoRedactionEditVm
         {
@@ -516,6 +521,9 @@ public class ProjectsController : Controller
                 .ToList(),
             NextId = nextId,
             PendingLeft = await _redactions.PendingCountAsync(projectId),
+            AiAvailable = aiOk,
+            AiModelName = aiModel,
+            SuggestUrl = Url.Action(nameof(RedactionSuggest), new { rid }) ?? "",
         });
     }
 
@@ -554,6 +562,58 @@ public class ProjectsController : Controller
             ? Url.Action(nameof(RedactionEdit), new { rid = nextId.Value })
             : Url.Action(nameof(Redactions), new { id = projectId });
         return Ok(new { ok = true, next = next ?? $"/Projects/{projectId}/Redactions" });
+    }
+
+    /// <summary>Gợi ý vùng che bằng AI cho một trang của chứng từ (1w31). Trình che gọi lần lượt từng trang.</summary>
+    [HttpPost, Route("Projects/Redactions/{rid:int}/Suggest"), ValidateAntiForgeryToken, EnableRateLimiting("redactai"), RequestSizeLimit(6_000_000)]
+    public async Task<IActionResult> RedactionSuggest(int rid, IFormFile? page, int pageIndex, int pageCount)
+    {
+        var redaction = await _redactions.GetAsync(rid);
+        if (redaction?.Expense == null) return NotFound(new { ok = false, error = "Không tìm thấy chứng từ." });
+        var projectId = redaction.Expense.ProjectId;
+        if (!await CanApproveAsync(projectId))
+            return StatusCode(StatusCodes.Status403Forbidden, new { ok = false, error = "Bạn không có quyền thực hiện thao tác này." });
+
+        if (page == null || page.Length < 1 || page.Length > 4 * 1024 * 1024 ||
+            !(string.Equals(page.ContentType, "image/jpeg", StringComparison.OrdinalIgnoreCase) ||
+              string.Equals(page.ContentType, "image/png", StringComparison.OrdinalIgnoreCase)))
+            return BadRequest(new { ok = false, error = "Ảnh trang không hợp lệ (JPEG/PNG, tối đa 4 MB)." });
+
+        byte[] bytes;
+        try
+        {
+            using var ms = new MemoryStream();
+            await page.CopyToAsync(ms, HttpContext.RequestAborted);
+            bytes = ms.ToArray();
+            var info = Image.Identify(bytes);
+            if (info == null) return BadRequest(new { ok = false, error = "Ảnh trang không hợp lệ (JPEG/PNG, tối đa 4 MB)." });
+            if (info.Width > 4000 || info.Height > 4000)
+                return BadRequest(new { ok = false, error = "Ảnh trang quá lớn." });
+        }
+        catch (Exception)
+        {
+            return BadRequest(new { ok = false, error = "Ảnh trang không hợp lệ (JPEG/PNG, tối đa 4 MB)." });
+        }
+
+        var result = await _suggest.SuggestAsync(bytes, page.ContentType.ToLowerInvariant(), HttpContext.RequestAborted);
+
+        if (pageIndex == 0 &&
+            (result.Ok || result.InputTokens != null || !(result.Error ?? "").StartsWith("Chưa cấu hình", StringComparison.Ordinal)))
+        {
+            await _ui.LogAsync(projectId, redaction.ExpenseId, "redaction_ai_suggest",
+                $"{Path.GetFileName(redaction.SourceUrl)} · {Math.Clamp(pageCount, 1, 30)} trang · {result.ModelName ?? "AI"}");
+        }
+
+        return Ok(new
+        {
+            ok = result.Ok,
+            error = result.Error,
+            regions = result.Regions.Select(r => new { x = r.X, y = r.Y, w = r.W, h = r.H, kind = r.Kind, label = r.Label }),
+            model = result.ModelName,
+            inputTokens = result.InputTokens,
+            outputTokens = result.OutputTokens,
+            costUsd = result.EstimatedCostUsd,
+        });
     }
 
     [HttpPost, Route("Projects/Redactions/{rid:int}/NotPublic"), ValidateAntiForgeryToken]

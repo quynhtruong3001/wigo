@@ -22,6 +22,7 @@ Mọi khóa được đọc qua `IConfiguration` (file `appsettings*.json`, bi�
 | `RouterAi:TimeoutSeconds` | `Program.cs` | `60` | Thời gian chờ tối đa cho mỗi lệnh gọi AI (HttpClient tên `RouterAi`). Quá hạn thì OCR chuyển sang nhập thủ công và ghi cảnh báo vào log. |
 | `RouterAi:JsonMode` | `RouterAiService` | `true` | Thêm `response_format: json_object` vào yêu cầu OCR. Đặt `false` nếu nhà cung cấp không hỗ trợ tham số này. |
 | `RouterAi:OcrPerMinute` | `Program.cs` | `10` | Số lần gọi `ExtractOcr` / `ExtractOcrBatch` tối đa mỗi phút cho mỗi tài khoản (cửa sổ cố định 1 phút); vượt quá trả HTTP 429. |
+| `RouterAi:RedactSuggestPerMinute` | `Program.cs` | `40` | Số lần gọi `RedactionSuggest` (gợi ý vùng che bằng AI, mỗi trang một lần) tối đa mỗi phút cho mỗi tài khoản (1w31). |
 | `RouterAi:Providers:<tên>:BaseUrl` | `OcrModelCatalog` | Bắt buộc cho provider | URL API tương thích OpenAI, bỏ khoảng trắng và dấu `/` cuối. Tên provider không phân biệt hoa thường. |
 | `RouterAi:Providers:<tên>:ApiKey` | `OcrModelCatalog` | Trống | Chuẩn hóa giống khóa cũ; trống hoặc `YOUR_ROUTER_AI_API_KEY` thì chuyển sang nhập thủ công. |
 | `RouterAi:Providers:<tên>:JsonMode` | `OcrModelCatalog` | `true` | Mặc định gửi `response_format: json_object` cho model thuộc provider. |
