@@ -95,6 +95,7 @@ Kiểu cột là kiểu SQL Server theo model và `Migrations/WigoDbContextModel
 | `ArchivedAt` | datetime2 | có | Thời điểm lưu trữ. |
 | `Organization` | nvarchar(200) | | Tên tổ chức, mặc định `Nhóm Nắng Ấm`. |
 | `StartDate`, `EndDate` | datetime2 | có | Thời gian chương trình; luật `out_of_period` dùng hai cột này. |
+| `ListedOnOrgPage` | bit | | Dự án (kèm link cổng `/p/{token}`) được liệt kê trên trang công khai tổng hợp `/org` (mặc định `false`; chỉ có tác dụng khi `PublicEnabled`; migration `OrgPageOptIn1w42`). |
 | `PublicEnabled` | bit | | Cổng minh bạch công khai đang bật (mặc định `false`; migration `PortalRedaction1w31` tắt cổng của mọi dự án cũ). |
 | `PublicToken` | nvarchar(32) | null, duy nhất | Mã ngẫu nhiên của link `/p/{token}`; tạo lại thì link cũ ngừng. |
 | `PortalHiddenSections` | nvarchar(200) | null | Khóa các mục bị ẩn trên cổng, cách nhau bằng dấu phẩy (`Helpers/PortalSections.cs`); null = hiện tất cả. |
@@ -411,6 +412,7 @@ Cấu hình khác: `Projects.Organization` có default `Nhóm Nắng Ấm`, `Pro
 | `20261219025744_Sponsors1w32` | 1w32: `LeadNotifications.TargetUserId` (+ index); bảng `SponsorSourceLinks`, `SponsorBenefits`, `SponsorContributions`, `SponsorQuestions`. Không có chuyển dữ liệu. |
 | `20261219052346_TransferParties1w25` | 1w25: thêm 6 cột nullable vào `ExpenseTransfers` (`SenderName/Account/Bank`, `ReceiverName/Account/Bank`). |
 | `20261219060002_GuideTour1w39` | 1w39: thêm `AspNetUsers.TourSeenAt` (datetime2, cho phép null): lúc người dùng xem xong hoặc bỏ qua tour chào mừng; null = tour tự mở ở trang làm việc kế tiếp. Không có chuyển dữ liệu (mọi tài khoản hiện có sẽ thấy tour chào mừng một lần). `reset-demo` đặt lại về null cho tài khoản demo. |
+| `OrgPageOptIn1w42` | 1w42: thêm `Projects.ListedOnOrgPage` (bit, mặc định 0). Không chuyển dữ liệu: mọi dự án hiện có thôi hiện trên `/org` cho tới khi Trưởng dự án bật công tắc. |
 | `20261219040836_DemoSeed1w36` | 1w36: thêm `AspNetUsers.IsDemo` (bool, mặc định 0); tạo `DemoUsageCounters` (`Id`, `UserId` (450), `Date` (date, ngày giờ Việt Nam), `AiCalls`, `Submissions`, `Files`, `Bytes` (bigint); unique `(UserId, Date)`): bộ đếm dùng trong ngày của tài khoản demo. Bỏ dữ liệu `HasData` khỏi model (dự án Id 1, giao dịch Id 1, token Id 1): migration CỐ Ý không có lệnh `DeleteData` / `InsertData`, nên database đã chạy (production) giữ nguyên ba dòng đó; database mới tạo từ migration cũ vẫn có chúng cho tới khi demo seed dọn (xem dưới). |
 
 Thêm migration mới và lệnh áp dụng thủ công xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#migration).

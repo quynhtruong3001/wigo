@@ -64,6 +64,10 @@
             <div class="flex gap-3"><i data-lucide="shield-check" class="mt-0.5 size-[19px] shrink-0 text-primary"></i><div><p class="text-sm font-semibold text-brand-ink">Cổng minh bạch công khai</p><p class="mt-1 text-xs leading-5 text-muted-foreground">Có thể tắt bất kỳ lúc nào.</p></div></div>
             <button type="button" role="switch" aria-checked="@(p.PublicEnabled ? "true" : "false")" class="ui-switch" aria-label="Bật hoặc tắt Cổng minh bạch" data-switch="public"><span></span></button>
         </div>
+        <div data-tour="portal-listed" class="mt-3 flex items-center justify-between gap-4 rounded-lg border border-[#d7c7ea] bg-secondary/65 p-4@(p.PublicEnabled ? "" : " opacity-60")">
+            <div class="flex gap-3"><i data-lucide="list" class="mt-0.5 size-[19px] shrink-0 text-primary"></i><div><p class="text-sm font-semibold text-brand-ink">Hiện trên trang tổng hợp</p><p id="listedHint" class="mt-1 text-xs leading-5 text-muted-foreground">@(p.PublicEnabled ? "Liệt kê dự án và link cổng trên trang công khai tổng hợp các dự án." : "Bật Cổng minh bạch để dự án được liệt kê trên trang tổng hợp.")</p></div></div>
+            <button type="button" role="switch" aria-checked="@(p.ListedOnOrgPage ? "true" : "false")" class="ui-switch" aria-label="Hiện dự án trên trang tổng hợp công khai" data-switch="listed"@(p.PublicEnabled ? "" : " disabled")><span></span></button>
+        </div>
         @if (publicUrl != null)
         {
             <div class="mt-5"><label class="label">Link Cổng minh bạch</label><div class="mt-2 flex"><input value="@publicUrl" readonly class="input rounded-r-none font-mono text-xs md:text-sm" /><button type="button" class="btn btn-outline h-11 rounded-l-none border-l-0" data-url="@publicUrl" onclick="wigoCopy(this.dataset.url, 'link công khai')"><i data-lucide="copy"></i> Sao chép</button></div></div>
@@ -475,21 +479,31 @@
                 submissions: { url: @Json.Serialize(Url.Action("SetSubmissions", new { id = p.Id })), field: 'open', badge: 'submissionsBadge', on: 'Đang nhận', off: 'Đã đóng',
                     toastOn: ['Đã mở nhận chứng từ', 'Link và mã QR đang hoạt động.'], toastOff: ['Đã dừng nhận chứng từ', 'Link nộp chứng từ đã bị khóa.'] },
                 public: { url: @Json.Serialize(Url.Action("SetPublic", new { id = p.Id })), field: 'enabled', badge: 'publicBadge', on: 'Đang bật', off: 'Đang tắt',
-                    toastOn: ['Cổng minh bạch đã bật', 'Đường dẫn công khai đang hoạt động.'], toastOff: ['Cổng minh bạch đã tắt', 'Đường dẫn công khai đã bị khóa.'] }
+                    toastOn: ['Cổng minh bạch đã bật', 'Đường dẫn công khai đang hoạt động.'], toastOff: ['Cổng minh bạch đã tắt', 'Đường dẫn công khai đã bị khóa.'] },
+                listed: { url: @Json.Serialize(Url.Action("SetListedOnOrgPage", new { id = p.Id })), field: 'listed',
+                    toastOn: ['Đã hiện trên trang tổng hợp', 'Dự án và link cổng được liệt kê công khai.'], toastOff: ['Đã gỡ khỏi trang tổng hợp', 'Dự án không còn được liệt kê.'] }
             };
+            function syncListed(portalOn) {
+                var l = document.querySelector('[data-switch="listed"]'); if (!l) return;
+                l.disabled = !portalOn; l.parentElement.classList.toggle('opacity-60', !portalOn);
+                document.getElementById('listedHint').textContent = portalOn ? 'Liệt kê dự án và link cổng trên trang công khai tổng hợp các dự án.' : 'Bật Cổng minh bạch để dự án được liệt kê trên trang tổng hợp.';
+            }
             document.querySelectorAll('[data-switch]').forEach(function (sw) {
                 sw.addEventListener('click', async function () {
                     var c = config[sw.dataset.switch], checked = sw.getAttribute('aria-checked') !== 'true';
                     sw.setAttribute('aria-checked', checked ? 'true' : 'false');
-                    var badge = document.getElementById(c.badge);
-                    badge.textContent = checked ? c.on : c.off;
-                    badge.className = 'badge badge-outline rounded-md ' + (checked ? @Json.Serialize(onBadge) : @Json.Serialize(offBadge));
+                    var badge = c.badge && document.getElementById(c.badge);
+                    if (badge) {
+                        badge.textContent = checked ? c.on : c.off;
+                        badge.className = 'badge badge-outline rounded-md ' + (checked ? @Json.Serialize(onBadge) : @Json.Serialize(offBadge));
+                    }
                     var body = new FormData(); body.append(c.field, checked); body.append('__RequestVerificationToken', token);
                     try {
                         var res = await fetch(c.url, { method: 'POST', body: body, headers: { 'X-Requested-With': 'fetch' } });
                         if (!res.ok) throw new Error();
                         var t = checked ? c.toastOn : c.toastOff;
                         wigoToast(t[0], t[1], checked ? 'success' : 'warning');
+                        if (sw.dataset.switch === 'public') syncListed(checked);
                     } catch (e) {
                         sw.setAttribute('aria-checked', checked ? 'false' : 'true');
                         wigoToast('Chưa lưu được thay đổi', 'Vui lòng thử lại.', 'warning');

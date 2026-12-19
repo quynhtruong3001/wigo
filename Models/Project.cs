@@ -45,6 +45,9 @@ public class Project
     /// <summary>Cổng minh bạch công khai đang bật; mặc định tắt.</summary>
     public bool PublicEnabled { get; set; } = false;
 
+    /// <summary>Dự án được liệt kê (kèm link cổng) trên trang công khai tổng hợp /org; chỉ có tác dụng khi PublicEnabled. Mặc định tắt.</summary>
+    public bool ListedOnOrgPage { get; set; } = false;
+
     /// <summary>Mã ngẫu nhiên của link cổng /p/{token}; tạo lại thì link cũ ngừng.</summary>
     [StringLength(32)]
     public string? PublicToken { get; set; }

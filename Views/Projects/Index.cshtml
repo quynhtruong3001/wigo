@@ -9,7 +9,7 @@
     var activeCount = projects.Count(p => p.Status == "active");
     var archived = projects.Where(p => p.IsArchived).ToList();
     var unused = projects.Where(p => p.Status == "active").Sum(p => p.Budget - p.Spent);
-    var profileUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/org/nhomnangam";
+    var profileUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/org";
     var expensesHref = Model.FirstUnresolvedExpenseId.HasValue ? Url.Action("Details", "Expenses", new { id = Model.FirstUnresolvedExpenseId }) : "#";
     const string th = "text-[10px] font-bold tracking-[0.05em] text-muted-foreground uppercase";
 }
@@ -140,7 +140,7 @@
             <label class="label">Đường dẫn hồ sơ</label>
             <input class="input mt-2 font-mono text-xs md:text-sm" value="@profileUrl" readonly />
             <div class="mt-3 flex gap-2">
-                <a asp-controller="Portal" asp-action="Organization" asp-route-slug="nhomnangam" class="btn btn-outline"><i data-lucide="eye"></i> Xem hồ sơ</a>
+                <a asp-controller="Portal" asp-action="Organization" class="btn btn-outline"><i data-lucide="eye"></i> Xem hồ sơ</a>
                 <button type="button" class="btn btn-primary" data-url="@profileUrl" onclick="wigoCopy(this.dataset.url, 'đường dẫn hồ sơ')"><i data-lucide="copy"></i> Sao chép</button>
             </div>
         </div>

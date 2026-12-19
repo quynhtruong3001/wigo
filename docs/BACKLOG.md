@@ -1,6 +1,6 @@
 # Backlog
 
-Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục liên quan. Số mục giữ nguyên; mục mới lấy số kế tiếp — **đang tới 1w42**. Mục xong: xóa (chi tiết ghi ở `SESSION-LOG.md`). Repo public: không ghi chi tiết khai thác lỗ hổng, thông tin host hay tài khoản (để ở `../CLAUDE.md` ngoài repo).
+Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục liên quan. Số mục giữ nguyên; mục mới lấy số kế tiếp — **đang tới 1w43**. Mục xong: xóa (chi tiết ghi ở `SESSION-LOG.md`). Repo public: không ghi chi tiết khai thác lỗ hổng, thông tin host hay tài khoản (để ở `../CLAUDE.md` ngoài repo).
 
 **Ưu tiên (người dùng chốt 16/12/2026):** làm trước nhóm "OCR chứng từ" và "Phòng thử OCR", các nhóm khác để sau. Nhóm OCR đã xong phần code (1w8, 1w9, 1w10, 1w11, 1w20, 1w21, 1w22, phần code 1w13; 16–17/12/2026). Còn 1w13 phần ngoài code. 1w23 (giao dịch nhiều hóa đơn) xong 17/12/2026. Đợt kế tiếp do người dùng chọn: 1w18 (chốt hướng) rồi 1w1, hoặc 1w14; 1w25 khi cần.
 

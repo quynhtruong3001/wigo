@@ -1,9 +1,9 @@
 @model Wigo.ViewModels.WigoPublicOrganizationVm
 @* Port of <PublicOrganization /> (components/product/public-portal.tsx). Filters are query-string links (?year=&sponsor=). *@
 @{
-    ViewData["Title"] = Model.OrganizationName + " · Hồ sơ minh bạch";
+    ViewData["Title"] = Model.OrganizationName;
     Layout = "_Layout";
-    var profileUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/org/{Model.Slug}";
+    var profileUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/org";
     string Chip(bool active) => "rounded-full border px-3 py-2 text-xs font-semibold " + (active ? "border-primary bg-secondary text-primary" : "border-primary/10");
     var yearOptions = new List<(string Value, string Label)> { ("all", "Tất cả") };
     yearOptions.AddRange(Model.Years.Select(y => (y, y)));
@@ -39,8 +39,8 @@
         </section>
         <section class="mt-6 rounded-2xl border border-primary/10 bg-card p-5">
             <div class="grid gap-5 sm:grid-cols-2">
-                <div><label class="label">Năm</label><div class="mt-2 flex flex-wrap gap-2">@foreach (var (value, label) in yearOptions){<a class="@Chip(Model.Year == value)" asp-action="Organization" asp-route-slug="@Model.Slug" asp-route-year="@Q(value)" asp-route-sponsor="@Q(Model.Source)">@label</a>}</div></div>
-                <div><label class="label">Nguồn tài trợ</label><div class="mt-2 flex flex-wrap gap-2">@foreach (var (value, label) in sourceOptions){<a class="@Chip(Model.Source == value)" asp-action="Organization" asp-route-slug="@Model.Slug" asp-route-year="@Q(Model.Year)" asp-route-sponsor="@Q(value)">@label</a>}</div></div>
+                <div><label class="label">Năm</label><div class="mt-2 flex flex-wrap gap-2">@foreach (var (value, label) in yearOptions){<a class="@Chip(Model.Year == value)" asp-action="Organization" asp-route-year="@Q(value)" asp-route-sponsor="@Q(Model.Source)">@label</a>}</div></div>
+                <div><label class="label">Nguồn tài trợ</label><div class="mt-2 flex flex-wrap gap-2">@foreach (var (value, label) in sourceOptions){<a class="@Chip(Model.Source == value)" asp-action="Organization" asp-route-year="@Q(Model.Year)" asp-route-sponsor="@Q(value)">@label</a>}</div></div>
             </div>
         </section>
         <section class="mt-10">
@@ -60,7 +60,7 @@
             </div>
             @if (!Model.Projects.Any())
             {
-                <div class="mt-4 rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">Không có dự án phù hợp với bộ lọc.</div>
+                <div class="mt-4 rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">@(Model.Years.Count == 0 ? "Chưa có dự án nào được công khai trên trang tổng hợp." : "Không có dự án phù hợp với bộ lọc.")</div>
             }
         </section>
     </div>

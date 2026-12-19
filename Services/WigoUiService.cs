@@ -30,6 +30,7 @@ public interface IWigoUiService
     Task<bool> UpdateProjectAsync(WigoEditProjectInput input);
     Task<bool> DeleteProjectAsync(int projectId);
     Task<bool> SetPublicAsync(int projectId, bool enabled);
+    Task<bool> SetListedOnOrgPageAsync(int projectId, bool listed);
     /// <summary>Tạo lại mã link công khai; link cũ ngừng hoạt động. Trả mã mới, null nếu không tìm thấy dự án.</summary>
     Task<string?> RegeneratePublicTokenAsync(int projectId);
     /// <summary>Đặt các phần được hiện trên cổng; phần còn lại bị ẩn.</summary>
@@ -298,6 +299,7 @@ public class WigoUiService : IWigoUiService
             Status = StatusKey(p),
             RawStatus = p.Status,
             PublicEnabled = p.PublicEnabled,
+            ListedOnOrgPage = p.ListedOnOrgPage,
             PublicToken = p.PublicToken,
             PortalHiddenSections = p.PortalHiddenSections,
             SubmissionsOpen = p.SubmissionsOpen && !p.IsArchived,
@@ -541,6 +543,16 @@ public class WigoUiService : IWigoUiService
         p.PublicEnabled = enabled;
         if (enabled && string.IsNullOrEmpty(p.PublicToken)) p.PublicToken = PublicTokens.New();
         AddLog(await CurrentActorAsync(), enabled ? "public_on" : "public_off", p.Id, null, null);
+        await _ctx.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<bool> SetListedOnOrgPageAsync(int projectId, bool listed)
+    {
+        var p = await _ctx.Projects.FindAsync(projectId);
+        if (p == null) return false;
+        p.ListedOnOrgPage = listed;
+        AddLog(await CurrentActorAsync(), listed ? "org_listed_on" : "org_listed_off", p.Id, null, null);
         await _ctx.SaveChangesAsync();
         return true;
     }
@@ -1281,7 +1293,7 @@ public class WigoUiService : IWigoUiService
 
     public async Task<WigoPublicOrganizationVm> GetPublicOrganizationAsync(string? year, string? source)
     {
-        var projects = (await ProjectsQuery().Where(p => p.PublicEnabled).OrderBy(p => p.Id).ToListAsync()).Select(MapProject).ToList();
+        var projects = (await ProjectsQuery().Where(p => p.PublicEnabled && p.ListedOnOrgPage).OrderBy(p => p.Id).ToListAsync()).Select(MapProject).ToList();
         string YearOf(WigoProject p) => (p.EndDate ?? p.CreatedDate).Year.ToString();
         var vm = new WigoPublicOrganizationVm
         {

@@ -155,10 +155,9 @@ public class PortalController : Controller
     [HttpGet]
     [Route("org/{slug?}")]
     [Route("Portal/Org/{slug?}")]
-    public async Task<IActionResult> Organization(string slug = "nhomnangam", string? year = null, string? sponsor = null)
+    public async Task<IActionResult> Organization(string? slug = null, string? year = null, string? sponsor = null)
     {
         var vm = await _ui.GetPublicOrganizationAsync(year, sponsor);
-        vm.Slug = slug;
         return View(vm);
     }
 }

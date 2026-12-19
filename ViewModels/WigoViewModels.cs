@@ -40,6 +40,7 @@ public class WigoProject
     public string Status { get; set; } = "active";
     public ProjectStatus RawStatus { get; set; }
     public bool PublicEnabled { get; set; }
+    public bool ListedOnOrgPage { get; set; }
     /// <summary>Mã link công khai của cổng minh bạch (/p/{token}).</summary>
     public string? PublicToken { get; set; }
     /// <summary>Các phần của cổng bị ẩn, cách nhau bởi dấu phẩy; null = hiện tất cả.</summary>
@@ -603,8 +604,7 @@ public class WigoMemberBillsVm
 
 public class WigoPublicOrganizationVm
 {
-    public string OrganizationName { get; set; } = "Nhóm Nắng Ấm";
-    public string Slug { get; set; } = "nhomnangam";
+    public string OrganizationName { get; set; } = "Cổng minh bạch WIGO";
     public int Streak { get; set; }
     public string Year { get; set; } = "all";
     public string Source { get; set; } = "all";

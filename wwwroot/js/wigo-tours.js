@@ -113,7 +113,8 @@
                 { page: '/Projects/{projectId}/Redactions', el: "[data-tour='redact-filters']", title: 'Các trạng thái che', text: 'Chờ che, Đã che, Không cần che, Không công khai. Bắt đầu từ "Chờ che".' },
                 { el: "[data-tour='redact-list']", title: 'Mở từng chứng từ để che', text: 'Mở một dòng để kéo ô che lên số tài khoản, số điện thoại, CCCD, mã QR… AI có thể gợi ý vùng cần che, bạn vẫn là người quyết định.' },
                 { el: "[data-tour='redact-bulk']", title: 'Không cần che hàng loạt', text: 'Với chứng từ không có thông tin cá nhân, chọn nhiều dòng rồi đánh dấu "Không cần che" một lần.' },
-                { page: '/Projects/Share/{projectId}', el: "[data-tour='portal-toggle']", title: 'Bật cổng minh bạch', text: 'Khi đã che xong, bật công tắc này để nhà tài trợ xem các khoản đã duyệt tại link /p/… Có thể tắt bất kỳ lúc nào.' }
+                { page: '/Projects/Share/{projectId}', el: "[data-tour='portal-toggle']", title: 'Bật cổng minh bạch', text: 'Khi đã che xong, bật công tắc này để nhà tài trợ xem các khoản đã duyệt tại link /p/… Có thể tắt bất kỳ lúc nào.' },
+                { el: "[data-tour='portal-listed']", title: 'Hiện trên trang tổng hợp', text: 'Tùy chọn, mặc định tắt: bật thì dự án và link cổng được liệt kê trên trang công khai tổng hợp. Chỉ bật khi muốn mọi người thấy dự án này.' }
             ]
         },
         {

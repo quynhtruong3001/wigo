@@ -212,6 +212,17 @@ public class ProjectsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetListedOnOrgPage(int id, bool listed)
+    {
+        if (!await CanManageAsync(id)) return IsAjax() ? Forbid() : NoAccess(id);
+        if (!await _ui.SetListedOnOrgPageAsync(id, listed)) return NotFound();
+        if (IsAjax()) return Ok(new { listed });
+        this.Toast(listed ? "Đã hiện trên trang tổng hợp" : "Đã gỡ khỏi trang tổng hợp", listed ? "Dự án và link cổng được liệt kê công khai." : "Dự án không còn được liệt kê.", listed ? "success" : "warning");
+        return RedirectToAction(nameof(Share), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> SetSubmissions(int id, bool open)
     {
         if (!await CanManageAsync(id)) return IsAjax() ? Forbid() : NoAccess(id);

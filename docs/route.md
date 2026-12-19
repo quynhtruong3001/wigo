@@ -64,6 +64,7 @@ Controller đặt `[Authorize]` ở cấp class. Danh sách và các trang xem d
 | `RenameFundingSource` | POST | `/Projects/RenameFundingSource/{id}` | Đã đăng nhập, Trưởng dự án | Đổi tên nguồn tài trợ (`sourceId`, `name`): đổi `FundingSourceName` của mọi khoản chi của dự án mang tên cũ trong cùng lần lưu, ghi nhật ký `funding_renamed`; từ chối tên trống, quá 150 ký tự hoặc trùng nguồn khác của dự án. |
 | `SetPublic` | POST | `/Projects/SetPublic/{id}` | Đã đăng nhập, Trưởng dự án | Bật/tắt cổng minh bạch (`enabled`). Có header `X-Requested-With: fetch` thì trả JSON `{ enabled }`. |
 | `SetSubmissions` | POST | `/Projects/SetSubmissions/{id}` | Đã đăng nhập, Trưởng dự án | Mở/dừng nhận chứng từ (`open`). Cùng quy ước JSON như `SetPublic`. |
+| `SetListedOnOrgPage` | POST | `/Projects/SetListedOnOrgPage/{id}?listed=` | Đã đăng nhập, Trưởng dự án (như `SetPublic`) | Bật/tắt hiện dự án trên `/org`; nhật ký `org_listed_on`/`org_listed_off`. |
 | `RegeneratePublicLink` | POST | `/Projects/RegeneratePublicLink/{id}` | Đã đăng nhập, Trưởng dự án | Tạo mã link cổng mới; link cũ ngừng ngay (1w31). |
 | `SetPortalSections` | POST | `/Projects/SetPortalSections/{id}` | Đã đăng nhập, Trưởng dự án | Lưu các mục hiện trên cổng (`shown[]`, khóa ở `Helpers/PortalSections.cs`). |
 | `Redactions` | GET | `/Projects/{id}/Redactions?filter=` | Đã đăng nhập, Trưởng dự án / Người duyệt | Hàng chờ che chứng từ (1w31): đồng bộ mỗi file của khoản công khai thành một dòng `EvidenceRedaction`; lọc `pending`/`redacted`/`notneeded`/`notpublic`/`all`. |
@@ -140,7 +141,7 @@ Cả controller đặt `[AllowAnonymous]`. Phần lớn action chỉ trả giao 
 | `EvidenceImage` | GET | `/p/{token}/e/{id}/img/{rid}/{page}` | Công khai | Một trang ảnh đã che (`EvidenceRedaction` trạng thái Đã che / Không cần che). Không bao giờ trả file gốc. |
 | `Ask` | GET | `/p/{token}/ask?q=` | Công khai | Chatbot tra cứu, chỉ trên khoản công khai, trả JSON. Mục "Hỏi WIGO" bị ẩn thì 404. |
 | `ExportPdf` | GET | `/p/{token}/pdf` | Công khai | PDF sao kê các khoản công khai, có dòng số khoản ẩn. Mục "Tải báo cáo PDF" bị ẩn thì 404. |
-| `Organization` | GET | `/org/{slug?}`, `/Portal/Org/{slug?}?year=&sponsor=` | Công khai | Trang tổ chức: các dự án đang công khai, lọc theo năm và nhà tài trợ. Giá trị `slug` mặc định `nhomnangam`; tham số này chỉ được gắn vào view, không dùng để chọn tổ chức. |
+| `Organization` | GET | `/org/{slug?}`, `/Portal/Org/{slug?}?year=&sponsor=` | Công khai | Trang tổng hợp "Cổng minh bạch WIGO": chỉ các dự án bật cổng VÀ bật "Hiện trên trang tổng hợp" (`ListedOnOrgPage`, 1w42), lọc theo năm và nguồn tài trợ; năm, nguồn và tổng số chỉ tính trên các dự án này. Không có dự án nào được liệt kê thì hiện thông báo trống. `slug` bị bỏ qua (giữ để link cũ không hỏng). |
 
 ## PublicController
 

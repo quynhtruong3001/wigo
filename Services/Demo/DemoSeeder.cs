@@ -146,7 +146,7 @@ public class DemoSeeder : IDemoSeeder
             {
                 Name = "Giáng sinh ấm áp 2026", Organization = "Nhóm Nắng Ấm", Description = "Quà học tập và đêm hội Giáng sinh cho 3 điểm trường",
                 StartDate = LocalDay(55), EndDate = LocalDay(-10), Budget = 50_000_000m, Status = ProjectStatus.Active, SubmissionsOpen = true,
-                PublicEnabled = true, PublicToken = PortalGiangSinh, Location = "TP.HCM và Lâm Đồng",
+                PublicEnabled = true, ListedOnOrgPage = true, PublicToken = PortalGiangSinh, Location = "TP.HCM và Lâm Đồng",
                 ImpactNote = "120 phần quà học tập · 1 đêm hội · 3 điểm trường thụ hưởng", ImpactItems = "gift|120|Phần quà;users|1|Đêm hội;graduation-cap|3|Điểm trường",
                 CreatedDate = Utc(56, "09:00"),
             },
@@ -154,7 +154,7 @@ public class DemoSeeder : IDemoSeeder
             {
                 Name = "Đông ấm vùng cao", Organization = "Nhóm Nắng Ấm", Description = "Áo ấm, chăn và lương thực cho 60 hộ gia đình ở Hà Giang",
                 StartDate = LocalDay(100), EndDate = LocalDay(-25), Budget = 72_000_000m, Status = ProjectStatus.Active, SubmissionsOpen = true,
-                PublicEnabled = true, PublicToken = PortalDongAm, PortalHiddenSections = PortalSections.FromShown(PortalSections.All.Select(s => s.Key)),
+                PublicEnabled = true, ListedOnOrgPage = true, PublicToken = PortalDongAm, PortalHiddenSections = PortalSections.FromShown(PortalSections.All.Select(s => s.Key)),
                 Location = "Hà Giang", ImpactNote = "60 hộ gia đình · 100 áo ấm · 60 chăn len", ImpactItems = "home|60|Hộ gia đình;gift|100|Áo ấm;heart|60|Chăn len",
                 CreatedDate = Utc(101, "09:00"),
             },
