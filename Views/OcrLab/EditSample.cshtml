@@ -24,13 +24,13 @@
     <h2 class="text-lg font-semibold text-brand-ink">Ảnh hiện tại và vùng nhạy cảm đã lưu</h2>
     @if (isPdf)
     {
-        <p class="mt-2 text-sm text-muted-foreground">Mẫu PDF: không vẽ được vùng nhạy cảm lên trang. <a asp-action="SampleImage" asp-route-id="@sample.Id" class="text-primary">Mở PDF</a></p>
+        <p class="mt-2 text-sm text-muted-foreground">Mẫu PDF: không vẽ được vùng nhạy cảm lên trang. <a asp-action="SampleImage" asp-route-id="@sample.Id" target="_blank" rel="noopener" class="text-primary">Mở PDF</a></p>
     }
     else
     {
         <p class="mt-2 text-sm text-muted-foreground">@(boxes.Count == 0 ? (sample.ExpectedRedactionsJson == null ? "Chưa có vùng nhạy cảm nào (không chấm)." : "Ảnh được đánh dấu là không có thông tin nhạy cảm.") : boxes.Count + " vùng (khung đỏ). Di chuột lên khung để xem loại.")</p>
         <div class="mt-3" style="position:relative;display:inline-block;max-width:100%">
-            <img src="@Url.Action("SampleImage", new { id = sample.Id })" alt="Ảnh chứng từ mẫu" style="display:block;max-width:100%;max-height:70vh;height:auto" />
+            <a href="@Url.Action("SampleImage", new { id = sample.Id })" data-viewer data-viewer-title="@sample.Label" style="display:block"><img src="@Url.Action("SampleImage", new { id = sample.Id })" alt="@sample.Label" style="display:block;max-width:100%;max-height:70vh;height:auto" /></a>
             @foreach (var box in boxes)
             {
                 <div title="@OcrTestSample.RedactionKindLabel(box.Kind)" style="position:absolute;left:@Pct(box.X);top:@Pct(box.Y);width:@Pct(box.W);height:@Pct(box.H);border:2px solid #e11d48;background:rgba(225,29,72,.12);box-sizing:border-box"></div>

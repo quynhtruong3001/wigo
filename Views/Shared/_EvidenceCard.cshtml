@@ -8,6 +8,7 @@
     var label = Model.Kind == "transfer" ? "Ảnh chuyển khoản" : Model.Kind == "ecommerce" ? "Đơn hàng trực tuyến" : Model.Kind == "invoice_pdf" ? "Hóa đơn điện tử" : "Hóa đơn / biên nhận";
     var fallback = Model.Kind == "transfer" ? "chuyen-khoan.jpg" : Model.Kind == "ecommerce" ? "don-hang.png" : Model.Kind == "invoice_pdf" ? "hoa-don-dien-tu.pdf" : "hoa-don.jpg";
     var fileName = string.IsNullOrEmpty(Model.Url) ? fallback : System.Text.RegularExpressions.Regex.Replace(System.IO.Path.GetFileName(Model.Url), "^[0-9a-f]{64}_", "");
+    var isPdf = Model.Kind == "invoice_pdf" || (Model.Url != null && Model.Url.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase));
     string? size = null;
     if (!string.IsNullOrEmpty(Model.Url))
     {
@@ -23,7 +24,7 @@
     </div>
     @if (!string.IsNullOrEmpty(Model.Href))
     {
-        <a href="@Model.Href" target="_blank" rel="noopener" class="subtle-grid mt-4 grid min-h-32 place-items-center rounded-xl border border-dashed border-primary/20 bg-brand-lavender/35 px-5 text-center hover:bg-brand-lavender/60">
+        <a href="@Model.Href" @Html.Raw(isPdf ? "target=\"_blank\" rel=\"noopener\"" : "data-viewer data-viewer-group=\"evidence\"") data-viewer-title="@label · @Wigo.Helpers.FileNames.ShortName(fileName)" class="subtle-grid mt-4 grid min-h-32 place-items-center rounded-xl border border-dashed border-primary/20 bg-brand-lavender/35 px-5 text-center hover:bg-brand-lavender/60">
             <div class="min-w-0 max-w-full"><i data-lucide="@icon" class="mx-auto size-7 text-primary/55" stroke-width="1.5"></i><p title="@fileName" class="mt-2 line-clamp-2 max-w-full text-xs font-medium text-brand-ink [overflow-wrap:anywhere]">@Wigo.Helpers.FileNames.ShortName(fileName)</p><p class="mt-1 text-[11px] text-muted-foreground">Ảnh gốc được bảo vệ@(size != null ? " · " + size : "")</p></div>
         </a>
     }

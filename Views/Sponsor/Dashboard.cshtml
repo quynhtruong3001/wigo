@@ -134,7 +134,7 @@
                                     for (var pg = 0; pg < pages; pg++)
                                     {
                                         var src = Url.Action("Evidence", "Sponsor", new { projectId = pid, redactionId = rid, page = pg });
-                                        <a href="@src" target="_blank" rel="noopener"><img src="@src" alt="Chứng từ đã che" loading="lazy" class="h-20 w-20 rounded-lg border object-cover" /></a>
+                                        <a href="@src" data-viewer data-viewer-group="evidence-@rid" data-viewer-title="Chứng từ đã che · trang @(pg + 1)"><img src="@src" alt="Chứng từ đã che" loading="lazy" class="h-20 w-20 rounded-lg border object-cover" /></a>
                                     }
                                 }
                             </div>
@@ -183,7 +183,7 @@
                                 {
                                     var href = Url.Action("BenefitFile", "Sponsor", new { projectId = pid, benefitId = b.Id, index = i });
                                     if (b.ProofIsPdf[i]) { <a href="@href" target="_blank" rel="noopener" class="btn btn-outline btn-sm"><i data-lucide="file-text"></i> Minh chứng @(i + 1) (PDF)</a> }
-                                    else { <a href="@href" target="_blank" rel="noopener"><img src="@href" alt="Minh chứng @(i + 1)" loading="lazy" class="h-20 w-20 rounded-lg border object-cover" /></a> }
+                                    else { <a href="@href" data-viewer data-viewer-group="benefit-@b.Id" data-viewer-title="Minh chứng @(i + 1)"><img src="@href" alt="Minh chứng @(i + 1)" loading="lazy" class="h-20 w-20 rounded-lg border object-cover" /></a> }
                                 }
                             </div>
                         }

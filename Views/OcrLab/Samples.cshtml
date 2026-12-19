@@ -37,7 +37,7 @@
         @foreach (var sample in Model.Samples)
         {
             <tr class="border-b">
-                <td class="p-2"><a asp-action="SampleImage" asp-route-id="@sample.Id">@if (sample.ContentType == "application/pdf") { <span class="inline-flex h-20 w-20 items-center justify-center rounded-lg border text-sm font-semibold text-muted-foreground" title="Mẫu PDF">PDF</span> } else { <img src="@Url.Action("SampleImage", new { id = sample.Id })" alt="Ảnh chứng từ mẫu" loading="lazy" class="h-20 w-20 object-contain" /> }</a></td>
+                <td class="p-2">@if (sample.ContentType == "application/pdf") { <a asp-action="SampleImage" asp-route-id="@sample.Id" target="_blank" rel="noopener"><span class="inline-flex h-20 w-20 items-center justify-center rounded-lg border text-sm font-semibold text-muted-foreground" title="Mẫu PDF">PDF</span></a> } else { <a href="@Url.Action("SampleImage", new { id = sample.Id })" data-viewer data-viewer-group="ocr-samples" data-viewer-title="@sample.Label" class="block"><img src="@Url.Action("SampleImage", new { id = sample.Id })" alt="@sample.Label" loading="lazy" class="h-20 w-20 object-contain" /></a> }</td>
                 <td class="p-2">@sample.Label · @OcrTestSample.KindLabel(sample.Kind)<p class="text-muted-foreground">@sample.Note</p></td>
                 <td class="p-2"><p>Số tiền: @(sample.ExpectedAmount?.ToString("N0") ?? "—")</p><p>Giảm giá: @(sample.ExpectedDiscount?.ToString("N0") ?? "—")</p><p>Tạm tính: @(sample.ExpectedSubtotal?.ToString("N0") ?? "—")</p><p>Điều chỉnh: @(OcrScoring.ParseExpectedAdjustments(sample.ExpectedAdjustmentsJson) is { } adjustments ? (adjustments.Count == 0 ? "không có" : adjustments.Count + " dòng") : "—")</p><p>Món: @(OcrScoring.ParseExpectedItems(sample.ExpectedItemsJson) is { } expectedItems ? expectedItems.Count.ToString() : "—")</p><p>Ngày: @(sample.ExpectedDate?.ToString("yyyy-MM-dd") ?? "—")</p><p>Nơi mua: @(sample.ExpectedMerchant ?? "—")</p><p>Số HĐ: @(sample.ExpectedInvoiceNumber ?? "—")</p><p>Vùng nhạy cảm: @(OcrScoring.ParseExpectedRedactions(sample.ExpectedRedactionsJson) is { } redactions ? (redactions.Count == 0 ? "không có" : redactions.Count + " vùng") : "—")</p></td>
                 <td class="p-2"><div class="flex flex-wrap gap-2"><a asp-action="EditSample" asp-route-id="@sample.Id" class="btn btn-outline">Sửa</a><form asp-action="DeleteSample" asp-route-id="@sample.Id" method="post"><button type="submit" class="btn btn-outline">Xóa mẫu</button></form></div></td>
@@ -56,10 +56,16 @@
             <label class="block text-sm"><input type="checkbox" name="modelKeys" value="@item.Key" disabled="@(!item.ProviderHasKey)" data-cost="@item.EstimatedCallCostUsd.ToString(System.Globalization.CultureInfo.InvariantCulture)" /> @item.Name — @(item.HasPrice ? $"~${item.EstimatedCallCostUsd:0.######}/lần" : "chưa có giá") @(!item.ProviderHasKey ? " · chưa có khóa API" : "")</label>
         }
         </fieldset>
-        <fieldset class="space-y-2"><legend class="font-medium">Mẫu (bỏ chọn hết sẽ dùng toàn bộ mẫu)</legend>
+        <fieldset class="space-y-2"><legend class="font-medium">Mẫu</legend>
+        <p class="text-sm text-muted-foreground">Chọn ít nhất một mẫu. Không chọn mẫu nào thì không chạy.</p>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="btn btn-outline btn-sm" id="samplesAll">Chọn tất cả</button>
+            <button type="button" class="btn btn-outline btn-sm" id="samplesNone">Bỏ chọn tất cả</button>
+            <span id="samplesCount" class="text-sm text-muted-foreground" aria-live="polite">Đã chọn 0 / @Model.Samples.Count mẫu</span>
+        </div>
         @foreach (var sample in Model.Samples)
         {
-            <label class="block text-sm"><input type="checkbox" name="sampleIds" value="@sample.Id" checked /> @sample.Label</label>
+            <label class="block text-sm"><input type="checkbox" name="sampleIds" value="@sample.Id" /> @sample.Label</label>
         }
         </fieldset>
         <fieldset class="space-y-2"><legend class="font-medium">Chế độ</legend>
@@ -67,7 +73,7 @@
             <label class="block"><input type="radio" name="mode" value="sequential" required /> Lần lượt — dừng được giữa chừng</label>
         </fieldset>
         <p id="runEstimate" class="text-sm text-muted-foreground" aria-live="polite"></p>
-        <button type="submit" class="btn btn-primary">Xem ước tính</button>
+        <button type="submit" class="btn btn-primary" id="estimateSubmit" disabled>Xem ước tính</button>
     </form>
 </section>
 <section class="soft-card mt-5 p-5">
@@ -86,10 +92,16 @@
     const form = document.getElementById('estimateForm');
     function update() {
         const models = [...form.querySelectorAll('[name="modelKeys"]:checked')];
-        const samples = form.querySelectorAll('[name="sampleIds"]:checked').length || @Model.Samples.Count;
+        const samples = form.querySelectorAll('[name="sampleIds"]:checked').length;
         const cost = samples * models.reduce((sum, m) => sum + Number(m.dataset.cost), 0);
-        document.getElementById('runEstimate').textContent = `${models.length * samples} lần gọi · Ước tính ~$${cost.toFixed(6)}`;
+        document.getElementById('samplesCount').textContent = `Đã chọn ${samples} / @Model.Samples.Count mẫu`;
+        const missing = samples === 0 ? 'Chọn ít nhất một mẫu để chạy.' : models.length === 0 ? 'Chọn ít nhất một model để chạy.' : '';
+        document.getElementById('estimateSubmit').disabled = missing !== '';
+        document.getElementById('runEstimate').textContent = missing || `${models.length * samples} lần gọi · Ước tính ~$${cost.toFixed(6)}`;
     }
+    const setAll = on => { form.querySelectorAll('[name="sampleIds"]').forEach(c => { c.checked = on; }); update(); };
+    document.getElementById('samplesAll').addEventListener('click', () => setAll(true));
+    document.getElementById('samplesNone').addEventListener('click', () => setAll(false));
     form.addEventListener('change', update); update();
 })();
 </script>

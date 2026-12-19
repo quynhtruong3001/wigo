@@ -163,7 +163,7 @@
                                 var href = Url.Action("BenefitFile", "SponsorAdmin", new { id = p.Id, benefitId = b.Id, index = i });
                                 <div class="flex items-center gap-2 rounded-lg border p-2">
                                     @if (b.ProofIsPdf[i]) { <a href="@href" target="_blank" rel="noopener" class="btn btn-outline btn-sm"><i data-lucide="file-text"></i> PDF @(i + 1)</a> }
-                                    else { <a href="@href" target="_blank" rel="noopener"><img src="@href" alt="Minh chứng @(i + 1)" loading="lazy" class="h-16 w-16 rounded-md object-cover" /></a> }
+                                    else { <a href="@href" data-viewer data-viewer-group="benefit-@b.Id" data-viewer-title="Minh chứng @(i + 1)"><img src="@href" alt="Minh chứng @(i + 1)" loading="lazy" class="h-16 w-16 rounded-md object-cover" /></a> }
                                     <form asp-action="RemoveBenefitProof" asp-route-id="@p.Id" asp-route-benefitId="@b.Id" asp-route-index="@i" method="post" onsubmit="return confirm('Xóa file minh chứng này?')"><button type="submit" class="btn btn-ghost btn-icon-sm text-destructive" aria-label="Xóa minh chứng"><i data-lucide="trash-2"></i></button></form>
                                 </div>
                             }

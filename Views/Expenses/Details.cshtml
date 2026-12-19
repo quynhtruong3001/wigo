@@ -404,7 +404,7 @@
                 }
                 @if (refund.HasQr && refund.AccountNumberFull != null)
                 {
-                    <a asp-action="RefundQr" asp-route-id="@refund.ExpenseId" target="_blank" rel="noopener" class="btn btn-outline mt-3 w-full"><i data-lucide="qr-code"></i> Xem ảnh mã QR tài khoản đã tải lên</a>
+                    <a href="@Url.Action("RefundQr", "Expenses", new { id = refund.ExpenseId })" data-viewer data-viewer-title="Mã QR tài khoản hoàn tiền" class="btn btn-outline mt-3 w-full"><i data-lucide="qr-code"></i> Xem ảnh mã QR tài khoản đã tải lên</a>
                 }
                 <p class="mt-3 text-[10px] leading-4 text-muted-foreground">Số tài khoản, số điện thoại và chứng từ hoàn tiền chỉ Trưởng dự án / Người duyệt thấy đầy đủ; cổng công khai, báo cáo và file xuất không có các mục này. Người nộp xem được trạng thái và chứng từ hoàn của chính mình qua đường dẫn theo dõi.</p>
             </section>
@@ -439,7 +439,6 @@
 </div>
 
 @section Scripts {
-    @if (canApprove) { <script src="~/js/wigo-lightbox.js" asp-append-version="true"></script> }
     <script>
         (function () {
             var form = document.getElementById('decisionForm');

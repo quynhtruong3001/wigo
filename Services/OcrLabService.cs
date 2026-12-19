@@ -402,9 +402,11 @@ public sealed class OcrLabService : IOcrLabService
     {
         var models = UsableModels(modelKeys, out var error);
         var requested = (sampleIds ?? []).Distinct().ToArray();
-        var query = _db.OcrTestSamples.AsNoTracking();
-        if (requested.Length > 0) query = query.Where(s => requested.Contains(s.Id));
-        var ids = await query.OrderBy(s => s.Id).Select(s => s.Id).ToListAsync(ct);
+        // Không chọn mẫu nào thì KHÔNG chạy (không tự dùng toàn bộ mẫu, tránh tốn tiền ngoài ý muốn).
+        if (requested.Length == 0) error ??= "Chọn ít nhất một mẫu.";
+        var ids = requested.Length == 0
+            ? []
+            : await _db.OcrTestSamples.AsNoTracking().Where(s => requested.Contains(s.Id)).OrderBy(s => s.Id).Select(s => s.Id).ToListAsync(ct);
         if (ids.Count == 0) error ??= "Bộ thử chưa có mẫu hợp lệ.";
         if (mode is not ("parallel" or "sequential")) error ??= "Chọn chế độ chạy song song hoặc lần lượt.";
         if (string.Join(',', models.Select(m => m.Key)).Length > 1000 || string.Join(',', ids).Length > 4000

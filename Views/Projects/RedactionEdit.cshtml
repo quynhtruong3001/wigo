@@ -69,7 +69,7 @@
                     }
                     else
                     {
-                        <a href="@Model.OriginalUrl" target="_blank" rel="noopener" class="block w-full"><img src="@Model.OriginalUrl" loading="lazy" alt="Bản gốc" class="mx-auto max-h-[70vh] w-full rounded bg-white object-contain" /></a>
+                        <a href="@Model.OriginalUrl" data-viewer data-viewer-title="Bản gốc · @r.ExpenseCode" class="block w-full"><img src="@Model.OriginalUrl" loading="lazy" alt="Bản gốc" class="mx-auto max-h-[70vh] w-full rounded bg-white object-contain" /></a>
                     }
                 </div>
             </div>
@@ -118,6 +118,5 @@
 </div>
 
 @section Scripts {
-    <script src="~/js/wigo-lightbox.js" asp-append-version="true"></script>
     <script type="module" src="~/js/wigo-redact.js" asp-append-version="true"></script>
 }

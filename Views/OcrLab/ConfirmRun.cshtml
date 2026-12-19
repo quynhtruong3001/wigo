@@ -7,7 +7,7 @@
 <a asp-action="Samples" class="btn btn-outline mt-3">Về bộ thử</a>
 <section class="soft-card mt-5 p-5 space-y-3">
     <p>Chế độ: @(Model.Mode == "parallel" ? "Song song" : Model.Mode == "sequential" ? "Lần lượt" : "Chưa chọn")</p>
-    <p>@Model.SampleIds.Count mẫu × @Model.Models.Count model = <strong>@Model.Calls lần gọi</strong></p>
+    @if (Model.Error == null) { <p>@Model.SampleIds.Count mẫu × @Model.Models.Count model = <strong>@Model.Calls lần gọi</strong></p> }
     <table class="w-full text-left text-sm">
         <thead><tr class="border-b"><th class="p-2">Model</th><th class="p-2">Ước tính / lần</th><th class="p-2">Ước tính cả bộ</th></tr></thead>
         <tbody>

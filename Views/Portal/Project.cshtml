@@ -170,7 +170,7 @@
                                     {
                                         var href = Url.Action("BenefitFile", "Portal", new { token, benefitId = bn.Id, index = i });
                                         if (bn.ProofIsPdf[i]) { <a href="@href" target="_blank" rel="noopener" class="btn btn-outline btn-sm"><i data-lucide="file-text"></i> Minh chứng @(i + 1) (PDF)</a> }
-                                        else { <a href="@href" target="_blank" rel="noopener"><img src="@href" alt="Minh chứng @(i + 1)" loading="lazy" class="h-20 w-20 rounded-lg border object-cover" /></a> }
+                                        else { <a href="@href" data-viewer data-viewer-group="benefit-@bn.Id" data-viewer-title="Minh chứng @(i + 1)"><img src="@href" alt="Minh chứng @(i + 1)" loading="lazy" class="h-20 w-20 rounded-lg border object-cover" /></a> }
                                     }
                                 </div>
                             }
