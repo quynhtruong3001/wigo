@@ -77,7 +77,7 @@
         var select = $('activity');
         select.innerHTML = activities[t].map(function (a) { return '<option>' + esc(a) + '</option>'; }).join('');
         var purpose = $('purpose');
-        purpose.value = purpose.dataset['default' + (t === 'thu' ? 'Thu' : 'Chi')];
+        purpose.placeholder = purpose.dataset['placeholder' + (t === 'thu' ? 'Thu' : 'Chi')];   // 1w40: chỉ gợi ý, ô để trống
         document.querySelectorAll('[data-type-label]').forEach(function (el) { el.textContent = label(); });
         refreshButton();
         if (window.wigoRefund) window.wigoRefund.onType(t);   // 1w30: khoản thu không có phần hoàn tiền

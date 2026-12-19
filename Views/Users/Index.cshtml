@@ -29,7 +29,7 @@
 
 <section data-tour="users-list" class="soft-card mt-6 p-5 sm:p-6">
     <form asp-action="Index" method="get" class="flex flex-wrap items-end gap-3">
-        <div class="space-y-2"><label class="label" for="q">Tìm theo tên, email, số điện thoại</label><input id="q" name="q" value="@Model.Q" class="input w-72 max-w-full" /></div>
+        <div class="w-full space-y-2 sm:w-auto"><label class="label" for="q">Tìm theo tên, email, số điện thoại</label><input id="q" name="q" value="@Model.Q" class="input w-full sm:w-72" /></div>
         <button type="submit" class="btn btn-outline"><i data-lucide="search"></i> Tìm</button>
         @if (!string.IsNullOrEmpty(Model.Q)) { <a asp-action="Index" class="btn btn-outline">Xóa lọc</a> }
         <span class="ml-auto text-xs text-muted-foreground">@Model.Total tài khoản</span>

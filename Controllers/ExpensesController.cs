@@ -445,6 +445,7 @@ public class ExpensesController : Controller
     [HttpPost]
     [AllowAnonymous]
     [ValidateAntiForgeryToken]
+    [RequestSizeLimit(60_000_000)]
     public async Task<IActionResult> Resubmit(int id, List<IFormFile>? files, List<string>? kinds)
     {
         if (RequireMember() is { } login) return login;

@@ -390,7 +390,7 @@
             <div><h2 class="text-lg font-semibold text-brand-ink">Link nộp cho người ngoài</h2><p class="mt-1 text-sm leading-6 text-muted-foreground">Cho người không thuộc dự án (khách mời, nhà cung cấp, tình nguyện viên thời vụ) gửi chứng từ chi tiêu mà không cần tài khoản. Họ khai họ tên, số điện thoại và tài khoản nhận hoàn tiền. Link có hạn tối đa @Wigo.Models.ProjectSubmitLink.MaxDays ngày, có thể giới hạn số lần, số tiền, hạng mục và thu hồi bất kỳ lúc nào.</p></div>
         </div>
         <div class="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,.6fr)]">
-            <div class="space-y-3">
+            <div data-tour="guest-link-list" class="space-y-3">
                 @if (!Model.SubmitLinks.Any())
                 {
                     <p class="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">Chưa có link nào cho người ngoài.</p>
@@ -429,7 +429,7 @@
                     </div>
                 }
             </div>
-            <form asp-action="CreateSubmitLink" asp-route-id="@p.Id" method="post" class="self-start rounded-lg border bg-[#faf8fc] p-4">
+            <form data-tour="guest-link-form" asp-action="CreateSubmitLink" asp-route-id="@p.Id" method="post" class="self-start rounded-lg border bg-[#faf8fc] p-4">
                 <p class="text-sm font-semibold text-brand-ink">Tạo link cho người ngoài</p>
                 <div class="mt-3 space-y-2"><label class="label" for="gl-label">Nhãn (bắt buộc)</label><input id="gl-label" name="label" maxlength="100" required class="input" placeholder="Ví dụ: Khách mời đêm hội" autocomplete="off" /></div>
                 <div class="mt-3 space-y-2"><label class="label" for="gl-expires">Hết hạn vào (bắt buộc, tối đa @Wigo.Models.ProjectSubmitLink.MaxDays ngày)</label><input id="gl-expires" name="expiresOn" type="date" required min="@tomorrow" max="@maxGuestDay" class="input" /></div>

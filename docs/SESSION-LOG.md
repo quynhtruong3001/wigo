@@ -254,3 +254,10 @@ Mỗi phiên một mục ở cuối file, không sửa mục cũ. Mẫu: ngày �
 - **Sửa (`wwwroot/js/wigo-submit.js`):** cảnh báo trùng số hóa đơn không hiện sau khi AI điền số (thêm `refreshDuplicates()` sau OCR); ô người chuyển / người nhận trên thẻ chuyển khoản mất khi mở lại nháp (lưu và khôi phục `parties` / `partyEdited` trong nháp).
 - **Lệnh:** `dotnet build` 0 cảnh báo 0 lỗi; `node --check` đạt; khoảng 13 lần gọi AI. Dữ liệu `WigoDev` bị sửa khi thử (UII-1204, 1217–1221): dọn bằng `dotnet run -- reset-demo`.
 - **Còn lại:** lỗi nhỏ ghi ở 1w40.
+
+## 19/12/2026 — 1w40: lỗi giao diện nhỏ sau 1w25
+- **Người làm:** Sonnet 5.5, Opus review. Người dùng chốt: trang bổ sung chứng từ nhận PDF.
+- **Việc:** ô "Mục đích khoản chi" dùng placeholder thay vì câu mẫu điền sẵn; `/Users` hết cuộn ngang ở 390px (ô tìm kiếm quá rộng); tour: trường `missingNote` (ghi chú riêng khi phần tử chưa có), `elMobile` (phần tử thay thế khi đích nằm trong menu đang đóng trên điện thoại), `owner-guest-link` bước 2–3 khoanh hai phần tử khác nhau; bổ sung chứng từ (thành viên + `track/{token}`) nhận PDF cho hóa đơn, kiểm loại file và 20 MB mỗi file ở server, cập nhật `EvidenceKinds` (`transfer` / `invoice` / `invoice_pdf`).
+- **Lệnh:** `dotnet build` 0 lỗi (3 cảnh báo cũ); `node --check` 3 file JS đạt; thử trên Chrome cả 7 mục; `WigoDev` đã `reset-demo` sau khi thử.
+- **Chưa thử:** mở lại nháp trên trình duyệt sau khi đổi placeholder, tải ảnh HEIC.
+- **Quyết định:** người dùng chốt xóa sạch database production (mọi bảng, kể cả tài khoản cũ), không sao lưu, seed lại từ đầu khi merge `dev` → `master`.

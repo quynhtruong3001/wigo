@@ -9,10 +9,12 @@
  *   welcome   : true cho tour chào mừng (xong / bỏ qua thì gọi POST /Guide/Seen).
  *   startPage : trang bắt đầu khi bước đầu không ghi `page` (mặc định: trang hiện tại).
  *
- * Mỗi bước: { page, el, title, text, side, align, fallbackPage, onlySys }
+ * Mỗi bước: { page, el, elMobile, missingNote, title, text, side, align, fallbackPage, onlySys }
  *   page         : URL trang chứa phần tử; mẫu {projectId} {expenseId} {refundExpenseId} {guestToken}. Bỏ trống = giữ trang của bước trước.
  *   el           : bộ chọn CSS, theo quy ước [data-tour='...'] (thêm thuộc tính data-tour vào view, KHÔNG dùng class). Nhiều bộ chọn cách nhau dấu phẩy: lấy phần tử nhìn thấy đầu tiên.
  *                  Bỏ trống = popover giữa màn hình. Phần tử không có / đang ẩn: popover giữa màn hình kèm ghi chú "chưa có dữ liệu".
+ *   elMobile     : (tùy chọn) bộ chọn dự phòng khi `el` không nhìn thấy (ví dụ mục menu nằm trong ngăn kéo đóng trên điện thoại): khoanh phần tử này, ví dụ nút menu. Không có phần tử nhìn thấy nào thì vẫn popover giữa màn hình.
+ *   missingNote  : (tùy chọn) ghi chú thay cho câu mặc định "(Mục này chưa có dữ liệu trong dự án)" khi phần tử đích chưa có (ví dụ chỉ hiện sau khi tải file).
  *   fallbackPage : dùng khi mẫu trong `page` thiếu giá trị (ví dụ dự án chưa có giao dịch). Không có fallbackPage thì bước bị bỏ qua.
  *   onlySys      : bước chỉ có khi người dùng có một trong các vai trò hệ thống này.
  * Tour KHÔNG bao giờ bấm nút hay gửi form: chỉ chuyển trang và khoanh vùng.
@@ -39,9 +41,9 @@
                 { page: '/Projects', el: "[data-tour='org-metrics']", title: 'Tổng quan tổ chức', text: 'Đây là bảng điều khiển: tiền tài trợ đã nhận, tiền đã chi được duyệt, số dự án đang chạy và tỷ lệ giao dịch đủ chứng từ.' },
                 { el: "[data-tour='pending-card']", title: 'Giao dịch chờ xử lý', text: 'Thẻ màu vàng cho biết còn bao nhiêu khoản chờ duyệt, lâu nhất bao nhiêu ngày. Bấm vào để mở thẳng khoản cần xử lý trước.' },
                 { el: "[data-tour='project-list']", title: 'Danh sách dự án', text: 'Bấm tên một dự án để vào: Tổng quan, Thu · Chi, Ngân sách, Báo cáo, Chia sẻ… mỗi mục là một tab ở đầu trang dự án.' },
-                { el: "[data-tour='nav-queue']", title: 'Hàng chờ Thu · Chi', text: 'Menu bên trái đi nhanh tới hàng chờ giao dịch và báo cáo của dự án bạn đang làm việc. Con số bên phải là số khoản đang chờ.', side: 'right' },
+                { el: "[data-tour='nav-queue']", elMobile: "[data-tour='menu-button']", title: 'Hàng chờ Thu · Chi', text: 'Menu bên trái đi nhanh tới hàng chờ giao dịch và báo cáo của dự án bạn đang làm việc. Con số bên phải là số khoản đang chờ.', side: 'right' },
                 { el: "[data-tour='ask-wigo']", title: 'Hỏi WIGO', text: 'Hỏi nhanh về sổ Thu · Chi bằng câu thường ngày, ví dụ "Còn bao nhiêu ngân sách?". WIGO tra trực tiếp từ sổ, không bịa số.', side: 'bottom', align: 'end' },
-                { el: "[data-tour='nav-guide']", title: 'Hướng dẫn luôn ở đây', text: 'Mục "Hướng dẫn" liệt kê các tour theo vai trò. Bạn có thể xem lại bất cứ lúc nào.', side: 'right' },
+                { el: "[data-tour='nav-guide']", elMobile: "[data-tour='menu-button']", title: 'Hướng dẫn luôn ở đây', text: 'Mục "Hướng dẫn" liệt kê các tour theo vai trò. Bạn có thể xem lại bất cứ lúc nào.', side: 'right' },
                 { page: '/Guide', el: "[data-tour='guide-first']", title: 'Danh sách tour', text: 'Các tour xếp theo vai trò; cuộn xuống để xem hết. Chọn tính năng bạn cần rồi bấm "Xem hướng dẫn". Tour chạy ngay trên màn hình thật và không thay đổi dữ liệu của bạn.' }
             ]
         },
@@ -98,8 +100,8 @@
             requires: { proj: ['owner', 'approver', 'admin'], text: 'Cần là Trưởng dự án hoặc Người duyệt của ít nhất một dự án.' },
             steps: [
                 { page: '/Projects/Share/{projectId}', el: "[data-tour='share-submit-link']", title: 'Link nộp chứng từ dài hạn', text: 'Link này dành cho thành viên có tài khoản. Người chưa thuộc dự án sẽ được mời gửi yêu cầu tham gia.' },
-                { el: "[data-tour='guest-links']", title: 'Link nộp cho người ngoài', text: 'Tạo link ngắn hạn với nhãn dễ nhớ và hạn dùng (tối đa 30 ngày). Có thể giới hạn số lần nộp, số tiền, hạng mục và thu hồi bất kỳ lúc nào.' },
-                { el: "[data-tour='guest-links']", title: 'Mã QR và bản in', text: 'Mỗi link có trang in kèm mã QR để dán tại sự kiện. Người ngoài quét mã là mở được form, không cần đăng ký.' }
+                { el: "[data-tour='guest-link-form']", title: 'Link nộp cho người ngoài', text: 'Tạo link ngắn hạn với nhãn dễ nhớ và hạn dùng (tối đa 30 ngày). Có thể giới hạn số lần nộp, số tiền, hạng mục và thu hồi bất kỳ lúc nào.' },
+                { el: "[data-tour='guest-link-list']", title: 'Mã QR và bản in', text: 'Mỗi link có trang in kèm mã QR để dán tại sự kiện. Người ngoài quét mã là mở được form, không cần đăng ký.' }
             ]
         },
         {
@@ -186,8 +188,8 @@
                 { el: "[data-tour='submit-form']", title: 'Thông tin giao dịch', text: 'Chọn Khoản chi hoặc Khoản thu, rồi điền người gửi, hoạt động và mục đích.' },
                 { el: "[data-tour='refund-choice']", title: 'Chi từ quỹ hay tự ứng trước', text: '"Chi bằng tiền quỹ" nếu dùng tiền của dự án. "Tự ứng trước" nếu bạn trả bằng tiền mình: nhập tài khoản nhận lại để người duyệt hoàn tiền cho bạn.' },
                 { el: "[data-tour='submit-upload']", title: 'Tải chứng từ', text: 'Tải ảnh chuyển khoản và hóa đơn (ảnh hoặc PDF; mỗi file một hóa đơn). AI đọc ngay khi bạn chọn file.', side: 'top' },
-                { el: "[data-tour='ocr-panel']", title: 'Thẻ hóa đơn do AI đọc', text: 'Sau khi tải file, mỗi hóa đơn hiện thành một thẻ gồm đơn vị bán, ngày, số tiền và các món. Bạn kiểm tra, sửa nếu AI đọc sai.', side: 'top' },
-                { el: "[data-tour='tx-card']", title: 'Kiểm tra trước khi gửi', text: 'Bước 2 tổng hợp thông tin giao dịch (đơn vị bán, ngày, tổng tiền, hạng mục, nguồn tài trợ) để bạn xác nhận rồi gửi.', side: 'top' }
+                { el: "[data-tour='ocr-panel']", missingNote: '(Phần này hiện ra sau khi bạn tải ảnh hóa đơn lên)', title: 'Thẻ hóa đơn do AI đọc', text: 'Sau khi tải file, mỗi hóa đơn hiện thành một thẻ gồm đơn vị bán, ngày, số tiền và các món. Bạn kiểm tra, sửa nếu AI đọc sai.', side: 'top' },
+                { el: "[data-tour='tx-card']", missingNote: '(Phần này hiện ra sau khi bạn tải ảnh hóa đơn lên)', title: 'Kiểm tra trước khi gửi', text: 'Bước 2 tổng hợp thông tin giao dịch (đơn vị bán, ngày, tổng tiền, hạng mục, nguồn tài trợ) để bạn xác nhận rồi gửi.', side: 'top' }
             ]
         },
         {
@@ -234,7 +236,7 @@
             title: 'Quản lý tài khoản và phòng thử OCR', desc: 'Tạo tài khoản, khóa / mở, đặt mật khẩu tạm, khung tài khoản demo; so sánh model OCR.',
             requires: { sys: ['Admin', 'SuperAdmin'], text: 'Chỉ dành cho Admin.' },
             steps: [
-                { page: '/Projects', el: "[data-tour='nav-users']", title: 'Mục Người dùng', text: 'Admin quản lý mọi tài khoản ở đây.', side: 'right' },
+                { page: '/Projects', el: "[data-tour='nav-users']", elMobile: "[data-tour='menu-button']", title: 'Mục Người dùng', text: 'Admin quản lý mọi tài khoản ở đây.', side: 'right' },
                 { page: '/Users', el: "[data-tour='users-create']", title: 'Tạo tài khoản', text: 'Tạo tài khoản với mật khẩu tạm; người dùng phải đổi mật khẩu ở lần đăng nhập đầu.' },
                 { el: "[data-tour='users-list']", title: 'Danh sách tài khoản', text: 'Tìm kiếm, khóa hoặc mở khóa, đặt lại mật khẩu tạm và đổi vai trò hệ thống cho từng tài khoản.' },
                 { el: "[data-tour='users-demo']", title: 'Tài khoản demo', text: 'Khung dành riêng cho tài khoản demo: gỡ khóa đăng nhập và xóa bộ đếm giới hạn dùng trong ngày (chỉ SuperAdmin).' },

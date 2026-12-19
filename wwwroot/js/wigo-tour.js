@@ -91,7 +91,7 @@
                 if (url == null) { skipping = true; return; }
                 skipping = false; prev = url;
             } else if (skipping) { return; }
-            out.push({ url: url, el: s.el, title: s.title, text: s.text, side: s.side, align: s.align });
+            out.push({ url: url, el: s.el, elMobile: s.elMobile, missingNote: s.missingNote, title: s.title, text: s.text, side: s.side, align: s.align });
         });
         return out;
     }
@@ -215,7 +215,7 @@
     function present(i) {
         var s = steps[i], el = null, tries = 0, my = token;
         (function pick() {
-            el = findEl(s.el);
+            el = findEl(s.el) || findEl(s.elMobile);   // elMobile: phần tử thay thế khi đích nằm trong ngăn kéo menu đóng
             // Trang vừa tải xong: icon / bố cục có thể chưa ổn định, thử lại ngắn trước khi coi là thiếu.
             if (!el && s.el && tries++ < 4) { window.setTimeout(function () { if (my === token) pick(); }, 150); return; }
             if (el) { try { el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }); } catch (e) { el.scrollIntoView(); } }
@@ -225,7 +225,7 @@
 
     function drive(i, s, el) {
         var last = i === steps.length - 1;
-        var note = !el && s.el ? '<p class="wt-note">(Mục này chưa có dữ liệu trong dự án)</p>' : '';
+        var note = !el && s.el ? '<p class="wt-note">' + esc(s.missingNote || '(Mục này chưa có dữ liệu trong dự án)') + '</p>' : '';
         var html = '<div class="wt-body">' + esc(s.text) + '</div>' + note +
             '<div class="wt-meta"><span class="wt-count">Bước ' + (i + 1) + ' / ' + steps.length + '</span><button type="button" class="wt-skip" data-wt-skip>Bỏ qua</button></div>';
         var popover = {

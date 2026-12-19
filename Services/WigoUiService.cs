@@ -1167,6 +1167,14 @@ public class WigoUiService : IWigoUiService
             .Select((f, i) => (File: f, Kind: kinds != null && i < kinds.Count && kinds[i] == "transfer" ? "transfer" : "invoice"))
             .Where(p => p.File.Length > 0).ToList();
         if (picked.Count == 0) return (false, "Chưa chọn file.");
+        // 1w40: như form nộp chính — ảnh cho cả hai loại, PDF chỉ cho hóa đơn (ảnh chuyển khoản chỉ nhận ảnh).
+        foreach (var p in picked)
+        {
+            var ext = Path.GetExtension(p.File.FileName).ToLowerInvariant();
+            var okType = ext is ".jpg" or ".jpeg" or ".png" or ".webp" or ".gif" or ".heic" or ".heif" || (ext == ".pdf" && p.Kind == "invoice");
+            if (!okType) return (false, $"File \"{Truncate(Path.GetFileName(p.File.FileName), 60)}\" không đúng loại: ảnh (JPG, PNG, WebP) hoặc PDF cho hóa đơn.");
+            if (p.File.Length > 20 * 1024 * 1024) return (false, $"File \"{Truncate(Path.GetFileName(p.File.FileName), 60)}\" lớn hơn 20 MB.");
+        }
         var saved = await SaveFilesDetailedAsync(picked.Select(p => p.File));
 
         // Bỏ file đã có trong giao dịch (cùng SHA-256) và file trùng nhau trong cùng lần gửi.
@@ -1222,6 +1230,20 @@ public class WigoUiService : IWigoUiService
             }
             e.Invoices.Add(row);
         }
+        // 1w40: cập nhật EvidenceKinds như đường nộp chính (transfer; invoice_pdf khi mọi hóa đơn là PDF, ngược lại invoice).
+        var kindList = EvidenceKinds(e);
+        if (fresh.Any(f => f.Kind == "transfer") && !kindList.Contains("transfer")) kindList.Add("transfer");
+        var newInvoices = fresh.Where(f => f.Kind != "transfer").ToList();
+        if (newInvoices.Count > 0)
+        {
+            if (newInvoices.Any(f => !f.File.FileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)))
+            {
+                kindList.Remove("invoice_pdf");
+                if (!kindList.Contains("invoice")) kindList.Add("invoice");
+            }
+            else if (!kindList.Contains("invoice") && !kindList.Contains("invoice_pdf")) kindList.Add("invoice_pdf");
+        }
+        e.EvidenceKinds = string.Join(',', kindList);
         e.EvidenceUrls = string.Join('|', new[] { e.EvidenceUrls }.Where(s => !string.IsNullOrEmpty(s)).Concat(fresh.Select(f => f.Url)));
         if (string.IsNullOrEmpty(e.ReceiptUrl)) e.ReceiptUrl = fresh[0].Url;
         e.Status = ExpenseStatus.Pending;

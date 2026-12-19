@@ -32,7 +32,7 @@
         <section class="min-w-0">
             <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-primary/8 bg-card/78 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
                 <div class="flex min-w-0 items-center gap-3">
-                    <button type="button" class="btn btn-ghost btn-icon lg:hidden" onclick="document.getElementById('wigoMobileNav').showModal()" aria-label="Mở menu"><i data-lucide="menu"></i></button>
+                    <button type="button" data-tour="menu-button" class="btn btn-ghost btn-icon lg:hidden" onclick="document.getElementById('wigoMobileNav').showModal()" aria-label="Mở menu"><i data-lucide="menu"></i></button>
                     @if (isProject)
                     {
                         <a asp-controller="Projects" asp-action="Index" class="btn btn-ghost btn-icon-sm" aria-label="Về tất cả dự án"><i data-lucide="arrow-left"></i></a>

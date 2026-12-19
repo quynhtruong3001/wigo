@@ -12,7 +12,6 @@ Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục li
 Model cần so: `gemini-3.8-flash`, `gemini-3.5-flash-lite` (gọi thẳng Google); `qwen/qwen3.8-flash`, `anthropic/claude-haiku-5.5`, `openai/gpt-6-luna`, `deepseek/deepseek-v4.1-flash` (qua OpenRouter, id tra 16/12/2026). Trang `/OcrLab` xong ở 1w17. Giá và lý do chọn: [notes/so-sanh-model-ocr.md](notes/so-sanh-model-ocr.md).
 
 ### OCR chứng từ (thứ tự = thứ tự làm)
-1w40. **Lỗi giao diện nhỏ sau khi thử trên trình duyệt (1w25, 19/12/2026; không chặn deploy):** ô "Mục đích khoản chi" có sẵn câu mẫu (`data-default-chi`, `Views/Expenses/Create.cshtml:107`) nên người nộp có thể gửi nguyên văn → nên đổi thành placeholder; `/Users` cuộn ngang ở 390px; tour `member-submit` bước 5–6 ghi "(Mục này chưa có dữ liệu trong dự án)" sai nghĩa (phần tử chỉ có sau khi tải file); tour `owner-guest-link` bước 2–3 khoanh cùng phần tử; `admin-users` bước 1 trên điện thoại không khoanh được (menu trong ngăn kéo); `EvidenceKinds` không thêm `transfer` khi bổ sung ảnh chuyển khoản; trang bổ sung chứng từ chỉ nhận ảnh, không nhận PDF.
 1w13. **Quyền riêng tư khi gửi ảnh cho AI (phần còn lại, ngoài code; làm TRƯỚC KHI DÙNG DỮ LIỆU THẬT, không chặn deploy demo):** code, trang chính sách và dòng chú thích đã xong. Còn: dùng khóa Gemini của project có billing trước khi chạy dữ liệu thật; kiểm chứng model OpenRouter nào còn endpoint với `data_collection=deny`; hồ sơ chuyển dữ liệu ra nước ngoài, hỏi luật sư (xem `docs/notes/quyen-rieng-tu-ai-ocr.md`).
 
 ### Cổng minh bạch (người dùng chốt phần lớn 18/12/2026)

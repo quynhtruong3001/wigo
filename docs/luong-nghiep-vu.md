@@ -100,7 +100,7 @@ Màn hình chi tiết chỉ hiện bảng quyết định khi giao dịch còn �
 
 ## Nộp bổ sung
 
-Khi giao dịch ở "Cần bổ sung", người nộp thấy ghi chú của người duyệt và nút "Gửi lại ảnh" trong `/Expenses/MyExpenses`. Từ đó vào `/Expenses/Resubmit/{id}` để chọn thêm file; mỗi file chọn là hóa đơn hay chuyển khoản. Người ngoài (không đăng nhập) nộp bổ sung ở `/track/{token}/bo-sung` từ trang theo dõi.
+Khi giao dịch ở "Cần bổ sung", người nộp thấy ghi chú của người duyệt và nút "Gửi lại ảnh" trong `/Expenses/MyExpenses`. Từ đó vào `/Expenses/Resubmit/{id}` để chọn thêm file; mỗi file chọn là hóa đơn hay chuyển khoản. Nhận ảnh (JPG, PNG, WebP…) và PDF (PDF chỉ là hóa đơn, mỗi file tối đa 20 MB; không OCR PDF ở bước này, chỉ lưu và hiển thị như PDF của form nộp chính); `EvidenceKinds` của giao dịch được cập nhật như lúc nộp (có `transfer` khi thêm ảnh chuyển khoản, `invoice` / `invoice_pdf` khi thêm hóa đơn). Người ngoài (không đăng nhập) nộp bổ sung ở `/track/{token}/bo-sung` từ trang theo dõi.
 
 `WigoUiService.ResubmitAsync`:
 
