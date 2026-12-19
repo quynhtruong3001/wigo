@@ -66,7 +66,7 @@ Yêu cầu: .NET SDK 9 (project nhắm `net9.0`) và một instance SQL Server m
 3. Chạy `dotnet run --launch-profile https` trong thư mục project.
 4. Mở `https://localhost:7050`. Đăng nhập quản lý bằng tài khoản `FinanceLead` mặc định, khai báo trong `Data/DbInitializer.cs`.
 
-Lần chạy đầu trên database trống, ứng dụng áp dụng toàn bộ migration, tạo role, tài khoản mặc định và bộ dữ liệu demo (năm dự án, 7 giao dịch), xem [co-so-du-lieu.md](co-so-du-lieu.md#seed-lúc-khởi-động-và-script-sql-mẫu). Vì việc này diễn ra mỗi lần khởi động, hãy chắc rằng chuỗi kết nối trỏ đúng database bạn muốn trước khi chạy.
+Lần chạy đầu trên database trống, ứng dụng áp dụng toàn bộ migration, tạo role và tài khoản `lead@wigo.vn` (nếu có `Seed:LeadPassword`). Bộ dữ liệu demo chỉ được nạp khi cấu hình `Seed:Demo` = `true` và chưa có dự án nào, xem [co-so-du-lieu.md](co-so-du-lieu.md#seed-lúc-khởi-động-và-script-sql-mẫu). Vì việc này diễn ra mỗi lần khởi động, hãy chắc rằng chuỗi kết nối trỏ đúng database bạn muốn trước khi chạy.
 
 Mẫu `appsettings.Development.json`:
 
@@ -108,6 +108,34 @@ Mẫu `appsettings.Development.json`:
 
 Khi nộp thử chứng từ, file được ghi vào `wwwroot/uploads/` (thư mục tự tạo). Thư mục này không nằm trong git.
 
+## Cấu hình demo và lệnh reset-demo (1w36)
+
+Khóa cấu hình (đặt trong `appsettings.*.json` hoặc biến môi trường dạng `Demo__Limits__AiPerDay`):
+
+| Khóa | Mặc định | Ý nghĩa |
+|---|---|---|
+| `Seed:Demo` | `false` | `true`: khi khởi động, nếu database chưa có dự án nào thì nạp bộ demo. |
+| `Seed:DemoPassword` | (trống) | Mật khẩu chung của tài khoản demo. Trống: không tạo tài khoản demo (dữ liệu vẫn nạp). Không ghi giá trị thật vào repo. |
+| `Demo:Limits:AiPerDay` | 20 | Số lần gọi model AI mỗi tài khoản demo mỗi ngày (đọc chứng từ OCR, gợi ý che, kiểm file); mỗi ảnh thật sự gửi đi tính một lần, ảnh trúng đệm không tính. |
+| `Demo:Limits:SubmissionsPerDay` | 20 | Số giao dịch nộp mỗi ngày. |
+| `Demo:Limits:FilesPerDay` | 30 | Số file tải lên mỗi ngày (không tính file gửi để đọc OCR / QR / gợi ý che / lưu nháp). |
+| `Demo:Limits:UploadMbPerDay` | 50 | Tổng dung lượng tải lên mỗi ngày (MB). |
+| `Demo:Limits:PostsPerMinute` | 60 | Số request POST mỗi phút của một tài khoản demo. |
+| `Demo:LockoutMinutes` | 5 | Thời gian khóa khi nhập sai mật khẩu 5 lần (tối đa 5). Chỉ tài khoản demo bị khóa ở trang đăng nhập quản lý. |
+
+Vượt mức: HTTP 429 kèm thông báo tiếng Việt (JSON cho XHR, trang HTML ngắn cho điều hướng), ghi `AuditLogs` (`demo_limit`).
+
+### Lệnh reset-demo
+
+```
+dotnet run -- reset-demo
+```
+
+Xóa MỌI dữ liệu nghiệp vụ (danh sách bảng ở [co-so-du-lieu.md](co-so-du-lieu.md#seed-lúc-khởi-động-và-script-sql-mẫu)) trong MỘT transaction rồi nạp lại bộ demo, không khởi động web. Lệnh in môi trường, máy chủ và tên database, rồi bắt gõ lại đúng tên database (sai tên: thoát với mã khác 0, không xóa gì); từ chối chạy nếu còn migration chưa áp dụng (chạy app một lần hoặc `dotnet ef database update` trước). Không xóa file trên đĩa (file mồ côi ở `wwwroot/uploads` giữ nguyên). Tài khoản người dùng không bị xóa.
+
+- Máy dev: `echo WigoDev | dotnet run -- reset-demo` hoặc gõ tên khi được hỏi. Cần `Seed:DemoPassword` trong `appsettings.Development.json` nếu muốn có tài khoản demo.
+- Production: lệnh đọc cấu hình của môi trường hiện hành, nên đặt `ASPNETCORE_ENVIRONMENT=Production` để dùng `appsettings.Production.json` (chuỗi kết nối thật). Chỉ làm khi chắc chắn, và nhớ rằng thêm `Seed:Demo` / `Seed:DemoPassword` / `Demo:*` vào `appsettings.Production.json` thì phải cập nhật secret `APPSETTINGS_PRODUCTION` (xem mục triển khai), nếu không lần deploy sau ghi đè cấu hình.
+
 ## Migration
 
 Migration áp dụng tự động khi ứng dụng khởi động (`Database.MigrateAsync()` trong `DbInitializer`). Muốn tạo hoặc áp dụng thủ công, dùng EF Core CLI (cần cài `dotnet-ef`; repo không có tool manifest):
@@ -144,7 +172,7 @@ Profile `Properties/PublishProfiles/MyASP.pubxml` dùng Web Deploy (MSDeploy, qu
 
 - Workflow không chạy migration riêng, không build kiểm thử và không có test: migration chạy khi ứng dụng khởi động trên host, nên tài khoản trong chuỗi kết nối production phải đủ quyền tạo và sửa schema.
 - Cấu hình production chỉ đến từ secret. Thêm hoặc đổi khóa cấu hình nghĩa là cập nhật `APPSETTINGS_PRODUCTION` rồi deploy lại.
-- Đổi tài khoản `FinanceLead` mặc định ngay sau lần chạy đầu tiên. Khi database production còn trống, bộ dữ liệu demo cũng được nạp; xem [co-so-du-lieu.md](co-so-du-lieu.md#seed-lúc-khởi-động-và-script-sql-mẫu).
+- Đổi tài khoản `FinanceLead` mặc định ngay sau lần chạy đầu tiên. Bộ dữ liệu demo chỉ được nạp khi `Seed:Demo` = `true` (mặc định tắt); xem [co-so-du-lieu.md](co-so-du-lieu.md#seed-lúc-khởi-động-và-script-sql-mẫu).
 - Đặt `Wigo:ForceHttps` thành `true` khi host đã có chứng chỉ SSL.
 - Sao lưu cả database và `wwwroot/uploads`: file chứng từ chỉ nằm trên đĩa của host, database chỉ lưu đường dẫn.
 - Gói (`Wigo:Plan`) đọc lúc khởi động; đổi gói nghĩa là sửa secret và deploy lại (hoặc khởi động lại ứng dụng).
@@ -164,7 +192,7 @@ Profile `Properties/PublishProfiles/MyASP.pubxml` dùng Web Deploy (MSDeploy, qu
 | Chuyển hướng HTTPS không hoạt động hoặc lặp | Xem `Wigo:ForceHttps` ở trên; chỉ bật khi host có HTTPS. |
 | Giờ hiển thị lệch | Giờ lưu UTC, hiển thị theo múi giờ `Asia/Ho_Chi_Minh` hoặc `SE Asia Standard Time`; nếu host không có cả hai, `WigoUi` dùng múi giờ cố định UTC+7. |
 | Lỗi tạo file Excel liên quan giấy phép EPPlus | Đặt `EPPlus:ExcelPackage:License` hoặc để trống để dùng giấy phép phi thương mại mặc định của code. |
-| Thấy dự án và giao dịch mẫu trên database mới | Do `SeedWigoDemoAsync`, xem [co-so-du-lieu.md](co-so-du-lieu.md#seed-lúc-khởi-động-và-script-sql-mẫu). |
+| Thấy dự án và giao dịch mẫu trên database mới | Do `Seed:Demo` = `true` (hoặc bạn vừa chạy `reset-demo`), xem [co-so-du-lieu.md](co-so-du-lieu.md#seed-lúc-khởi-động-và-script-sql-mẫu). |
 
 ## Giới hạn hiện tại
 

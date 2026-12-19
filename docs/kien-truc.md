@@ -30,10 +30,10 @@ Thứ tự middleware trong `Program.cs`:
 
 1. Ngoài môi trường Development: `UseExceptionHandler("/Home/Error")`, và `UseHsts()` nếu `Wigo:ForceHttps` bật.
 2. `UseHttpsRedirection()` chỉ khi `Wigo:ForceHttps` bật. Mặc định bật ở Development, tắt ở các môi trường khác (xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md)).
-3. `UseRouting`, `UseAuthentication`, `UseAuthorization`.
+3. `UseRouting`, `UseAuthentication`, `MustChangePasswordMiddleware`, `UseAuthorization`, `UseRateLimiter` (có bộ giới hạn toàn cục POST/phút của tài khoản demo), `DemoLimitMiddleware` (đổi `DemoLimitExceededException` thành HTTP 429).
 4. `MapStaticAssets()` và một route MVC mặc định `{controller=Home}/{action=Index}/{id?}`. Không có `UseStaticFiles`, xem [Giới hạn hiện tại](cau-hinh-trien-khai.md#giới-hạn-hiện-tại).
 
-Trước khi pipeline chạy, `Program.cs` gọi `DbInitializer.SeedAsync` (migrate và seed), nên mỗi lần khởi động ứng dụng đều chạm database.
+Trước khi pipeline chạy, `Program.cs` gọi `DbInitializer.SeedAsync` (migrate và seed), nên mỗi lần khởi động ứng dụng đều chạm database. Riêng `dotnet run -- reset-demo` được bắt ngay sau `Build()`, TRƯỚC bước migrate/seed và không khởi động web (xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#lệnh-reset-demo)).
 
 Một request quản lý điển hình, ví dụ duyệt giao dịch:
 
@@ -55,6 +55,8 @@ Quyền được kiểm hai tầng: vai trò hệ thống bằng attribute, vai 
 | `IProjectAccessService` / `ProjectAccessService` | Vai trò theo dự án (`owner`, `approver`, `viewer`, `admin`), danh sách dự án một người được mở, thêm/đổi/xóa thành viên. | Mọi controller khu quản lý, hai ViewComponent. |
 | `ISponsorService` / `SponsorService` | Tài khoản nhà tài trợ (1w32): trang tổng hợp chỉ đọc, khoản góp (xác nhận cộng `FundingSource.Amount`), quyền lợi + minh chứng, câu hỏi, gắn thành viên ↔ nguồn. Mọi truy vấn phía nhà tài trợ giới hạn theo dự án và nguồn được gắn; chứng từ chỉ lấy bản đã che. | `SponsorController`, `SponsorAdminController`, `ProjectsController`, `ProjectInviteService`, `PortalController`, view `_ProjectTabs` |
 | `IUserAdminService` / `UserAdminService` | Trang Người dùng: tạo tài khoản, khóa / mở khóa, mật khẩu tạm, đổi role hệ thống, nhật ký tài khoản (`AuditLog` có `ProjectId = null`). Quy tắc phân quyền Admin/SuperAdmin nằm ở đây. Gọi từ `UsersController`. |
+| `IDemoSeeder` / `DemoSeeder`, `DemoReset` | 1w36: nạp bộ demo (đọc `DemoAssets/manifest.json`), lệnh `reset-demo`. Gọi từ `DbInitializer` (khi `Seed:Demo` bật và database chưa có dự án) và `Program.cs`. |
+| `IDemoLimitService` / `DemoLimitService`, `DemoLimitState` (singleton), `IDemoAdminService` | 1w36: giới hạn dùng của tài khoản demo (bộ đếm ngày trong `DemoUsageCounters`, thế hệ bộ đếm phút) và bảng quản lý ở `/Users`. Gọi từ `CachedOcrService`, `DocumentCheckService`, `RedactionSuggestService`, `ExpensesController.Create`, `DemoUploadFilter`, `UsersController`. |
 | `IReportExportService` / `ReportExportService` | Xuất Excel (EPPlus) và PDF (QuestPDF). Có hai nhóm: báo cáo dự án có watermark theo gói (`GenerateProjectReportPdf`, `GenerateProjectReportExcel`) và bảng kê cũ (`GenerateExcelReportAsync`, `GeneratePdfReportAsync`). | `ProjectsController`, `ReportsController`, `PortalController.ExportPdf`. |
 | `IRouterAiService` / `RouterAiService` | Gọi API kiểu OpenAI `chat/completions`: OCR chứng từ và hỏi đáp có ảnh. Xem [Tích hợp AI](#tích-hợp-ai). | `ExpensesController`, `ChatController`. |
 | `IOcrModelCatalog` / `OcrModelCatalog` | Đọc provider và danh mục model từ singleton `OcrCatalogSettings` (phân tích một lần, nạp lại khi cấu hình đổi), kiểm tra model, đọc/đổi mặc định trong `AppSettings`, phân giải model OCR. | `RouterAiService`, `OcrLabController` (chỉ Admin). |

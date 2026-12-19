@@ -17,6 +17,12 @@ public class User : IdentityUser
     /// <summary>Số lần đăng nhập thành công (đăng ký tính là lần 1). Thành viên chưa có email phải bổ sung email muộn nhất ở lần đăng nhập thứ 2.</summary>
     public int LoginCount { get; set; }
 
+    /// <summary>
+    /// 1w36: tài khoản demo cho giám khảo. Mật khẩu lấy từ cấu hình Seed:DemoPassword (đặt lại mỗi lần seed);
+    /// bị giới hạn dùng (Demo:Limits:*) và không đổi được mật khẩu / email / SĐT, không tạo / xóa dự án, không tạo link mời / link nộp.
+    /// </summary>
+    public bool IsDemo { get; set; }
+
     [Required]
     [EmailAddress]
     public override string? Email { get; set; } = string.Empty;

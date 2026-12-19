@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
@@ -8,6 +8,8 @@ using QuestPDF.Infrastructure;
 using Wigo.Data;
 using Wigo.Models;
 using Wigo.Services;
+using Wigo.Services.Demo;
+using Wigo.Helpers;
 
 QuestPDF.Settings.License = LicenseType.Community;
 
@@ -18,6 +20,21 @@ builder.Services.AddHttpClient("RouterAi", c =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // 1w36: tài khoản demo giới hạn số POST mỗi phút (Demo:Limits:PostsPerMinute), phân vùng theo người dùng + "thế hệ"
+    // (nút "Đặt lại giới hạn" tăng thế hệ nên bộ đếm phút bắt đầu lại). Request khác không bị giới hạn ở tầng này.
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+    {
+        if (!HttpMethods.IsPost(httpContext.Request.Method) || !DemoUser.Is(httpContext.User))
+            return RateLimitPartition.GetNoLimiter("none");
+        var userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anon";
+        var state = httpContext.RequestServices.GetRequiredService<DemoLimitState>();
+        return RateLimitPartition.GetFixedWindowLimiter($"demo|{userId}|{state.Key(userId)}", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = DemoLimitSettings.From(httpContext.RequestServices.GetRequiredService<IConfiguration>()).PostsPerMinute,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        });
+    });
     options.AddPolicy("ocr", httpContext => RateLimitPartition.GetFixedWindowLimiter(
         httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
             ?? httpContext.Connection.RemoteIpAddress?.ToString() ?? "anon",
@@ -57,6 +74,13 @@ builder.Services.AddRateLimiter(options =>
         }));
     options.OnRejected = async (context, token) =>
     {
+        if (DemoUser.Is(context.HttpContext.User))
+        {
+            var perMinute = DemoLimitSettings.From(context.HttpContext.RequestServices.GetRequiredService<IConfiguration>()).PostsPerMinute;
+            await DemoResponses.WriteAsync(context.HttpContext, StatusCodes.Status429TooManyRequests,
+                $"Tài khoản demo gửi quá nhiều thao tác trong một phút (tối đa {perMinute} thao tác POST mỗi phút; đọc chứng từ tự động còn ít hơn). Vui lòng thử lại sau một phút.");
+            return;
+        }
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
         await context.HttpContext.Response.WriteAsJsonAsync(new
         {
@@ -65,7 +89,7 @@ builder.Services.AddRateLimiter(options =>
         }, token);
     };
 });
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(o => o.Filters.Add<DemoUploadFilter>());
 
 builder.Services.AddDbContext<WigoDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -125,6 +149,10 @@ builder.Services.AddScoped<ISponsorService, SponsorService>();
 builder.Services.AddScoped<IRedactionService, RedactionService>();
 builder.Services.AddScoped<IRedactionSuggestService, RedactionSuggestService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
+builder.Services.AddScoped<IDemoSeeder, DemoSeeder>();
+builder.Services.AddScoped<IDemoAdminService, DemoAdminService>();
+builder.Services.AddScoped<IDemoLimitService, DemoLimitService>();
+builder.Services.AddSingleton<DemoLimitState>();
 
 // Member sign-in by phone + SMS OTP. "Sms:Provider": "Esms" | "Twilio" | "Log" (default: no SMS, code in the log /
 // on screen in Development).
@@ -151,6 +179,13 @@ if (string.IsNullOrWhiteSpace(builder.Configuration["EPPlus:ExcelPackage:License
 
 var app = builder.Build();
 
+// 1w36: `dotnet run -- reset-demo` xóa dữ liệu nghiệp vụ và nạp lại bộ demo, rồi thoát (không migrate / seed thường, không chạy web).
+if (args.Contains("reset-demo", StringComparer.OrdinalIgnoreCase))
+{
+    using var resetScope = app.Services.CreateScope();
+    return await DemoReset.RunAsync(resetScope.ServiceProvider, Console.In, Console.Out);
+}
+
 using (var scope = app.Services.CreateScope())
 {
     await DbInitializer.SeedAsync(scope.ServiceProvider);
@@ -172,6 +207,7 @@ app.UseAuthentication();
 app.UseMiddleware<MustChangePasswordMiddleware>();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.UseMiddleware<DemoLimitMiddleware>();
 
 app.MapStaticAssets();
 app.MapControllerRoute(
@@ -180,3 +216,4 @@ app.MapControllerRoute(
     .WithStaticAssets();
 
 app.Run();
+return 0;

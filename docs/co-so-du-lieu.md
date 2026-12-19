@@ -409,30 +409,39 @@ Cấu hình khác: `Projects.Organization` có default `Nhóm Nắng Ấm`, `Pro
 | `20261218231343_PortalRedaction1w31` | 1w31: `Projects.PublicToken` (unique có lọc), `Projects.PortalHiddenSections`, `Expenses.IsPublic`; bảng `EvidenceRedactions`. Chuyển dữ liệu: TẮT cổng mọi dự án (`PublicEnabled = 0`), sinh `PublicToken` ngẫu nhiên cho mọi dự án, khoản đã ghi nhận (`Status = 3`) thành `IsPublic = 1`. |
 | `20261218181348_ProjectMembers1w1C` | 1w1 batch C: `ProjectMembers.UserId` (FK `AspNetUsers`, SET NULL) + hai unique index có lọc, `Email` thành nullable. Backfill: gắn `UserId` theo email; thêm dòng `submitter` (`AddedBy = "Tự động (1w1 đợt C)"`) cho mỗi cặp (dự án, tài khoản `Member`) đã có giao dịch (`Expenses.CreatedByUserId`). `Down` xóa các dòng backfill và dòng không có email. |
 | `20261219025744_Sponsors1w32` | 1w32: `LeadNotifications.TargetUserId` (+ index); bảng `SponsorSourceLinks`, `SponsorBenefits`, `SponsorContributions`, `SponsorQuestions`. Không có chuyển dữ liệu. |
+| `20261219040836_DemoSeed1w36` | 1w36: thêm `AspNetUsers.IsDemo` (bool, mặc định 0); tạo `DemoUsageCounters` (`Id`, `UserId` (450), `Date` (date, ngày giờ Việt Nam), `AiCalls`, `Submissions`, `Files`, `Bytes` (bigint); unique `(UserId, Date)`): bộ đếm dùng trong ngày của tài khoản demo. Bỏ dữ liệu `HasData` khỏi model (dự án Id 1, giao dịch Id 1, token Id 1): migration CỐ Ý không có lệnh `DeleteData` / `InsertData`, nên database đã chạy (production) giữ nguyên ba dòng đó; database mới tạo từ migration cũ vẫn có chúng cho tới khi demo seed dọn (xem dưới). |
 
 Thêm migration mới và lệnh áp dụng thủ công xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#migration).
 
 ## Seed lúc khởi động và script SQL mẫu
 
-Có ba nguồn dữ liệu có sẵn, hoạt động khác nhau.
+Có bốn nguồn dữ liệu có sẵn, hoạt động khác nhau.
 
-### 1. `HasData` trong migration
+### 1. `HasData` trong migration (đã bỏ từ 1w36)
 
-`WigoDbContext.SeedData` khai báo một dự án (Id 1), một giao dịch chờ duyệt (Id 1, "Sample pending expense") và một token theo dõi (Id 1). Dữ liệu này đi vào database khi chạy migration `InitialCreate`.
+Migration `InitialCreate` từng chèn một dự án (Id 1, "ttce-2026"), một giao dịch chờ duyệt (Id 1, "Sample pending expense") và một token theo dõi (`tk_7R2K9M`). Từ 1w36 model không còn `HasData`; migration `DemoSeed1w36` không xóa các dòng này khỏi database đã có (production có thể đã dùng chúng). Database mới tạo từ đầu vẫn nhận ba dòng đó khi chạy `InitialCreate`; khi `Seed:Demo` bật, `DbInitializer` xóa chúng nếu còn nguyên (dự án Id 1 là dự án duy nhất và giao dịch vẫn là "Sample pending expense") trước khi nạp demo.
 
 ### 2. `DbInitializer.SeedAsync` (mỗi lần khởi động)
 
 Gọi từ `Program.cs` trước khi nhận request, theo thứ tự:
 
 1. `Database.MigrateAsync()` áp dụng mọi migration còn thiếu.
-2. Tạo các role Identity `FinanceLead`, `Member`, `Admin`, `Sponsor` nếu chưa có.
-3. Tạo một tài khoản `FinanceLead` mặc định nếu chưa tồn tại. Email và mật khẩu khai báo trong `Data/DbInitializer.cs`; nên đổi mật khẩu sau lần chạy đầu tiên trên bất kỳ môi trường nào có người dùng thật.
-4. Nếu bảng `Projects` rỗng, thêm dự án "Trung thu cho em 2026". Trên database đã qua `InitialCreate` bước này không chạy vì dự án Id 1 đã có.
-5. `SeedWigoDemoAsync`, chỉ chạy khi chưa có hạng mục ngân sách nào ở bất kỳ dự án nào (`BudgetCategories` rỗng). Khi chạy, nó ghi đè dự án có Id nhỏ nhất thành dự án demo "Trung thu cho em 2026" (tên, thời gian, ngân sách, trạng thái, mô tả tác động), thêm bốn dự án khác ("Đông ấm vùng cao", "Sách cho em — đợt 3", "Tết yêu thương 2025", "Hè xanh — Đắk Lắk"), 8 nguồn tài trợ, 4 hạng mục cho dự án Trung thu và 7 giao dịch mẫu (dòng "Sample pending expense" được biến thành giao dịch mẫu đầu tiên).
+2. Tạo các role Identity `FinanceLead`, `Member`, `Admin`, `Sponsor`, `SuperAdmin` nếu chưa có.
+3. Tạo tài khoản `lead@wigo.vn` nếu chưa tồn tại, mật khẩu lấy từ cấu hình `Seed:LeadPassword` (thiếu thì không tạo).
+4. `EnsureSuperAdminAsync` (đảm bảo có một SuperAdmin) và `EnsureProjectOwnersAsync` (dự án chưa có chủ thì gán owner).
+5. Chỉ khi `Seed:Demo` = `true` VÀ database chưa có dự án nào: `DemoSeeder` (mục 3). Database đã có dự án thì bỏ qua, ghi log.
 
-Vì điều kiện ở bước 5 chỉ nhìn vào `BudgetCategories`, một database mới hoặc mới migrate trên môi trường thật cũng nhận dữ liệu demo này ngay lần khởi động đầu. Khi triển khai cho dữ liệu thật, hãy xóa hoặc thay dữ liệu demo sau lần chạy đầu, hoặc tạo dự án thật và hạng mục của nó trước khi ứng dụng khởi động lần đầu.
+### 3. `DemoSeeder` và lệnh `reset-demo` (1w36)
 
-### 3. `Data/Sql/seed-trung-thu-demo.sql` (chạy tay)
+Bộ demo gồm 4 dự án tiếng Việt ("Giáng sinh ấm áp 2026", "Đông ấm vùng cao", "Sách cho em — đợt 3", "Trung thu cho em 2026" đã đóng), khoảng 29 giao dịch đủ trạng thái, mỗi giao dịch có hóa đơn (+ món, + dòng điều chỉnh) và chứng từ chuyển khoản lấy từ ảnh tự vẽ trong `DemoAssets/` (49 ảnh PNG + 16 bản đã che JPG + `manifest.json`, sinh bằng `python tools/demo-seed/make_demo_assets.py`; số liệu khớp các kiểm tra 1w29). Cờ cảnh báo bất thường do `AnomalyRules` thật tạo ra (qua `CheckAndNotifyAsync` theo thứ tự thời gian). Ngoài ra: thành viên đủ 5 vai trò dự án + một người bị vô hiệu hóa, link mời `/Join/{token}` + một yêu cầu tham gia chờ duyệt, link nộp cho người ngoài `/g/demo-nop-ho-tro` + một giao dịch của người ngoài, hoàn tiền (đủ, một phần, chưa hoàn), nhà tài trợ gắn nguồn tiền, quyền lợi truyền thông có minh chứng, khoản góp đã xác nhận, câu hỏi (đã / chưa trả lời), chứng từ đã che cho cổng minh bạch (bật ở 3 dự án, token cố định `c0ffee00c0ffee00c0ffee00c0ffee01..04`), thông báo và nhật ký. Ngày tháng tính tương đối theo thời điểm nạp (khoảng 60-120 ngày gần nhất); ngày IN TRÊN ảnh cố định theo mốc 2026-12-19 nên nạp muộn thì lệch dần với ngày trong giao dịch.
+
+Ảnh được chép (chỉ file còn thiếu) từ `DemoAssets/` vào `wwwroot/uploads/demo/` mỗi lần nạp; đường dẫn trong database là `/uploads/demo/...` và chỉ mở được qua các action có kiểm quyền như mọi file tải lên.
+
+Tài khoản demo (cờ `IsDemo`, mật khẩu chung `Seed:DemoPassword`; thiếu cấu hình thì KHÔNG tạo tài khoản, dữ liệu vẫn nạp và `lead@wigo.vn` là owner): `chu.du-an@demo.wigo.vn` (chủ dự án), `nguoi.duyet@demo.wigo.vn` (người duyệt), `nguoi.xem@demo.wigo.vn` (người xem), `thanh.vien@demo.wigo.vn` / `0901000001` (thành viên nộp), `0901000002`, `0901000003` (bị vô hiệu hóa ở Giáng sinh ấm áp), `0901000004` (đang chờ duyệt tham gia), `tai.tro@demo.wigo.vn` (nhà tài trợ). Mỗi lần nạp đặt lại mật khẩu về `Seed:DemoPassword`, bỏ ép đổi mật khẩu và mở khóa. `lead@wigo.vn` (nếu có) cũng là owner cả 4 dự án.
+
+`dotnet run -- reset-demo` (xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#lệnh-reset-demo)) xóa MỌI dữ liệu nghiệp vụ rồi nạp lại bộ này. Bảng bị xóa: `Sponsor*`, `EvidenceRedactions`, `ExpenseRefunds`, `ExpenseInvoices`, `ExpenseTransfers`, `TrackingTokens`, `LeadNotifications`, `AuditLogs`, `ExpenseDrafts`, `ProjectJoinRequests`, `ProjectInvites`, `Expenses`, `ProjectSubmitLinks`, `ProjectMembers`, `BudgetCategories`, `FundingSources`, `Reports`, `Projects`, `DemoUsageCounters`. Giữ nguyên: bảng Identity (kể cả tài khoản demo cũ, được dùng lại), `AppSettings`, `OrganizationProfiles`, `OcrTest*`, đệm `OcrCacheEntries` / `DocumentChecks`. File trên đĩa không bị xóa.
+
+### 4. `Data/Sql/seed-trung-thu-demo.sql` (chạy tay)
 
 Script T-SQL độc lập, không được ứng dụng gọi. Nó dành cho việc nạp một bộ dữ liệu chi tiết hơn cho dự án "Trung thu cho em" trên database đã chạy xong migration `AddTraceAccessAlerts`:
 
@@ -442,6 +451,11 @@ Script T-SQL độc lập, không được ứng dụng gọi. Nó dành cho vi�
 - Chạy lại được: mọi dòng mẫu được đánh dấu `SubmitterIp = 'seed-demo'` (giao dịch) hoặc `IpAddress = 'seed-demo'` (nhật ký) và bị xóa trước khi chèn lại. Script không tạo token theo dõi và không tạo `LeadNotifications`.
 
 Lưu ý `.gitignore` có dòng `*.sql` nhưng file này đã được commit từ trước, nên nó vẫn được theo dõi. File `.sql` mới thêm vào sẽ bị bỏ qua nếu không dùng `git add -f`.
+## Giới hạn tài khoản demo (1w36)
+
+- `AspNetUsers.IsDemo` (bool): tài khoản thuộc bộ demo, chịu các giới hạn ở [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#tài-khoản-demo-1w36).
+- `DemoUsageCounters`: `Id`, `UserId` (450), `Date` (date, theo giờ Việt Nam), `AiCalls`, `Submissions`, `Files`, `Bytes` (bigint). Unique `(UserId, Date)`; mỗi tài khoản một dòng mỗi ngày, tăng bằng một câu `UPDATE ... WHERE đếm + n <= mức` nên hai request song song không cùng vượt mức. Nút "Đặt lại giới hạn" xóa dòng của hôm nay.
+
 ## Bộ thử OCR (chỉ Admin)
 
 - `OcrTestSamples`: `Id`, `Label` (100), `Kind` (20: `in`, `viet-tay`, `chuyen-khoan`), `ExpectedAmount` (decimal(18,0)), `ExpectedDiscount` (decimal(18,0), 0 = hóa đơn không giảm giá), `ExpectedSubtotal` (decimal(18,0), null = không chấm), `ExpectedAdjustmentsJson` (nvarchar(max), mảng `{ kind, amount }` có dấu; null = không chấm, `[]` = không có điều chỉnh), `ExpectedItemsJson` (nvarchar(max), mảng `{ quantity, lineTotal }`; chỉ bộ mẫu chuẩn có), `StandardKey` (100, khóa trong `answers.json`; null với mẫu thêm tay), `ExpectedDate` (date), `ExpectedMerchant` (200), `ExpectedInvoiceNumber` (100), `Note` (500), `StoredFileName` (100, tên ngẫu nhiên), `ContentType` (50), `CreatedAt` (UTC), `CreatedByUserId` (450). Các đáp án có thể null; ít nhất một đáp án khi tạo.

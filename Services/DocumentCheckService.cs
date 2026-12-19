@@ -9,6 +9,7 @@ using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.Processing;
 using Wigo.Data;
 using Wigo.Models;
+using Wigo.Services.Demo;
 
 namespace Wigo.Services;
 
@@ -20,7 +21,7 @@ public interface IDocumentCheckService
     /// <summary>
     /// Kiểm tra các file (ảnh: máy chủ tự thu nhỏ; PDF: dùng ảnh xem trước trang 1 do trình duyệt gửi, cùng chỉ số).
     /// Trả mảng cùng độ dài với <paramref name="files"/>; null = không kiểm được (tắt, thiếu khóa, lỗi, PDF không có ảnh xem trước).
-    /// Không bao giờ ném lỗi ra ngoài (trừ khi bị hủy).
+    /// Không bao giờ ném lỗi ra ngoài (trừ khi bị hủy hoặc tài khoản demo vượt giới hạn AI: <see cref="DemoLimitExceededException"/>).
     /// </summary>
     Task<DocumentCheckResult?[]> CheckBatchAsync(IReadOnlyList<IFormFile> files, IReadOnlyList<IFormFile?> previews, CancellationToken ct = default);
 
@@ -45,10 +46,12 @@ public class DocumentCheckService : IDocumentCheckService
     private readonly IOcrModelCatalog _catalog;
     private readonly IConfiguration _configuration;
     private readonly ILogger<DocumentCheckService> _logger;
+    private readonly IDemoLimitService _demo;
 
     public DocumentCheckService(WigoDbContext db, IHttpClientFactory httpClientFactory, IOcrModelCatalog catalog,
-        IConfiguration configuration, ILogger<DocumentCheckService> logger)
+        IConfiguration configuration, ILogger<DocumentCheckService> logger, IDemoLimitService demo)
     {
+        _demo = demo;
         _db = db;
         _httpClientFactory = httpClientFactory;
         _catalog = catalog;
@@ -134,6 +137,7 @@ public class DocumentCheckService : IDocumentCheckService
             // 3. Gọi API song song cho các file chưa có trong đệm; chỉ HTTP chạy song song, không dùng DbContext ở đây.
             if (misses.Count > 0)
             {
+                await _demo.RequireAsync(DemoMetric.Ai, misses.Count); // 1w36: tuần tự, trước phần chạy song song (DbContext không an toàn đa luồng)
                 var tasks = misses.Select(i => CallApiAsync(settings, payloads[i]!, mimes[i] ?? "image/jpeg", ct)).ToArray();
                 var outcomes = await Task.WhenAll(tasks);
                 // 4. Ghi đệm tuần tự, mỗi bản ghi một lần lưu; trùng khóa duy nhất thì bỏ qua.
@@ -150,6 +154,7 @@ public class DocumentCheckService : IDocumentCheckService
             return results;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (DemoLimitExceededException) { throw; }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Document check batch failed: model {Model}", settings.Model);

@@ -173,6 +173,8 @@ Controller đặt `[Authorize(Roles = "Admin,SuperAdmin")]`; quy tắc chi tiế
 | `SetLocked` | POST | `/Users/SetLocked` | Admin, SuperAdmin | `id`, `locked`: khóa hoặc mở khóa. |
 | `SetPassword` | POST | `/Users/SetPassword` | Admin, SuperAdmin | `id`, `password`: đặt mật khẩu tạm mới, `MustChangePassword = true`. |
 | `ChangeRole` | POST | `/Users/ChangeRole` | Admin, SuperAdmin | `id`, `role`: đổi role hệ thống. |
+| `DemoUnlock` | POST | `/Users/DemoUnlock` | SuperAdmin | `id` (trống = mọi tài khoản demo): gỡ khóa đăng nhập và xóa số lần sai (1w36). |
+| `DemoResetLimits` | POST | `/Users/DemoResetLimits` | SuperAdmin | `id` (trống = tất cả): xóa bộ đếm dùng hôm nay và bộ đếm theo phút của tài khoản demo (1w36). |
 
 ## OcrLabController
 

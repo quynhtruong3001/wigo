@@ -30,4 +30,12 @@
     <Content Include="OcrSamples\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- 1w36: ảnh chứng từ + manifest của bộ dữ liệu demo. Khi khởi động, app chép file còn thiếu sang wwwroot/uploads/demo
+       (lệnh reset-demo chạy từ máy local nên không chạm được ổ đĩa của host; host phải tự có file). -->
+  <ItemGroup>
+    <None Remove="DemoAssets\**" />
+    <Content Remove="DemoAssets\**" />
+    <Content Include="DemoAssets\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

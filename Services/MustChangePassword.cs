@@ -26,8 +26,10 @@ public class WigoClaimsPrincipalFactory : UserClaimsPrincipalFactory<User, Ident
     protected override async Task<ClaimsIdentity> GenerateClaimsAsync(User user)
     {
         var identity = await base.GenerateClaimsAsync(user);
-        if (user.MustChangePassword) identity.AddClaim(new Claim(MustChangePasswordClaim.Type, "1"));
-        if (user.LoginCount >= 2 && string.IsNullOrWhiteSpace(user.Email)) identity.AddClaim(new Claim(NeedsEmailClaim.Type, "1"));
+        if (user.MustChangePassword && !user.IsDemo) identity.AddClaim(new Claim(MustChangePasswordClaim.Type, "1"));
+        // 1w36: tài khoản demo không đổi / bổ sung email, SĐT được nên không bao giờ bị ép bổ sung email; claim demo bật các giới hạn ở server.
+        if (user.IsDemo) identity.AddClaim(new Claim(Wigo.Services.Demo.DemoUser.ClaimType, "1"));
+        else if (user.LoginCount >= 2 && string.IsNullOrWhiteSpace(user.Email)) identity.AddClaim(new Claim(NeedsEmailClaim.Type, "1"));
         return identity;
     }
 }

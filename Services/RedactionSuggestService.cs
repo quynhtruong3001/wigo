@@ -35,9 +35,11 @@ public class RedactionSuggestService : IRedactionSuggestService
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IOcrModelCatalog _catalog;
     private readonly ILogger<RedactionSuggestService> _logger;
+    private readonly Wigo.Services.Demo.IDemoLimitService _demo;
 
-    public RedactionSuggestService(IHttpClientFactory httpClientFactory, IOcrModelCatalog catalog, ILogger<RedactionSuggestService> logger)
+    public RedactionSuggestService(IHttpClientFactory httpClientFactory, IOcrModelCatalog catalog, ILogger<RedactionSuggestService> logger, Wigo.Services.Demo.IDemoLimitService demo)
     {
+        _demo = demo;
         _httpClientFactory = httpClientFactory;
         _catalog = catalog;
         _logger = logger;
@@ -56,6 +58,8 @@ public class RedactionSuggestService : IRedactionSuggestService
             new(false, message, new(), model?.DisplayName, null, null, null);
         if (model == null) return Fail("Chưa cấu hình model AI.");
         if (!model.Provider.HasKey) return Fail("Chưa cấu hình khóa AI nên không gợi ý được.");
+
+        await _demo.RequireAsync(Wigo.Services.Demo.DemoMetric.Ai); // 1w36: giới hạn lượt gọi AI của tài khoản demo
 
         int? inputTokens = null;
         int? outputTokens = null;

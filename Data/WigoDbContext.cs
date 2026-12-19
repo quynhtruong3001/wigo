@@ -42,6 +42,7 @@ public class WigoDbContext : IdentityDbContext<User>
     public DbSet<SponsorBenefit> SponsorBenefits { get; set; } = null!;
     public DbSet<SponsorContribution> SponsorContributions { get; set; } = null!;
     public DbSet<SponsorQuestion> SponsorQuestions { get; set; } = null!;
+    public DbSet<DemoUsageCounter> DemoUsageCounters { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -196,43 +197,8 @@ public class WigoDbContext : IdentityDbContext<User>
         modelBuilder.Entity<SponsorQuestion>().HasIndex(q => new { q.ProjectId, q.AnsweredAt });
         modelBuilder.Entity<LeadNotification>().HasIndex(n => n.TargetUserId);
 
-        SeedData(modelBuilder);
-    }
 
-    private void SeedData(ModelBuilder modelBuilder)
-    {
-        var now = new DateTime(2026, 11, 4, 12, 0, 0, DateTimeKind.Utc);
-
-        modelBuilder.Entity<Project>().HasData(new Project
-        {
-            Id = 1,
-            Name = "ttce-2026 – Trung thu cho em 2026",
-            Budget = 50000000,
-            Status = ProjectStatus.Active,
-            CreatedDate = now,
-            CreatedByUserId = null
-        });
-
-        modelBuilder.Entity<Expense>().HasData(new Expense
-        {
-            Id = 1,
-            ProjectId = 1,
-            Amount = 125000,
-            Currency = "VNĐ",
-            Description = "Sample pending expense",
-            Status = ExpenseStatus.Pending,
-            CreatedDate = now,
-            CreatedByUserId = null
-        });
-
-        modelBuilder.Entity<TrackingToken>().HasData(new TrackingToken
-        {
-            Id = 1,
-            Token = "tk_7R2K9M",
-            UserId = null,
-            ExpenseId = 1,
-            ExpiresAt = now.AddDays(1),
-            UsedAt = null
-        });
+        // 1w36: bộ đếm sử dụng theo ngày của tài khoản demo (Demo:Limits:*), mỗi (người dùng, ngày) một dòng.
+        modelBuilder.Entity<DemoUsageCounter>().HasIndex(c => new { c.UserId, c.Date }).IsUnique();
     }
 }

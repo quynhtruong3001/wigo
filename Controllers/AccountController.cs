@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Wigo.Helpers;
 using Wigo.Models;
+using Wigo.Services.Demo;
 using Wigo.Services;
 using Wigo.ViewModels;
 using System.Security.Claims;
@@ -47,7 +48,7 @@ public class AccountController : Controller
         var account = await _userManager.FindByEmailAsync(model.Email.Trim());
         var result = account == null
             ? Microsoft.AspNetCore.Identity.SignInResult.Failed
-            : await _signInManager.PasswordSignInAsync(account, model.Password, model.RememberMe, lockoutOnFailure: false);
+            : await _signInManager.PasswordSignInAsync(account, model.Password, model.RememberMe, lockoutOnFailure: account.IsDemo); // 1w36: chỉ tài khoản demo bị khóa khi sai mật khẩu
 
         if (result.Succeeded)
         {
@@ -70,6 +71,7 @@ public class AccountController : Controller
         }
         else if (result.IsLockedOut)
         {
+            if (account != null) await ShortenDemoLockoutAsync(account);
             ModelState.AddModelError(string.Empty, "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên để được mở khóa.");
         }
         else
@@ -79,6 +81,14 @@ public class AccountController : Controller
 
         ViewData["ReturnUrl"] = returnUrl;
         return View(model);
+    }
+
+    /// <summary>1w36: tài khoản demo chỉ bị khóa ngắn (tối đa Demo:LockoutMinutes, mặc định 5 phút) thay vì thời gian khóa mặc định. Không kéo dài khóa đang có.</summary>
+    private async Task ShortenDemoLockoutAsync(User user)
+    {
+        if (!user.IsDemo) return;
+        var limit = DateTimeOffset.UtcNow.AddMinutes(DemoLimitSettings.From(HttpContext.RequestServices.GetRequiredService<IConfiguration>()).LockoutMinutes);
+        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > limit) await _userManager.SetLockoutEndDateAsync(user, limit);
     }
 
     [Route("Account/Logout")]
@@ -158,11 +168,13 @@ public class AccountController : Controller
 
     [HttpGet]
     [Authorize]
+    [DenyDemo]
     public IActionResult ChangePassword() => View(new ChangePasswordViewModel());
 
     [HttpPost]
     [Authorize]
     [ValidateAntiForgeryToken]
+    [DenyDemo]
     public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
     {
         if (!ModelState.IsValid) return View(model);
@@ -308,8 +320,9 @@ public class AccountController : Controller
             }
             var check = await _signInManager.CheckPasswordSignInAsync(user, model.Password, lockoutOnFailure: true);
             if (check.Succeeded) return await CompleteMemberSignInAsync(user, phone != null, model.ReturnUrl);
+            if (check.IsLockedOut) await ShortenDemoLockoutAsync(user);
             ModelState.AddModelError(string.Empty, check.IsLockedOut
-                ? "Bạn đã nhập sai mật khẩu quá nhiều lần, tài khoản tạm khóa 5 phút."
+                ? $"Bạn đã nhập sai mật khẩu quá nhiều lần, tài khoản tạm khóa {(user.IsDemo ? DemoLimitSettings.From(HttpContext.RequestServices.GetRequiredService<IConfiguration>()).LockoutMinutes : 5)} phút."
                 : "Mật khẩu không chính xác.");
             return MemberStep(model, MemberLoginViewModel.StepLogin);
         }
@@ -414,6 +427,7 @@ public class AccountController : Controller
 
     [HttpGet]
     [Authorize]
+    [DenyDemo]
     public async Task<IActionResult> AddEmail()
     {
         var user = await _userManager.GetUserAsync(User);
@@ -425,6 +439,7 @@ public class AccountController : Controller
     [HttpPost]
     [Authorize]
     [ValidateAntiForgeryToken]
+    [DenyDemo]
     public async Task<IActionResult> AddEmail(AddEmailViewModel model)
     {
         var user = await _userManager.GetUserAsync(User);

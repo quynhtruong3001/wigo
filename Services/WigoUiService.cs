@@ -58,6 +58,8 @@ public interface IWigoUiService
     Task SaveBrandingAsync(WigoBranding input, IFormFile? logo, IFormFile? stamp);
     Task<WigoSponsorReportVm?> GetSponsorReportAsync(int projectId, int sourceId, bool? watermark);
     Task LogAsync(int? projectId, int? expenseId, string action, string? detail);
+    /// <summary>Chạy luật cảnh báo trên một giao dịch đã lưu: ghi cờ rủi ro (<c>Expense.Risk</c>) và tạo thông báo cho người duyệt. Dùng sau khi nộp và khi seed dữ liệu demo (1w36).</summary>
+    Task CheckAndNotifyAsync(int expenseId, string kind);
     /// <summary>Tên và mã tài khoản của người đang thao tác (theo phiên đăng nhập hiện tại).</summary>
     Task<(string Name, string? UserId)> GetActorInfoAsync();
     Task<List<WigoAuditEntry>> GetHistoryAsync(int projectId, int take = 50);
@@ -1162,7 +1164,7 @@ public class WigoUiService : IWigoUiService
     // ------------------------------------------------------------------ rule-based alerts → lead notifications
 
     /// <summary>Runs <see cref="AnomalyRules"/> on a new or resubmitted transaction and notifies the project's leads.</summary>
-    private async Task CheckAndNotifyAsync(int expenseId, string kind)
+    public async Task CheckAndNotifyAsync(int expenseId, string kind)
     {
         var page = await GetExpenseAsync(expenseId);
         if (page == null) return;

@@ -7,6 +7,7 @@ using Wigo.Helpers;
 using Wigo.Models;
 using Wigo.Models.Enums;
 using Wigo.Services;
+using Wigo.Services.Demo;
 using Wigo.ViewModels;
 
 namespace Wigo.Controllers;
@@ -23,13 +24,15 @@ public class ExpensesController : Controller
     private readonly IOcrModelCatalog _ocrCatalog;
     private readonly IProjectInviteService _invites;
     private readonly IDocumentCheckService _docCheck;
+    private readonly IDemoLimitService _demoLimits;
 
     /// <summary>Giới hạn request quét OCR (tổng) và từng file; ảnh đã được trình duyệt thu nhỏ nên thường chỉ vài trăm KB mỗi ảnh.</summary>
     public const int MaxOcrRequestBytes = 40_000_000;
     public const long MaxOcrFileBytes = 10 * 1024 * 1024;
 
-    public ExpensesController(IExpenseService expenseService, ICachedOcrService ocr, IExpenseDraftService drafts, IWigoUiService ui, UserManager<User> userManager, IProjectAccessService access, IOcrModelCatalog ocrCatalog, IProjectInviteService invites, IDocumentCheckService docCheck)
+    public ExpensesController(IExpenseService expenseService, ICachedOcrService ocr, IExpenseDraftService drafts, IWigoUiService ui, UserManager<User> userManager, IProjectAccessService access, IOcrModelCatalog ocrCatalog, IProjectInviteService invites, IDocumentCheckService docCheck, IDemoLimitService demoLimits)
     {
+        _demoLimits = demoLimits;
         _docCheck = docCheck;
         _invites = invites;
         _ocrCatalog = ocrCatalog;
@@ -293,6 +296,7 @@ public class ExpensesController : Controller
             this.Toast("Bạn chưa thuộc dự án này", "Liên hệ Trưởng dự án để được thêm vào dự án trước khi nộp chứng từ.", "warning");
             return RedirectToAction(nameof(Create));
         }
+        await _demoLimits.RequireAsync(DemoMetric.Submission); // 1w36: tài khoản demo nộp tối đa Demo:Limits:SubmissionsPerDay giao dịch mỗi ngày (vượt mức: HTTP 429)
         var (success, error, expenseId) = await _ui.SubmitAsync(input, UserId());
         if (!success)
         {

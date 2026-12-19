@@ -262,6 +262,42 @@ namespace Wigo.Migrations
                     b.ToTable("BudgetCategories");
                 });
 
+            modelBuilder.Entity("Wigo.Models.DemoUsageCounter", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AiCalls")
+                        .HasColumnType("int");
+
+                    b.Property<long>("Bytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Files")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Submissions")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("DemoUsageCounters");
+                });
+
             modelBuilder.Entity("Wigo.Models.DocumentCheck", b =>
                 {
                     b.Property<int>("Id")
@@ -531,22 +567,6 @@ namespace Wigo.Migrations
                     b.HasIndex("SubmitLinkId", "SubmitterPhone");
 
                     b.ToTable("Expenses");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Amount = 125000m,
-                            CreatedDate = new DateTime(2026, 11, 4, 12, 0, 0, 0, DateTimeKind.Utc),
-                            Currency = "VNĐ",
-                            Description = "Sample pending expense",
-                            DocumentType = "Hóa đơn / biên nhận",
-                            IsPublic = false,
-                            NeedsRefund = false,
-                            NoEvidence = false,
-                            ProjectId = 1,
-                            Status = 1
-                        });
                 });
 
             modelBuilder.Entity("Wigo.Models.ExpenseDraft", b =>
@@ -1280,21 +1300,6 @@ namespace Wigo.Migrations
                         .HasFilter("[PublicToken] IS NOT NULL");
 
                     b.ToTable("Projects");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            ApprovalThreshold = 5000000m,
-                            Budget = 50000000m,
-                            CreatedDate = new DateTime(2026, 11, 4, 12, 0, 0, 0, DateTimeKind.Utc),
-                            IsArchived = false,
-                            Name = "ttce-2026 – Trung thu cho em 2026",
-                            Organization = "Nhóm Nắng Ấm",
-                            PublicEnabled = false,
-                            Status = 1,
-                            SubmissionsOpen = true
-                        });
                 });
 
             modelBuilder.Entity("Wigo.Models.ProjectInvite", b =>
@@ -1834,15 +1839,6 @@ namespace Wigo.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("TrackingTokens");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            ExpenseId = 1,
-                            ExpiresAt = new DateTime(2026, 11, 5, 12, 0, 0, 0, DateTimeKind.Utc),
-                            Token = "tk_7R2K9M"
-                        });
                 });
 
             modelBuilder.Entity("Wigo.Models.User", b =>
@@ -1868,6 +1864,9 @@ namespace Wigo.Migrations
                     b.Property<string>("FullName")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsDemo")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("bit");

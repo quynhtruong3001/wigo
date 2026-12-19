@@ -1,0 +1,1668 @@
+{
+ "anchor": "2026-12-19",
+ "assets": [
+  {
+   "key": "nha-sach-fahasa",
+   "kind": "invoice",
+   "file": "d4c4797af1d7b6e9ef6510f54546715c50a18839fb6128da9e7cda83e1afc802_nha-sach-fahasa.png",
+   "fileName": "nha-sach-fahasa.png",
+   "sha256": "d4c4797af1d7b6e9ef6510f54546715c50a18839fb6128da9e7cda83e1afc802",
+   "vendor": "Nhà sách FAHASA",
+   "invoiceNumber": "HD-028491",
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 4,
+   "time": "18:42",
+   "printedDate": "2026-12-15",
+   "items": [
+    {
+     "name": "Tập vẽ A4",
+     "quantity": 40,
+     "unitPrice": 18000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 720000
+    },
+    {
+     "name": "Bút màu 12 cây",
+     "quantity": 20,
+     "unitPrice": 26500,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 530000
+    }
+   ],
+   "adjustments": [],
+   "subtotal": 1250000,
+   "itemsSubtotal": 1250000,
+   "total": 1250000,
+   "redacted": null
+  },
+  {
+   "key": "xe-minh-tam",
+   "kind": "invoice",
+   "file": "5641fdcfb3d227ff31d6396bbb154c9e17b22194f1438bf06798bf7b0b99d294_xe-minh-tam.png",
+   "fileName": "xe-minh-tam.png",
+   "sha256": "5641fdcfb3d227ff31d6396bbb154c9e17b22194f1438bf06798bf7b0b99d294",
+   "vendor": "Nhà xe Minh Tâm",
+   "invoiceNumber": "PX-8821",
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 22,
+   "time": null,
+   "printedDate": "2026-11-27",
+   "items": [],
+   "adjustments": [],
+   "subtotal": 2800000,
+   "itemsSubtotal": 2800000,
+   "total": 2800000,
+   "redacted": {
+    "file": "che_xe-minh-tam.jpg",
+    "boxes": [
+     [
+      223,
+      173,
+      252,
+      31
+     ]
+    ]
+   }
+  },
+  {
+   "key": "xe-minh-tam-chup-lai",
+   "kind": "invoice",
+   "file": "5b2925d3276d14e24fb05f5a887636a473519cf8f6394da3342dd617b8856f82_xe-minh-tam-chup-lai.png",
+   "fileName": "xe-minh-tam-chup-lai.png",
+   "sha256": "5b2925d3276d14e24fb05f5a887636a473519cf8f6394da3342dd617b8856f82",
+   "vendor": "Nhà xe Minh Tâm",
+   "invoiceNumber": "PX-8821",
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 22,
+   "time": null,
+   "printedDate": "2026-11-27",
+   "items": [],
+   "adjustments": [],
+   "subtotal": 2800000,
+   "itemsSubtotal": 2800000,
+   "total": 2800000,
+   "redacted": null
+  },
+  {
+   "key": "banh-kem-hy-lam-mon",
+   "kind": "invoice",
+   "file": "e595c47ea503258b54f6e193d0ffb3e409c8d688d09a0149fd16a2ca29f95775_banh-kem-hy-lam-mon.png",
+   "fileName": "banh-kem-hy-lam-mon.png",
+   "sha256": "e595c47ea503258b54f6e193d0ffb3e409c8d688d09a0149fd16a2ca29f95775",
+   "vendor": "Tiệm bánh Hỷ Lâm Môn",
+   "invoiceNumber": "HLM-2408",
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 5,
+   "time": "08:45",
+   "printedDate": "2026-12-14",
+   "items": [
+    {
+     "name": "Bánh kem mini thiếu nhi",
+     "quantity": 120,
+     "unitPrice": 39000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 4680000
+    }
+   ],
+   "adjustments": [],
+   "subtotal": 4680000,
+   "itemsSubtotal": 4680000,
+   "total": 4680000,
+   "redacted": null
+  },
+  {
+   "key": "loa-am-thanh-mo",
+   "kind": "invoice",
+   "file": "d304f05b5574be200ec84d212a1563a71ecde43e1d5e0e183790c1a49b1b2bc4_loa-am-thanh-mo.png",
+   "fileName": "loa-am-thanh-mo.png",
+   "sha256": "d304f05b5574be200ec84d212a1563a71ecde43e1d5e0e183790c1a49b1b2bc4",
+   "vendor": "Âm thanh Thành Công",
+   "invoiceNumber": null,
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 10,
+   "time": "20:05",
+   "printedDate": "2026-12-09",
+   "items": [
+    {
+     "name": "Thuê loa kéo",
+     "quantity": 2,
+     "unitPrice": 300000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 600000
+    },
+    {
+     "name": "Micro không dây",
+     "quantity": 2,
+     "unitPrice": 100000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 200000
+    }
+   ],
+   "adjustments": [],
+   "subtotal": 800000,
+   "itemsSubtotal": 800000,
+   "total": 800000,
+   "redacted": null
+  },
+  {
+   "key": "in-poster",
+   "kind": "invoice",
+   "file": "312952a57d29f099ff4691330175cf4970bb6893cfe587e2e7aef9941f7c07d4_in-poster.png",
+   "fileName": "in-poster.png",
+   "sha256": "312952a57d29f099ff4691330175cf4970bb6893cfe587e2e7aef9941f7c07d4",
+   "vendor": "In Nhanh 24h",
+   "invoiceNumber": "IN-261205",
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 14,
+   "time": "14:21",
+   "printedDate": "2026-12-05",
+   "items": [
+    {
+     "name": "Poster A2",
+     "quantity": 30,
+     "unitPrice": 15000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 450000
+    }
+   ],
+   "adjustments": [],
+   "subtotal": 450000,
+   "itemsSubtotal": 450000,
+   "total": 450000,
+   "redacted": null
+  },
+  {
+   "key": "shopee-den-long",
+   "kind": "invoice",
+   "file": "61e98fb03001b06f6fa50581a0fadcfaf2f63716c77d5011261bfe8fe5463d0d_shopee-den-long.png",
+   "fileName": "shopee-den-long.png",
+   "sha256": "61e98fb03001b06f6fa50581a0fadcfaf2f63716c77d5011261bfe8fe5463d0d",
+   "vendor": "Cửa hàng Đèn Lồng Hội An (Shopee)",
+   "invoiceNumber": null,
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 6,
+   "time": "19:42",
+   "printedDate": "2026-12-13",
+   "items": [
+    {
+     "name": "Đèn lồng ngôi sao",
+     "quantity": 20,
+     "unitPrice": 32000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 640000
+    },
+    {
+     "name": "Dây đèn LED 10m",
+     "quantity": 5,
+     "unitPrice": 58000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 290000
+    },
+    {
+     "name": "Set bóng bay",
+     "quantity": 10,
+     "unitPrice": 25000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 250000
+    }
+   ],
+   "adjustments": [
+    {
+     "kind": "discount",
+     "label": "Voucher của Shop",
+     "amount": -50000,
+     "rate": null,
+     "included": null
+    },
+    {
+     "kind": "discount",
+     "label": "Voucher Shopee",
+     "amount": -40000,
+     "rate": null,
+     "included": null
+    },
+    {
+     "kind": "fee",
+     "label": "Phí vận chuyển",
+     "amount": 32500,
+     "rate": null,
+     "included": null
+    },
+    {
+     "kind": "discount",
+     "label": "Voucher Freeship",
+     "amount": -25000,
+     "rate": null,
+     "included": null
+    }
+   ],
+   "subtotal": 1180000,
+   "itemsSubtotal": 1180000,
+   "total": 1097500,
+   "redacted": null
+  },
+  {
+   "key": "lien-hoan-sen-vang",
+   "kind": "invoice",
+   "file": "b45dd07c59747a91cbe341158de13340030ede8ac2edbc654629371e2556d642_lien-hoan-sen-vang.png",
+   "fileName": "lien-hoan-sen-vang.png",
+   "sha256": "b45dd07c59747a91cbe341158de13340030ede8ac2edbc654629371e2556d642",
+   "vendor": "Nhà hàng Sen Vàng",
+   "invoiceNumber": "0000123",
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 12,
+   "time": "20:15",
+   "printedDate": "2026-12-07",
+   "items": [
+    {
+     "name": "Lẩu thái",
+     "quantity": 2,
+     "unitPrice": 320000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 640000
+    },
+    {
+     "name": "Gỏi cuốn tôm thịt",
+     "quantity": 3,
+     "unitPrice": 60000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 180000
+    },
+    {
+     "name": "Cơm chiên hải sản",
+     "quantity": 4,
+     "unitPrice": 55000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 220000
+    },
+    {
+     "name": "Nước ngọt",
+     "quantity": 8,
+     "unitPrice": 20000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 160000
+    }
+   ],
+   "adjustments": [
+    {
+     "kind": "fee",
+     "label": "Phí dịch vụ 5%",
+     "amount": 60000,
+     "rate": 5,
+     "included": null
+    },
+    {
+     "kind": "tax",
+     "label": "VAT 8%",
+     "amount": 100800,
+     "rate": 8,
+     "included": false
+    }
+   ],
+   "subtotal": 1200000,
+   "itemsSubtotal": 1200000,
+   "total": 1360800,
+   "redacted": null
+  },
+  {
+   "key": "qua-diem-truong-gtgt",
+   "kind": "invoice",
+   "file": "e1bb1a32349f823c3c77f9ce4f23e95b8ffec01eaf79ba4d9c5ad870e6aeff4f_qua-diem-truong-gtgt.png",
+   "fileName": "qua-diem-truong-gtgt.png",
+   "sha256": "e1bb1a32349f823c3c77f9ce4f23e95b8ffec01eaf79ba4d9c5ad870e6aeff4f",
+   "vendor": "Công ty TNHH Thương mại Hòa Phát Đạt",
+   "invoiceNumber": "0004587",
+   "taxCode": "0312345678",
+   "symbol": "1C26TAA",
+   "daysAgo": 16,
+   "time": null,
+   "printedDate": "2026-12-03",
+   "items": [
+    {
+     "name": "Gạo ST25 túi 5kg",
+     "quantity": 2,
+     "unitPrice": 165000,
+     "discounts": [],
+     "vatRate": 8,
+     "lineTotal": 330000
+    },
+    {
+     "name": "Dầu ăn 1 lít",
+     "quantity": 3,
+     "unitPrice": 58000,
+     "discounts": [],
+     "vatRate": 8,
+     "lineTotal": 174000
+    },
+    {
+     "name": "Nồi cơm điện 1.8L",
+     "quantity": 1,
+     "unitPrice": 850000,
+     "discounts": [],
+     "vatRate": 10,
+     "lineTotal": 850000
+    },
+    {
+     "name": "Ổ cắm điện 4 lỗ",
+     "quantity": 2,
+     "unitPrice": 120000,
+     "discounts": [],
+     "vatRate": 10,
+     "lineTotal": 240000
+    }
+   ],
+   "adjustments": [
+    {
+     "kind": "tax",
+     "label": "Thuế GTGT 8%",
+     "amount": 40320,
+     "rate": 8,
+     "included": false
+    },
+    {
+     "kind": "tax",
+     "label": "Thuế GTGT 10%",
+     "amount": 109000,
+     "rate": 10,
+     "included": false
+    }
+   ],
+   "subtotal": 1594000,
+   "itemsSubtotal": 1594000,
+   "total": 1743320,
+   "redacted": {
+    "file": "che_qua-diem-truong-gtgt.jpg",
+    "boxes": [
+     [
+      280,
+      196,
+      278,
+      30
+     ]
+    ]
+   }
+  },
+  {
+   "key": "sieu-thi-coop-smart",
+   "kind": "invoice",
+   "file": "cda6a78b576689bc8f66c16d11f6b2d817275753026a1079c3dd6e588f2e1b1c_sieu-thi-coop-smart.png",
+   "fileName": "sieu-thi-coop-smart.png",
+   "sha256": "cda6a78b576689bc8f66c16d11f6b2d817275753026a1079c3dd6e588f2e1b1c",
+   "vendor": "Siêu thị Co.op Smart",
+   "invoiceNumber": "0098231",
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 9,
+   "time": "18:20",
+   "printedDate": "2026-12-10",
+   "items": [
+    {
+     "name": "Trứng gà vỉ 10 quả",
+     "quantity": 2,
+     "unitPrice": 34000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 68000
+    },
+    {
+     "name": "Rau muống bó",
+     "quantity": 3,
+     "unitPrice": 12000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 36000
+    },
+    {
+     "name": "Nước mắm Nam Ngư",
+     "quantity": 1,
+     "unitPrice": 48300,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 48300
+    }
+   ],
+   "adjustments": [
+    {
+     "kind": "tax",
+     "label": "VAT 8% (đã gồm trong giá)",
+     "amount": 11281,
+     "rate": 8,
+     "included": true
+    },
+    {
+     "kind": "other",
+     "label": "Làm tròn",
+     "amount": -300,
+     "rate": null,
+     "included": null
+    }
+   ],
+   "subtotal": 152300,
+   "itemsSubtotal": 152300,
+   "total": 152000,
+   "redacted": null
+  },
+  {
+   "key": "nuoc-banh-viet-tay",
+   "kind": "invoice",
+   "file": "469b26273209267a5cf7fd6a9f314ebd5d6bfad2b901f624630baddd01e1a0b1_nuoc-banh-viet-tay.png",
+   "fileName": "nuoc-banh-viet-tay.png",
+   "sha256": "469b26273209267a5cf7fd6a9f314ebd5d6bfad2b901f624630baddd01e1a0b1",
+   "vendor": "Quán Bà Tư",
+   "invoiceNumber": null,
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 1,
+   "time": null,
+   "printedDate": "2026-12-18",
+   "items": [
+    {
+     "name": "Nước suối chai",
+     "quantity": 10,
+     "unitPrice": 8000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 80000
+    },
+    {
+     "name": "Bánh mì",
+     "quantity": 10,
+     "unitPrice": 15000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 150000
+    }
+   ],
+   "adjustments": [],
+   "subtotal": null,
+   "itemsSubtotal": 230000,
+   "total": 230000,
+   "redacted": null
+  },
+  {
+   "key": "san-khau-anh-sang",
+   "kind": "invoice",
+   "file": "0510e514e3d1f2de5886c186730d229bc4970e68fe8c9962ce9508384e613f93_san-khau-anh-sang.png",
+   "fileName": "san-khau-anh-sang.png",
+   "sha256": "0510e514e3d1f2de5886c186730d229bc4970e68fe8c9962ce9508384e613f93",
+   "vendor": "Công ty Sự kiện Ánh Sáng",
+   "invoiceNumber": "PT-0442",
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 8,
+   "time": null,
+   "printedDate": "2026-12-11",
+   "items": [],
+   "adjustments": [],
+   "subtotal": 3500000,
+   "itemsSubtotal": 3500000,
+   "total": 3500000,
+   "redacted": null
+  },
+  {
+   "key": "quang-cao-fanpage",
+   "kind": "invoice",
+   "file": "974006afd8cc270634bb869b3744594b034b3aca426b6ad523dd1c540988291c_quang-cao-fanpage.png",
+   "fileName": "quang-cao-fanpage.png",
+   "sha256": "974006afd8cc270634bb869b3744594b034b3aca426b6ad523dd1c540988291c",
+   "vendor": "Công ty TNHH Truyền thông Số Việt",
+   "invoiceNumber": "QC-3391",
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 20,
+   "time": null,
+   "printedDate": "2026-11-29",
+   "items": [],
+   "adjustments": [],
+   "subtotal": 6500000,
+   "itemsSubtotal": 6500000,
+   "total": 6500000,
+   "redacted": null
+  },
+  {
+   "key": "in-banner-san-khau",
+   "kind": "invoice",
+   "file": "f43386da092c702a15dd938a2d82d9141e0956650f7b07ebdc8ae5b0c01c104f_in-banner-san-khau.png",
+   "fileName": "in-banner-san-khau.png",
+   "sha256": "f43386da092c702a15dd938a2d82d9141e0956650f7b07ebdc8ae5b0c01c104f",
+   "vendor": "In Nhanh 24h",
+   "invoiceNumber": "IN-261216",
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 3,
+   "time": "10:30",
+   "printedDate": "2026-12-16",
+   "items": [
+    {
+     "name": "Banner sân khấu 4x2m",
+     "quantity": 1,
+     "unitPrice": 900000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 900000
+    },
+    {
+     "name": "Backdrop chụp ảnh",
+     "quantity": 1,
+     "unitPrice": 300000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 300000
+    }
+   ],
+   "adjustments": [],
+   "subtotal": 1200000,
+   "itemsSubtotal": 1200000,
+   "total": 1200000,
+   "redacted": null
+  },
+  {
+   "key": "ao-am-tre-em",
+   "kind": "invoice",
+   "file": "2d8320d5a4cb38e4b2f1d7c42054ff99e6536f2c8ec82f76489d09028eedcd00_ao-am-tre-em.png",
+   "fileName": "ao-am-tre-em.png",
+   "sha256": "2d8320d5a4cb38e4b2f1d7c42054ff99e6536f2c8ec82f76489d09028eedcd00",
+   "vendor": "Công ty CP May Thời Trang Ấm",
+   "invoiceNumber": "0001207",
+   "taxCode": "0301234567",
+   "symbol": "1C26TMA",
+   "daysAgo": 35,
+   "time": null,
+   "printedDate": "2026-11-14",
+   "items": [
+    {
+     "name": "Áo khoác lông cừu trẻ em",
+     "quantity": 100,
+     "unitPrice": 180000,
+     "discounts": [],
+     "vatRate": 8,
+     "lineTotal": 18000000
+    }
+   ],
+   "adjustments": [
+    {
+     "kind": "tax",
+     "label": "Thuế GTGT 8%",
+     "amount": 1440000,
+     "rate": 8,
+     "included": false
+    }
+   ],
+   "subtotal": 18000000,
+   "itemsSubtotal": 18000000,
+   "total": 19440000,
+   "redacted": null
+  },
+  {
+   "key": "chan-len",
+   "kind": "invoice",
+   "file": "af5b48a8b97bfc7c92c31f9af5087815777974d22389e773df153c844f4b497a_chan-len.png",
+   "fileName": "chan-len.png",
+   "sha256": "af5b48a8b97bfc7c92c31f9af5087815777974d22389e773df153c844f4b497a",
+   "vendor": "Công ty TNHH Chăn Gối Bình Minh",
+   "invoiceNumber": "0000561",
+   "taxCode": "0309876543",
+   "symbol": "1C26TCB",
+   "daysAgo": 33,
+   "time": null,
+   "printedDate": "2026-11-16",
+   "items": [
+    {
+     "name": "Chăn len người lớn",
+     "quantity": 60,
+     "unitPrice": 150000,
+     "discounts": [],
+     "vatRate": 8,
+     "lineTotal": 9000000
+    }
+   ],
+   "adjustments": [
+    {
+     "kind": "tax",
+     "label": "Thuế GTGT 8%",
+     "amount": 720000,
+     "rate": 8,
+     "included": false
+    }
+   ],
+   "subtotal": 9000000,
+   "itemsSubtotal": 9000000,
+   "total": 9720000,
+   "redacted": null
+  },
+  {
+   "key": "xe-tai-hoang-phat",
+   "kind": "invoice",
+   "file": "abd327ed9e1fa58f7c3bd9d815955651a8c5daffadeb6bf39dfedc4f9766b25e_xe-tai-hoang-phat.png",
+   "fileName": "xe-tai-hoang-phat.png",
+   "sha256": "abd327ed9e1fa58f7c3bd9d815955651a8c5daffadeb6bf39dfedc4f9766b25e",
+   "vendor": "Vận tải Hoàng Phát",
+   "invoiceNumber": "VT-1184",
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 28,
+   "time": null,
+   "printedDate": "2026-11-21",
+   "items": [],
+   "adjustments": [],
+   "subtotal": 4500000,
+   "itemsSubtotal": 4500000,
+   "total": 4500000,
+   "redacted": null
+  },
+  {
+   "key": "gao-mi-phu-gia",
+   "kind": "invoice",
+   "file": "913e156e711302c8ecf6a816f961426d6277e9b9df0e3e0e86ef8c711252ebff_gao-mi-phu-gia.png",
+   "fileName": "gao-mi-phu-gia.png",
+   "sha256": "913e156e711302c8ecf6a816f961426d6277e9b9df0e3e0e86ef8c711252ebff",
+   "vendor": "Đại lý Lương thực Phú Gia",
+   "invoiceNumber": "PG-0932",
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 3,
+   "time": "15:10",
+   "printedDate": "2026-12-16",
+   "items": [
+    {
+     "name": "Gạo thơm bao 10kg",
+     "quantity": 40,
+     "unitPrice": 190000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 7600000
+    },
+    {
+     "name": "Mì gói thùng 30 gói",
+     "quantity": 20,
+     "unitPrice": 110000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 2200000
+    }
+   ],
+   "adjustments": [
+    {
+     "kind": "discount",
+     "label": "Chiết khấu mua sỉ",
+     "amount": -300000,
+     "rate": null,
+     "included": null
+    }
+   ],
+   "subtotal": 9800000,
+   "itemsSubtotal": 9800000,
+   "total": 9500000,
+   "redacted": null
+  },
+  {
+   "key": "com-ga-hai-nam",
+   "kind": "invoice",
+   "file": "b3f16d4bfd120b9e21396552d0904a7254d22b1f5b194a17b253528d7c38df23_com-ga-hai-nam.png",
+   "fileName": "com-ga-hai-nam.png",
+   "sha256": "b3f16d4bfd120b9e21396552d0904a7254d22b1f5b194a17b253528d7c38df23",
+   "vendor": "Cơm Gà Hải Nam (qua ứng dụng giao đồ ăn)",
+   "invoiceNumber": null,
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 2,
+   "time": "12:08",
+   "printedDate": "2026-12-17",
+   "items": [
+    {
+     "name": "Cơm gà xối mỡ",
+     "quantity": 2,
+     "unitPrice": 55000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 110000
+    },
+    {
+     "name": "Trà sữa trân châu",
+     "quantity": 1,
+     "unitPrice": 42000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 42000
+    }
+   ],
+   "adjustments": [
+    {
+     "kind": "fee",
+     "label": "Phí giao hàng",
+     "amount": 15000,
+     "rate": null,
+     "included": null
+    },
+    {
+     "kind": "fee",
+     "label": "Phí đóng gói",
+     "amount": 3000,
+     "rate": null,
+     "included": null
+    },
+    {
+     "kind": "discount",
+     "label": "Mã giảm giá GIAM30K",
+     "amount": -30000,
+     "rate": null,
+     "included": null
+    }
+   ],
+   "subtotal": 152000,
+   "itemsSubtotal": 152000,
+   "total": 140000,
+   "redacted": null
+  },
+  {
+   "key": "in-banner-to-roi",
+   "kind": "invoice",
+   "file": "8fc66dd6d9e1d575e35c59d6031989dc3e94930b5f706511d64c8f1b041bc471_in-banner-to-roi.png",
+   "fileName": "in-banner-to-roi.png",
+   "sha256": "8fc66dd6d9e1d575e35c59d6031989dc3e94930b5f706511d64c8f1b041bc471",
+   "vendor": "In Nhanh 24h",
+   "invoiceNumber": "IN-261123",
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 26,
+   "time": "09:12",
+   "printedDate": "2026-11-23",
+   "items": [
+    {
+     "name": "Banner",
+     "quantity": 3,
+     "unitPrice": 250000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 750000
+    },
+    {
+     "name": "Tờ rơi A5",
+     "quantity": 300,
+     "unitPrice": 1900,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 570000
+    }
+   ],
+   "adjustments": [],
+   "subtotal": 1320000,
+   "itemsSubtotal": 1320000,
+   "total": 1320000,
+   "redacted": null
+  },
+  {
+   "key": "xe-om-anh-tu",
+   "kind": "invoice",
+   "file": "8a1cd9ad201f20df3493602f4f802be89be0994bb37ca01ba7ec9b2b6bcb2fa7_xe-om-anh-tu.png",
+   "fileName": "xe-om-anh-tu.png",
+   "sha256": "8a1cd9ad201f20df3493602f4f802be89be0994bb37ca01ba7ec9b2b6bcb2fa7",
+   "vendor": "Xe ôm Anh Tư",
+   "invoiceNumber": null,
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 1,
+   "time": null,
+   "printedDate": "2026-12-18",
+   "items": [
+    {
+     "name": "Công chở hàng",
+     "quantity": 3,
+     "unitPrice": 120000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 360000
+    }
+   ],
+   "adjustments": [],
+   "subtotal": null,
+   "itemsSubtotal": 360000,
+   "total": 360000,
+   "redacted": null
+  },
+  {
+   "key": "nha-sach-phuong-nam",
+   "kind": "invoice",
+   "file": "0698f1cb825023ec8a278e4ed035efa3e8570ec8d05a04d9fa7d48b1e6eb50be_nha-sach-phuong-nam.png",
+   "fileName": "nha-sach-phuong-nam.png",
+   "sha256": "0698f1cb825023ec8a278e4ed035efa3e8570ec8d05a04d9fa7d48b1e6eb50be",
+   "vendor": "Nhà sách Phương Nam",
+   "invoiceNumber": "PT-7781",
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 12,
+   "time": null,
+   "printedDate": "2026-12-07",
+   "items": [],
+   "adjustments": [],
+   "subtotal": 1500000,
+   "itemsSubtotal": 1500000,
+   "total": 1500000,
+   "redacted": null
+  },
+  {
+   "key": "banh-nha-may",
+   "kind": "invoice",
+   "file": "38d95e18d88a7f2aab9335bf4a8f8c1a797716592bbac88a6e10df2733855be3_banh-nha-may.png",
+   "fileName": "banh-nha-may.png",
+   "sha256": "38d95e18d88a7f2aab9335bf4a8f8c1a797716592bbac88a6e10df2733855be3",
+   "vendor": "Bếp Nhà Mây",
+   "invoiceNumber": "BNM-1086",
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 62,
+   "time": "11:03",
+   "printedDate": "2026-10-18",
+   "items": [
+    {
+     "name": "Bánh trung thu",
+     "quantity": 20,
+     "unitPrice": 43000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 860000
+    }
+   ],
+   "adjustments": [],
+   "subtotal": 860000,
+   "itemsSubtotal": 860000,
+   "total": 860000,
+   "redacted": null
+  },
+  {
+   "key": "den-long-lac-viet",
+   "kind": "invoice",
+   "file": "0b4132c99bb353d2a0074df63b848cc8233e632bcf838e722a1b7b51981430f1_den-long-lac-viet.png",
+   "fileName": "den-long-lac-viet.png",
+   "sha256": "0b4132c99bb353d2a0074df63b848cc8233e632bcf838e722a1b7b51981430f1",
+   "vendor": "Xưởng Đèn Lồng Lạc Việt (Shopee)",
+   "invoiceNumber": null,
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 58,
+   "time": "21:17",
+   "printedDate": "2026-10-22",
+   "items": [
+    {
+     "name": "Đèn lồng kéo quân",
+     "quantity": 50,
+     "unitPrice": 24000,
+     "discounts": [],
+     "vatRate": null,
+     "lineTotal": 1200000
+    }
+   ],
+   "adjustments": [
+    {
+     "kind": "fee",
+     "label": "Phí vận chuyển",
+     "amount": 30000,
+     "rate": null,
+     "included": null
+    },
+    {
+     "kind": "discount",
+     "label": "Voucher Shopee",
+     "amount": -20000,
+     "rate": null,
+     "included": null
+    }
+   ],
+   "subtotal": 1200000,
+   "itemsSubtotal": 1200000,
+   "total": 1210000,
+   "redacted": null
+  },
+  {
+   "key": "thue-xe-trung-thu",
+   "kind": "invoice",
+   "file": "b03ecdb2a1c36b9160442a747168d607095e41fd828c30dee8049888db22288c_thue-xe-trung-thu.png",
+   "fileName": "thue-xe-trung-thu.png",
+   "sha256": "b03ecdb2a1c36b9160442a747168d607095e41fd828c30dee8049888db22288c",
+   "vendor": "Nhà xe Minh Tâm",
+   "invoiceNumber": "PX-7710",
+   "taxCode": null,
+   "symbol": null,
+   "daysAgo": 64,
+   "time": null,
+   "printedDate": "2026-10-16",
+   "items": [],
+   "adjustments": [],
+   "subtotal": 2000000,
+   "itemsSubtotal": 2000000,
+   "total": 2000000,
+   "redacted": null
+  },
+  {
+   "key": "ck-nha-sach",
+   "kind": "transfer",
+   "file": "21a0e3e96d21fd3f6af9c2628972b055ed85971173605c97142df13116098fee_ck-nha-sach.png",
+   "fileName": "ck-nha-sach.png",
+   "sha256": "21a0e3e96d21fd3f6af9c2628972b055ed85971173605c97142df13116098fee",
+   "amount": 1250000,
+   "daysAgo": 4,
+   "time": "18:50",
+   "printedDate": "2026-12-15",
+   "from": "NGUYEN MINH ANH",
+   "to": "NHA SACH FAHASA",
+   "bank": "Vietcombank",
+   "content": "TT HD-028491 Fahasa",
+   "code": "FT26353A1B2C3",
+   "income": false,
+   "redacted": null
+  },
+  {
+   "key": "ck-xe-minh-tam",
+   "kind": "transfer",
+   "file": "0117c82d4fa62b9226600fc41b54d616c94e081888b364b6ca4a3bfd43cc1952_ck-xe-minh-tam.png",
+   "fileName": "ck-xe-minh-tam.png",
+   "sha256": "0117c82d4fa62b9226600fc41b54d616c94e081888b364b6ca4a3bfd43cc1952",
+   "amount": 2800000,
+   "daysAgo": 22,
+   "time": "10:05",
+   "printedDate": "2026-11-27",
+   "from": "NGUYEN MINH ANH",
+   "to": "LE VAN TAM",
+   "bank": "Vietcombank",
+   "content": "Thanh toan PX-8821 SDT 0988112233",
+   "code": "FT26335D4E5F6",
+   "income": false,
+   "redacted": {
+    "file": "che_ck-xe-minh-tam.jpg",
+    "boxes": [
+     [
+      528,
+      388,
+      147,
+      34
+     ],
+     [
+      500,
+      464,
+      175,
+      34
+     ],
+     [
+      272,
+      692,
+      403,
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "key": "ck-banh-kem",
+   "kind": "transfer",
+   "file": "429aa5fcac37708b6a122d401ce3ede0d318617b9190682220179a85c309194f_ck-banh-kem.png",
+   "fileName": "ck-banh-kem.png",
+   "sha256": "429aa5fcac37708b6a122d401ce3ede0d318617b9190682220179a85c309194f",
+   "amount": 4680000,
+   "daysAgo": 5,
+   "time": "09:10",
+   "printedDate": "2026-12-14",
+   "from": "NGUYEN MINH ANH",
+   "to": "HY LAM MON FOOD",
+   "bank": "Techcombank",
+   "content": "Thanh toan HLM-2408",
+   "code": "FT26352G7H8I9",
+   "income": false,
+   "redacted": null
+  },
+  {
+   "key": "ck-ban-ao",
+   "kind": "transfer",
+   "file": "f1785f522c269d48cb2a6ecd2e081c39c5356bc4b14642e9328801a372afa101_ck-ban-ao.png",
+   "fileName": "ck-ban-ao.png",
+   "sha256": "f1785f522c269d48cb2a6ecd2e081c39c5356bc4b14642e9328801a372afa101",
+   "amount": 3600000,
+   "daysAgo": 18,
+   "time": "21:25",
+   "printedDate": "2026-12-01",
+   "from": "NGUYEN VAN KHACH",
+   "to": "NHOM NANG AM",
+   "bank": "MB Bank",
+   "content": "Mua ao SDT 0912345678",
+   "code": "FT26339J1K2L3",
+   "income": true,
+   "redacted": {
+    "file": "che_ck-ban-ao.jpg",
+    "boxes": [
+     [
+      482,
+      388,
+      193,
+      34
+     ],
+     [
+      500,
+      464,
+      175,
+      34
+     ],
+     [
+      405,
+      692,
+      270,
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "key": "ck-lien-hoan",
+   "kind": "transfer",
+   "file": "6fcfbb2e912c1109c1974c3cf5ea72935c371d4a2b7bfd9bb4429fab140f015c_ck-lien-hoan.png",
+   "fileName": "ck-lien-hoan.png",
+   "sha256": "6fcfbb2e912c1109c1974c3cf5ea72935c371d4a2b7bfd9bb4429fab140f015c",
+   "amount": 1360800,
+   "daysAgo": 12,
+   "time": "21:40",
+   "printedDate": "2026-12-07",
+   "from": "LE THAO VY",
+   "to": "NHA HANG SEN VANG",
+   "bank": "Vietcombank",
+   "content": "Thanh toan hoa don 0000123",
+   "code": "FT26345M4N5O6",
+   "income": false,
+   "redacted": null
+  },
+  {
+   "key": "ck-gtgt",
+   "kind": "transfer",
+   "file": "aa94fca69d01c7df8d24e625f8777a9823fab0a91c86d2028f8964932ce21439_ck-gtgt.png",
+   "fileName": "ck-gtgt.png",
+   "sha256": "aa94fca69d01c7df8d24e625f8777a9823fab0a91c86d2028f8964932ce21439",
+   "amount": 1743320,
+   "daysAgo": 16,
+   "time": "11:20",
+   "printedDate": "2026-12-03",
+   "from": "NGUYEN MINH ANH",
+   "to": "CTY TNHH HOA PHAT DAT",
+   "bank": "ACB",
+   "content": "TT HD 0004587 SDT 0903456789",
+   "code": "FT26341P7Q8R9",
+   "income": false,
+   "redacted": {
+    "file": "che_ck-gtgt.jpg",
+    "boxes": [
+     [
+      380,
+      388,
+      295,
+      34
+     ],
+     [
+      500,
+      464,
+      175,
+      34
+     ],
+     [
+      324,
+      692,
+      351,
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "key": "ck-san-khau",
+   "kind": "transfer",
+   "file": "33f494f9669de461272b7d159b529cc93708e8ac9963571e7da66bac7b71c28a_ck-san-khau.png",
+   "fileName": "ck-san-khau.png",
+   "sha256": "33f494f9669de461272b7d159b529cc93708e8ac9963571e7da66bac7b71c28a",
+   "amount": 3000000,
+   "daysAgo": 8,
+   "time": "16:00",
+   "printedDate": "2026-12-11",
+   "from": "NGUYEN MINH ANH",
+   "to": "CTY SU KIEN ANH SANG",
+   "bank": "Vietcombank",
+   "content": "Coc san khau PT-0442",
+   "code": "FT26349S1T2U3",
+   "income": false,
+   "redacted": null
+  },
+  {
+   "key": "ck-quang-cao",
+   "kind": "transfer",
+   "file": "892a3d69cc8f853eb329d005de4d80635845703ac6722613219748e8a77b4a13_ck-quang-cao.png",
+   "fileName": "ck-quang-cao.png",
+   "sha256": "892a3d69cc8f853eb329d005de4d80635845703ac6722613219748e8a77b4a13",
+   "amount": 6500000,
+   "daysAgo": 20,
+   "time": "14:30",
+   "printedDate": "2026-11-29",
+   "from": "NHOM NANG AM",
+   "to": "CTY TRUYEN THONG SO VIET",
+   "bank": "VPBank",
+   "content": "Thanh toan QC-3391",
+   "code": "FT26337V4W5X6",
+   "income": false,
+   "redacted": {
+    "file": "che_ck-quang-cao.jpg",
+    "boxes": [
+     [
+      341,
+      388,
+      334,
+      34
+     ],
+     [
+      500,
+      464,
+      175,
+      34
+     ],
+     [
+      446,
+      692,
+      229,
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "key": "ck-ao-am",
+   "kind": "transfer",
+   "file": "1e98feb58137def555135df8a61e655a5e750fb619eb6295fb68ce263f64efde_ck-ao-am.png",
+   "fileName": "ck-ao-am.png",
+   "sha256": "1e98feb58137def555135df8a61e655a5e750fb619eb6295fb68ce263f64efde",
+   "amount": 19440000,
+   "daysAgo": 35,
+   "time": "09:45",
+   "printedDate": "2026-11-14",
+   "from": "CONG TY ABC",
+   "to": "CTY CP MAY THOI TRANG AM",
+   "bank": "BIDV",
+   "content": "TT HD 0001207 SDT 0911222333",
+   "code": "FT26322Y7Z8A1",
+   "income": false,
+   "redacted": {
+    "file": "che_ck-ao-am.jpg",
+    "boxes": [
+     [
+      345,
+      388,
+      330,
+      34
+     ],
+     [
+      500,
+      464,
+      175,
+      34
+     ],
+     [
+      326,
+      692,
+      349,
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "key": "ck-chan-len",
+   "kind": "transfer",
+   "file": "88b417a6081fd1ac834a653e8a65ca0f4782d7902a114e9ec5dd122c06cb1d01_ck-chan-len.png",
+   "fileName": "ck-chan-len.png",
+   "sha256": "88b417a6081fd1ac834a653e8a65ca0f4782d7902a114e9ec5dd122c06cb1d01",
+   "amount": 9720000,
+   "daysAgo": 33,
+   "time": "10:15",
+   "printedDate": "2026-11-16",
+   "from": "CONG TY ABC",
+   "to": "CTY CHAN GOI BINH MINH",
+   "bank": "BIDV",
+   "content": "Thanh toan hoa don 0000561",
+   "code": "FT26324B2C3D4",
+   "income": false,
+   "redacted": {
+    "file": "che_ck-chan-len.jpg",
+    "boxes": [
+     [
+      378,
+      388,
+      297,
+      34
+     ],
+     [
+      500,
+      464,
+      175,
+      34
+     ],
+     [
+      358,
+      692,
+      317,
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "key": "ck-xe-tai",
+   "kind": "transfer",
+   "file": "10b3131023f2cb2261c8a52e8bb87ec78529b1f82904359d33e96301f270dfd3_ck-xe-tai.png",
+   "fileName": "ck-xe-tai.png",
+   "sha256": "10b3131023f2cb2261c8a52e8bb87ec78529b1f82904359d33e96301f270dfd3",
+   "amount": 4500000,
+   "daysAgo": 28,
+   "time": "13:00",
+   "printedDate": "2026-11-21",
+   "from": "NHOM NANG AM",
+   "to": "VAN TAI HOANG PHAT",
+   "bank": "Agribank",
+   "content": "TT VT-1184 SDT 0977665544",
+   "code": "FT26329E5F6G7",
+   "income": false,
+   "redacted": {
+    "file": "che_ck-xe-tai.jpg",
+    "boxes": [
+     [
+      422,
+      388,
+      253,
+      34
+     ],
+     [
+      502,
+      464,
+      173,
+      34
+     ],
+     [
+      366,
+      692,
+      309,
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "key": "ck-gao-mi",
+   "kind": "transfer",
+   "file": "d3d120af8c713bccf41d14caa2a45145704c0711a9e8753c0fd8a9157abd600b_ck-gao-mi.png",
+   "fileName": "ck-gao-mi.png",
+   "sha256": "d3d120af8c713bccf41d14caa2a45145704c0711a9e8753c0fd8a9157abd600b",
+   "amount": 9500000,
+   "daysAgo": 3,
+   "time": "15:30",
+   "printedDate": "2026-12-16",
+   "from": "NHOM NANG AM",
+   "to": "DAI LY LUONG THUC PHU GIA",
+   "bank": "Vietcombank",
+   "content": "Thanh toan PG-0932",
+   "code": "FT26351H8I9J1",
+   "income": false,
+   "redacted": null
+  },
+  {
+   "key": "ck-gay-quy",
+   "kind": "transfer",
+   "file": "d429029141728aa9d81d6ff9eb9735bc1f2e236e68d1647e9456afcd6664155b_ck-gay-quy.png",
+   "fileName": "ck-gay-quy.png",
+   "sha256": "d429029141728aa9d81d6ff9eb9735bc1f2e236e68d1647e9456afcd6664155b",
+   "amount": 2500000,
+   "daysAgo": 20,
+   "time": "20:05",
+   "printedDate": "2026-11-29",
+   "from": "TRAN THI HOA",
+   "to": "NHOM NANG AM",
+   "bank": "MB Bank",
+   "content": "Ung ho SDT 0933445566",
+   "code": "FT26337K2L3M4",
+   "income": true,
+   "redacted": {
+    "file": "che_ck-gay-quy.jpg",
+    "boxes": [
+     [
+      482,
+      388,
+      193,
+      34
+     ],
+     [
+      500,
+      464,
+      175,
+      34
+     ],
+     [
+      405,
+      692,
+      270,
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "key": "ck-to-roi",
+   "kind": "transfer",
+   "file": "fce74338cb6b1d116d8f3360c981d1c7f53fe2b10e97f29cf7ed9bf9d5f2d2d3_ck-to-roi.png",
+   "fileName": "ck-to-roi.png",
+   "sha256": "fce74338cb6b1d116d8f3360c981d1c7f53fe2b10e97f29cf7ed9bf9d5f2d2d3",
+   "amount": 1320000,
+   "daysAgo": 26,
+   "time": "09:40",
+   "printedDate": "2026-11-23",
+   "from": "NHOM NANG AM",
+   "to": "IN NHANH 24H",
+   "bank": "Vietcombank",
+   "content": "Thanh toan IN-261123",
+   "code": "FT26331N5O6P7",
+   "income": false,
+   "redacted": {
+    "file": "che_ck-to-roi.jpg",
+    "boxes": [
+     [
+      505,
+      388,
+      170,
+      34
+     ],
+     [
+      500,
+      464,
+      175,
+      34
+     ],
+     [
+      433,
+      692,
+      242,
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "key": "ck-dat-coc",
+   "kind": "transfer",
+   "file": "fc52490c1e14b33bfca405845ba9fc9076c6d1d4b4e3749232f6b179262077e5_ck-dat-coc.png",
+   "fileName": "ck-dat-coc.png",
+   "sha256": "fc52490c1e14b33bfca405845ba9fc9076c6d1d4b4e3749232f6b179262077e5",
+   "amount": 1500000,
+   "daysAgo": 12,
+   "time": "10:20",
+   "printedDate": "2026-12-07",
+   "from": "NHOM NANG AM",
+   "to": "NHA SACH PHUONG NAM",
+   "bank": "Vietcombank",
+   "content": "Dat coc don sach dot 3",
+   "code": "FT26345Q8R9S1",
+   "income": false,
+   "redacted": {
+    "file": "che_ck-dat-coc.jpg",
+    "boxes": [
+     [
+      385,
+      388,
+      290,
+      34
+     ],
+     [
+      502,
+      464,
+      173,
+      34
+     ],
+     [
+      419,
+      692,
+      256,
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "key": "ck-banh-nha-may",
+   "kind": "transfer",
+   "file": "0c104d8b5230cd3384aa06e0444c5933dcc309abf1a91b6561f2fc3b24e29e14_ck-banh-nha-may.png",
+   "fileName": "ck-banh-nha-may.png",
+   "sha256": "0c104d8b5230cd3384aa06e0444c5933dcc309abf1a91b6561f2fc3b24e29e14",
+   "amount": 860000,
+   "daysAgo": 62,
+   "time": "11:30",
+   "printedDate": "2026-10-18",
+   "from": "LE THAO VY",
+   "to": "BEP NHA MAY",
+   "bank": "Techcombank",
+   "content": "Thanh toan BNM-1086 SDT 0966778899",
+   "code": "FT26291T2U3V4",
+   "income": false,
+   "redacted": {
+    "file": "che_ck-banh-nha-may.jpg",
+    "boxes": [
+     [
+      509,
+      388,
+      166,
+      34
+     ],
+     [
+      503,
+      464,
+      172,
+      34
+     ],
+     [
+      250,
+      692,
+      425,
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "key": "ck-thue-xe-tt",
+   "kind": "transfer",
+   "file": "ea0ce574e405ab9270c1c74f3b9afce646adc9968e9abfac6834545403e6639f_ck-thue-xe-tt.png",
+   "fileName": "ck-thue-xe-tt.png",
+   "sha256": "ea0ce574e405ab9270c1c74f3b9afce646adc9968e9abfac6834545403e6639f",
+   "amount": 2000000,
+   "daysAgo": 64,
+   "time": "10:00",
+   "printedDate": "2026-10-16",
+   "from": "NHOM NANG AM",
+   "to": "LE VAN TAM",
+   "bank": "Vietcombank",
+   "content": "Thanh toan PX-7710 SDT 0988112233",
+   "code": "FT26289W5X6Y7",
+   "income": false,
+   "redacted": {
+    "file": "che_ck-thue-xe-tt.jpg",
+    "boxes": [
+     [
+      528,
+      388,
+      147,
+      34
+     ],
+     [
+      500,
+      464,
+      175,
+      34
+     ],
+     [
+      272,
+      692,
+      403,
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "key": "hoan-sieu-thi",
+   "kind": "refund",
+   "file": "70f041267819a835cd9855de8858234c3fbe762a0b25349a55c5f4f9b2588844_hoan-sieu-thi.png",
+   "fileName": "hoan-sieu-thi.png",
+   "sha256": "70f041267819a835cd9855de8858234c3fbe762a0b25349a55c5f4f9b2588844",
+   "amount": 152000,
+   "daysAgo": 7,
+   "time": "19:00",
+   "printedDate": "2026-12-12",
+   "from": "NHOM NANG AM",
+   "to": "NGUYEN MINH ANH",
+   "bank": "Vietcombank",
+   "content": "Hoan tien ung truoc 0098231",
+   "code": "FT26346Z1A2B3",
+   "income": false,
+   "redacted": {
+    "file": "che_hoan-sieu-thi.jpg",
+    "boxes": [
+     [
+      450,
+      388,
+      225,
+      34
+     ],
+     [
+      500,
+      464,
+      175,
+      34
+     ],
+     [
+      360,
+      692,
+      315,
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "key": "hoan-gtgt",
+   "kind": "refund",
+   "file": "36cc441026d8d15c88e49cb297fce107cd560f89338b9af618218f88ec520024_hoan-gtgt.png",
+   "fileName": "hoan-gtgt.png",
+   "sha256": "36cc441026d8d15c88e49cb297fce107cd560f89338b9af618218f88ec520024",
+   "amount": 1000000,
+   "daysAgo": 10,
+   "time": "17:20",
+   "printedDate": "2026-12-09",
+   "from": "NHOM NANG AM",
+   "to": "NGUYEN MINH ANH",
+   "bank": "Vietcombank",
+   "content": "Hoan 1 phan HD 0004587",
+   "code": "FT26343C4D5E6",
+   "income": false,
+   "redacted": {
+    "file": "che_hoan-gtgt.jpg",
+    "boxes": [
+     [
+      450,
+      388,
+      225,
+      34
+     ],
+     [
+      500,
+      464,
+      175,
+      34
+     ],
+     [
+      398,
+      692,
+      277,
+      34
+     ]
+    ]
+   }
+  },
+  {
+   "key": "gop-qvte",
+   "kind": "contribution",
+   "file": "da6c1b5c450ba7c6fb62072a5bbe61c2630f06c5b68e361b8b8d2050365598c3_gop-qvte.png",
+   "fileName": "gop-qvte.png",
+   "sha256": "da6c1b5c450ba7c6fb62072a5bbe61c2630f06c5b68e361b8b8d2050365598c3",
+   "amount": 5000000,
+   "daysAgo": 15,
+   "time": "09:00",
+   "printedDate": "2026-12-04",
+   "from": "QUY VI TRE EM",
+   "to": "NHOM NANG AM",
+   "bank": "MB Bank",
+   "content": "Gop dot 2 Giang sinh am ap",
+   "code": "FT26340F7G8H9",
+   "income": true,
+   "redacted": null
+  },
+  {
+   "key": "gop-abc",
+   "kind": "contribution",
+   "file": "4b84b6e33bd5609f29129ee346602882dad8d8d1cff64d0410c836b7ae9c9696_gop-abc.png",
+   "fileName": "gop-abc.png",
+   "sha256": "4b84b6e33bd5609f29129ee346602882dad8d8d1cff64d0410c836b7ae9c9696",
+   "amount": 2000000,
+   "daysAgo": 2,
+   "time": "16:45",
+   "printedDate": "2026-12-17",
+   "from": "CONG TY ABC",
+   "to": "NHOM NANG AM",
+   "bank": "MB Bank",
+   "content": "ABC gop Dong am vung cao",
+   "code": "FT26354J1K2L3",
+   "income": true,
+   "redacted": null
+  },
+  {
+   "key": "qd-banner-su-kien",
+   "kind": "benefit",
+   "file": "6981998f23d8e454692ea2db989c8e15fcb6cb823b3ceb966c959215658e4a1f_qd-banner-su-kien.png",
+   "fileName": "qd-banner-su-kien.png",
+   "sha256": "6981998f23d8e454692ea2db989c8e15fcb6cb823b3ceb966c959215658e4a1f",
+   "redacted": null
+  },
+  {
+   "key": "qd-bai-dang-fanpage",
+   "kind": "benefit",
+   "file": "5ef0de7fc1c0c2138fb721b34669004d7b7a39f13f6bfffe42618e752e5aa8a6_qd-bai-dang-fanpage.png",
+   "fileName": "qd-bai-dang-fanpage.png",
+   "sha256": "5ef0de7fc1c0c2138fb721b34669004d7b7a39f13f6bfffe42618e752e5aa8a6",
+   "redacted": null
+  },
+  {
+   "key": "qd-backdrop-giang-sinh",
+   "kind": "benefit",
+   "file": "ad83b924e5bc21d8c4fc621e62711e5729203ebd616d02122fa9f1d724a37e93_qd-backdrop-giang-sinh.png",
+   "fileName": "qd-backdrop-giang-sinh.png",
+   "sha256": "ad83b924e5bc21d8c4fc621e62711e5729203ebd616d02122fa9f1d724a37e93",
+   "redacted": null
+  }
+ ]
+}

@@ -162,6 +162,23 @@ Hai điểm bổ sung:
 - Tạo dự án mới (`/Projects/Create`) không kiểm tra vai trò theo dự án vì dự án chưa tồn tại; người tạo trở thành Trưởng dự án (nếu là `FinanceLead`/`Admin`, xem quy tắc phòng thủ).
 - Khu công khai (`/Portal/...`, `/track/...`, `/org/...`) không dùng vai trò theo dự án. `Account/SponsorWelcome` liệt kê các dự án mà người dùng có vai trò `sponsor` (liên kết tới cổng công khai nếu bật và tới `SponsorReport` của từng nguồn tài trợ).
 
+## Tài khoản demo (1w36)
+
+Tài khoản có `AspNetUsers.IsDemo` = true (bộ demo, xem [co-so-du-lieu.md](co-so-du-lieu.md#seed-lúc-khởi-động-và-script-sql-mẫu)) được dùng công khai nên chịu giới hạn ở server. `WigoClaimsPrincipalFactory` thêm claim `wigo:demo` = `1` khi đăng nhập / làm mới phiên (1 phút một lần), và bỏ qua `MustChangePassword` / `NeedsEmail` cho tài khoản này.
+
+| Hạn chế | Cách chặn | Kết quả |
+|---|---|---|
+| Đổi mật khẩu, bổ sung email, SĐT (`/Account/ChangePassword`, `/Account/AddEmail`) | `[DenyDemo]` trên action | HTTP 403 + lý do tiếng Việt |
+| Tạo / xóa dự án, tạo link mời, tạo link nộp (`Projects/Create`, `Delete`, `CreateInvite`, `CreateSubmitLink`) | `[DenyDemo]` | HTTP 403 |
+| Trang `/Users` | `[Authorize(Roles = "Admin,SuperAdmin")]` (tài khoản demo không có role này) + `[DenyDemo]` trên controller | Về trang đăng nhập / 403 |
+| AI mỗi ngày, giao dịch mỗi ngày, file / dung lượng mỗi ngày | `IDemoLimitService` (bộ đếm `DemoUsageCounters`) tại OCR, gợi ý che, kiểm file, nộp giao dịch và `DemoUploadFilter` cho mọi POST có file | HTTP 429 + thông báo, ghi `AuditLogs` `demo_limit` |
+| Số POST mỗi phút | `RateLimiter` toàn cục, phân vùng theo người dùng + "thế hệ" | HTTP 429 |
+| Đăng nhập sai | Trang đăng nhập quản lý dùng `lockoutOnFailure` cho tài khoản demo; khóa tối đa `Demo:LockoutMinutes` (5) phút | Thông báo khóa |
+
+Giá trị mặc định và tên khóa cấu hình ở [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#cấu-hình-demo-và-lệnh-reset-demo-1w36). Link nộp cho người ngoài (`/g/{token}`) không đăng nhập nên không thuộc giới hạn này.
+
+SuperAdmin xem và quản lý ở `/Users`, bảng "Tài khoản demo": mật khẩu chung hiện tại (`Seed:DemoPassword` hoặc "chưa cấu hình"), trạng thái khóa (đến mấy giờ, số lần sai), mức dùng hôm nay so với giới hạn, và nút "Gỡ khóa" / "Đặt lại giới hạn" cho từng tài khoản hoặc tất cả (POST có antiforgery, `[Authorize(Roles = "SuperAdmin")]`, ghi `AuditLogs` `demo_unlock` / `demo_reset_limits`).
+
 ## Mã theo dõi và cookie
 
 ### Mã theo dõi (`TrackingToken`)

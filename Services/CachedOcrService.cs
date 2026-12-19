@@ -31,9 +31,11 @@ public class CachedOcrService : ICachedOcrService
     private readonly IRouterAiService _ai;
     private readonly IOcrModelCatalog _catalog;
     private readonly ILogger<CachedOcrService> _logger;
+    private readonly Wigo.Services.Demo.IDemoLimitService _demo;
 
-    public CachedOcrService(WigoDbContext db, IRouterAiService ai, IOcrModelCatalog catalog, ILogger<CachedOcrService> logger)
+    public CachedOcrService(WigoDbContext db, IRouterAiService ai, IOcrModelCatalog catalog, ILogger<CachedOcrService> logger, Wigo.Services.Demo.IDemoLimitService demo)
     {
+        _demo = demo;
         _db = db;
         _ai = ai;
         _catalog = catalog;
@@ -51,7 +53,10 @@ public class CachedOcrService : ICachedOcrService
         var batch = files.Take(MaxBatch).ToList();
         var modelKey = (await _catalog.ResolveAsync(null, cancellationToken))?.ModelKey;
         if (string.IsNullOrEmpty(modelKey))
+        {
+            await _demo.RequireAsync(Wigo.Services.Demo.DemoMetric.Ai, batch.Count); // 1w36: tài khoản demo có giới hạn lượt gọi AI mỗi ngày
             return await _ai.ExtractReceiptBatchAsync(batch, null, cancellationToken);
+        }
 
         // 1. Băm từng ảnh (tuần tự: DbContext không an toàn đa luồng) rồi tra đệm một lượt.
         var hashes = new string?[batch.Count];
@@ -80,6 +85,7 @@ public class CachedOcrService : ICachedOcrService
         // 2. Chỉ gọi AI cho ảnh chưa có trong đệm.
         if (missIndexes.Count > 0)
         {
+            await _demo.RequireAsync(Wigo.Services.Demo.DemoMetric.Ai, missIndexes.Count); // chỉ tính ảnh thật sự gọi model (đệm không tính)
             var fresh = await _ai.ExtractReceiptBatchAsync(missIndexes.Select(i => batch[i]).ToList(), null, cancellationToken);
             var stored = new HashSet<string>();
             for (var k = 0; k < missIndexes.Count; k++)

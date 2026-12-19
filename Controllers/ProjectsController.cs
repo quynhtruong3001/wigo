@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+﻿﻿﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -7,6 +7,7 @@ using SixLabors.ImageSharp;
 using Wigo.Models.Enums;
 using Wigo.Helpers;
 using Wigo.Services;
+using Wigo.Services.Demo;
 using Wigo.ViewModels;
 
 namespace Wigo.Controllers;
@@ -102,6 +103,7 @@ public class ProjectsController : Controller
 
     /// <summary>Full-page fallback for CreateProjectDialog.</summary>
     [HttpGet]
+    [DenyDemo(DemoUser.CannotCreateProject)]
     public IActionResult Create() => View(new WigoCreateProjectInput
     {
         Name = "Tết sẻ chia 2027",
@@ -112,6 +114,7 @@ public class ProjectsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [DenyDemo(DemoUser.CannotCreateProject)]
     public async Task<IActionResult> Create(WigoCreateProjectInput model)
     {
         if (string.IsNullOrWhiteSpace(model.Name) || model.StartDate == null || model.EndDate == null || model.EndDate < model.StartDate)
@@ -151,6 +154,7 @@ public class ProjectsController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Roles = "FinanceLead,Admin")]
+    [DenyDemo(DemoUser.CannotDeleteProject)]
     public async Task<IActionResult> Delete(int id)
     {
         if (!await CanManageAsync(id)) return NoAccess(id);
@@ -364,6 +368,7 @@ public class ProjectsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [DenyDemo(DemoUser.CannotCreateLinks)]
     public async Task<IActionResult> CreateInvite(int id, string role, string? label, DateTime? expiresOn, int? maxUses)
     {
         if (!await CanManageAsync(id)) return NoAccess(id);
@@ -388,6 +393,7 @@ public class ProjectsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [DenyDemo(DemoUser.CannotCreateLinks)]
     public async Task<IActionResult> CreateSubmitLink(int id, string? label, DateTime? expiresOn, int? maxSubmissions, int? maxPerPhone, decimal? maxAmount, List<int>? categoryIds)
     {
         if (!await CanApproveAsync(id)) return NoAccess(id);
