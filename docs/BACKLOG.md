@@ -1,6 +1,6 @@
 # Backlog
 
-Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục liên quan. Số mục giữ nguyên; mục mới lấy số kế tiếp — **đang tới 1w43**. Mục xong: xóa (chi tiết ghi ở `SESSION-LOG.md`). Repo public: không ghi chi tiết khai thác lỗ hổng, thông tin host hay tài khoản (để ở `../CLAUDE.md` ngoài repo).
+Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục liên quan. Số mục giữ nguyên; mục mới lấy số kế tiếp — **đang tới 1w44**. Mục xong: xóa (chi tiết ghi ở `SESSION-LOG.md`). Repo public: không ghi chi tiết khai thác lỗ hổng, thông tin host hay tài khoản (để ở `../CLAUDE.md` ngoài repo).
 
 **Ưu tiên (người dùng chốt 16/12/2026):** làm trước nhóm "OCR chứng từ" và "Phòng thử OCR", các nhóm khác để sau. Nhóm OCR đã xong phần code (1w8, 1w9, 1w10, 1w11, 1w20, 1w21, 1w22, phần code 1w13; 16–17/12/2026). Còn 1w13 phần ngoài code. 1w23 (giao dịch nhiều hóa đơn) xong 17/12/2026. Đợt kế tiếp do người dùng chọn: 1w18 (chốt hướng) rồi 1w1, hoặc 1w14; 1w25 khi cần.
 
@@ -10,6 +10,8 @@ Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục li
 
 ### Phòng thử OCR — so sánh model (người dùng chốt 16/12/2026)
 Model cần so: `gemini-3.8-flash`, `gemini-3.5-flash-lite` (gọi thẳng Google); `qwen/qwen3.8-flash`, `anthropic/claude-haiku-5.5`, `openai/gpt-6-luna`, `deepseek/deepseek-v4.1-flash` (qua OpenRouter, id tra 16/12/2026). Trang `/OcrLab` xong ở 1w17. Giá và lý do chọn: [notes/so-sanh-model-ocr.md](notes/so-sanh-model-ocr.md).
+
+1w43. **Phòng thử OCR — chấm "Gợi ý che" (đợt B, người dùng yêu cầu 19/12/2026):** đợt A đã có 51 mẫu chuẩn, mỗi mẫu có `ExpectedRedactionsJson` (vùng nhạy cảm đúng, tọa độ 0..1). Cần: lần chạy OcrLab chọn kiểu "Đọc số liệu" và/hoặc "Gợi ý che"; gọi `RedactionSuggestService` với model được chọn (hiện chỉ dùng model mặc định); chấm mỗi vùng đúng là đã che nếu các ô gợi ý phủ ≥ 80% diện tích, đếm ô thừa (không chồng vùng đúng nào), ảnh không có thông tin nhạy cảm thì mọi ô là thừa; lưu kết quả + cột điểm (migration), bảng xếp hạng có cột che, xem ô gợi ý vẽ đè trên ảnh. Quyết định đầu đợt: ngưỡng phủ, có chấm loại vùng không, chi phí tối đa mỗi lần chạy.
 
 ### OCR chứng từ (thứ tự = thứ tự làm)
 1w13. **Quyền riêng tư khi gửi ảnh cho AI (phần còn lại, ngoài code; làm TRƯỚC KHI DÙNG DỮ LIỆU THẬT, không chặn deploy demo):** code, trang chính sách và dòng chú thích đã xong. Còn: dùng khóa Gemini của project có billing trước khi chạy dữ liệu thật; kiểm chứng model OpenRouter nào còn endpoint với `data_collection=deny`; hồ sơ chuyển dữ liệu ra nước ngoài, hỏi luật sư (xem `docs/notes/quyen-rieng-tu-ai-ocr.md`).
