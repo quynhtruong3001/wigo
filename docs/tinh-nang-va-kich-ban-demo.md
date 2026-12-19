@@ -19,7 +19,7 @@ Tài liệu này mô tả mọi tính năng đã nằm trên nhánh `dev` nhưng
 
 ## Chuẩn bị demo
 
-**Site:** `<địa chỉ site>`. Database production đã được xóa sạch và seed lại từ đầu trong đợt deploy này: mọi tài khoản cũ không còn; ứng dụng tự tạo lại lúc khởi động `lead@wigo.vn` (SuperAdmin), 8 tài khoản demo và bộ dữ liệu demo. Vì vậy các ghi chú chuyển đổi dữ liệu cũ của từng migration không còn liên quan.
+**Site:** `<địa chỉ site>`. Database production đã được xóa sạch và seed lại từ đầu trong đợt deploy này: mọi tài khoản cũ không còn; ứng dụng tự tạo `lead@wigo.vn` (SuperAdmin) lúc khởi động, còn 8 tài khoản demo và bộ dữ liệu demo được nạp bằng `reset-demo`. Vì vậy các ghi chú chuyển đổi dữ liệu cũ của từng migration không còn liên quan.
 
 **Mật khẩu:** tài khoản demo dùng chung "mật khẩu demo (`Seed:DemoPassword`)"; `lead@wigo.vn` dùng `Seed:LeadPassword`. Cả hai nằm trong cấu hình, không ghi trong tài liệu này.
 
@@ -261,7 +261,7 @@ Chia 5 đợt A–E, cùng một chủ đề: ai được vào dự án và nộ
 
 ## 1w36 — Bộ dữ liệu demo, reset-demo, giới hạn tài khoản demo
 
-**Làm gì.** `DemoAssets/` chứa 49 ảnh chứng từ tự vẽ (và 16 bản đã che) kèm `manifest.json` là nguồn số liệu duy nhất; `DemoSeeder` tạo 4 dự án, 29 giao dịch đủ trạng thái (cờ cảnh báo chạy qua luật thật), 5 vai trò dự án, người bị vô hiệu hóa, yêu cầu tham gia, link mời / nộp, hoàn tiền, nhà tài trợ, cổng đã bật, 8 tài khoản demo. Ngày giao dịch tính từ ngày mốc 19/12/2026 để khớp ngày in trên ảnh. Khi `Seed:Demo=true` và database chưa có dự án, ứng dụng tự nạp lúc khởi động (đúng cách production được dựng lại hôm nay); ảnh demo được chép vào thư mục tải lên nếu thiếu. `dotnet run -- reset-demo` làm sạch và nạp lại. Giới hạn demo mô tả ở phần "Chuẩn bị demo".
+**Làm gì.** `DemoAssets/` chứa 49 ảnh chứng từ tự vẽ (và 16 bản đã che) kèm `manifest.json` là nguồn số liệu duy nhất; `DemoSeeder` tạo 4 dự án, 29 giao dịch đủ trạng thái (cờ cảnh báo chạy qua luật thật), 5 vai trò dự án, người bị vô hiệu hóa, yêu cầu tham gia, link mời / nộp, hoàn tiền, nhà tài trợ, cổng đã bật, 8 tài khoản demo. Ngày giao dịch tính từ ngày mốc 19/12/2026 để khớp ngày in trên ảnh. `dotnet run -- reset-demo` làm sạch và nạp lại; ảnh demo được chép vào thư mục tải lên lúc khởi động nếu thiếu. Database mới tinh vẫn có 5 dự án mẫu cũ của migration đầu tiên nên app không tự nạp demo; production ngày 19/12/2026 được nạp bằng `reset-demo` (BACKLOG 1w41). Giới hạn demo mô tả ở phần "Chuẩn bị demo".
 
 **Kịch bản (2 phút).**
 1. Đăng nhập `lead@wigo.vn`, `/Users`, cuộn tới khung "Tài khoản demo": mức dùng "Hôm nay (đã dùng / mức)" của từng tài khoản; nút "Đặt lại giới hạn", "Gỡ khóa tất cả".
