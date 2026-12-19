@@ -1,6 +1,6 @@
 # Backlog
 
-Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục liên quan. Số mục giữ nguyên; mục mới lấy số kế tiếp — **đang tới 1w40**. Mục xong: xóa (chi tiết ghi ở `SESSION-LOG.md`). Repo public: không ghi chi tiết khai thác lỗ hổng, thông tin host hay tài khoản (để ở `../CLAUDE.md` ngoài repo).
+Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục liên quan. Số mục giữ nguyên; mục mới lấy số kế tiếp — **đang tới 1w41**. Mục xong: xóa (chi tiết ghi ở `SESSION-LOG.md`). Repo public: không ghi chi tiết khai thác lỗ hổng, thông tin host hay tài khoản (để ở `../CLAUDE.md` ngoài repo).
 
 **Ưu tiên (người dùng chốt 16/12/2026):** làm trước nhóm "OCR chứng từ" và "Phòng thử OCR", các nhóm khác để sau. Nhóm OCR đã xong phần code (1w8, 1w9, 1w10, 1w11, 1w20, 1w21, 1w22, phần code 1w13; 16–17/12/2026). Còn 1w13 phần ngoài code. 1w23 (giao dịch nhiều hóa đơn) xong 17/12/2026. Đợt kế tiếp do người dùng chọn: 1w18 (chốt hướng) rồi 1w1, hoặc 1w14; 1w25 khi cần.
 
@@ -12,7 +12,7 @@ Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục li
 Model cần so: `gemini-3.8-flash`, `gemini-3.5-flash-lite` (gọi thẳng Google); `qwen/qwen3.8-flash`, `anthropic/claude-haiku-5.5`, `openai/gpt-6-luna`, `deepseek/deepseek-v4.1-flash` (qua OpenRouter, id tra 16/12/2026). Trang `/OcrLab` xong ở 1w17. Giá và lý do chọn: [notes/so-sanh-model-ocr.md](notes/so-sanh-model-ocr.md).
 
 ### OCR chứng từ (thứ tự = thứ tự làm)
-1w25. **Việc còn lại sau 1w23:** chưa thử trên trình duyệt: đổi/xóa thẻ rồi mở lại nháp, cảnh báo trùng số hóa đơn trên form, điền sẵn từ "Nộp giao dịch tiếp theo", thẻ PDF, nhập tay, chỉ ảnh chuyển khoản, đường không thẻ, nháp kiểu cũ (gộp từ 1w29); thêm (19/12/2026) % dòng phí, ô nhãn giảm giá món, cảnh báo "không phải chứng từ" ở bước 1 form người ngoài, ô người chuyển/nhận trên thẻ chuyển khoản, trang bổ sung chứng từ có chọn loại file. Thêm (1w39, 19/12/2026): chạy hết 14 tour trên trình duyệt (mới thử tour chào mừng, một tour nhiều trang, tour người ngoài khi đang đăng nhập), người ngoài thật không đăng nhập, `prefers-reduced-motion`, màn hình điện thoại. Khi dọn file lúc xóa giao dịch chưa kiểm nháp (`ExpenseDrafts`) đang dùng cùng file.
+1w40. **Lỗi giao diện nhỏ sau khi thử trên trình duyệt (1w25, 19/12/2026; không chặn deploy):** ô "Mục đích khoản chi" có sẵn câu mẫu (`data-default-chi`, `Views/Expenses/Create.cshtml:107`) nên người nộp có thể gửi nguyên văn → nên đổi thành placeholder; `/Users` cuộn ngang ở 390px; tour `member-submit` bước 5–6 ghi "(Mục này chưa có dữ liệu trong dự án)" sai nghĩa (phần tử chỉ có sau khi tải file); tour `owner-guest-link` bước 2–3 khoanh cùng phần tử; `admin-users` bước 1 trên điện thoại không khoanh được (menu trong ngăn kéo); `EvidenceKinds` không thêm `transfer` khi bổ sung ảnh chuyển khoản; trang bổ sung chứng từ chỉ nhận ảnh, không nhận PDF.
 1w13. **Quyền riêng tư khi gửi ảnh cho AI (phần còn lại, ngoài code; làm TRƯỚC KHI DÙNG DỮ LIỆU THẬT, không chặn deploy demo):** code, trang chính sách và dòng chú thích đã xong. Còn: dùng khóa Gemini của project có billing trước khi chạy dữ liệu thật; kiểm chứng model OpenRouter nào còn endpoint với `data_collection=deny`; hồ sơ chuyển dữ liệu ra nước ngoài, hỏi luật sư (xem `docs/notes/quyen-rieng-tu-ai-ocr.md`).
 
 ### Cổng minh bạch (người dùng chốt phần lớn 18/12/2026)

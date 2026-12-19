@@ -337,6 +337,7 @@
             toast('Có file có thể không phải chứng từ', 'Xem dòng cảnh báo màu vàng ở mục Chứng từ. Bạn vẫn gửi được.', 'warning');
         }
         refreshButton();
+        refreshDuplicates(); // số hóa đơn vừa được AI điền: so lại giữa các thẻ (trước đây chỉ so khi người dùng sửa ô)
         refreshTotals();
         if (autosaveOn) scheduleSave();
     }
@@ -1350,7 +1351,7 @@
             items: snapItems(legacy), legacyAdjs: readAdjs(legacy), legacyReason: legacy.el.querySelector('[data-cf=amountEditReason]').value, confs: confs, confirmed: confirmed, recipientTouched: recipientTouched,
             reviewInit: reviewInit, legacyInit: legacyInit,
             cards: cards.map(snapshotCard),
-            transfers: transfers.map(function (t) { return { hash: t.hash, state: t.state === 'done' || t.state === 'error' ? t.state : 'pending', amount: t.amount, date: t.date, conf: t.conf }; })
+            transfers: transfers.map(function (t) { return { hash: t.hash, state: t.state === 'done' || t.state === 'error' ? t.state : 'pending', amount: t.amount, date: t.date, conf: t.conf, parties: t.parties || {}, partyEdited: t.partyEdited || {} }; })
         };
     }
     function scheduleSave(delay) {
@@ -1484,6 +1485,7 @@
                 order[it.id] = (isTr ? snapTr : snapCards).indexOf(snap);
                 if (isTr) {
                     it.state = snap.state === 'pending' ? 'pending' : snap.state; it.amount = snap.amount || null; it.date = snap.date || ''; it.conf = snap.conf || 0;
+                    it.parties = snap.parties && typeof snap.parties === 'object' ? snap.parties : {}; it.partyEdited = snap.partyEdited && typeof snap.partyEdited === 'object' ? snap.partyEdited : {}; // người chuyển / người nhận (1w25)
                     if (snap.state === 'pending') needOcr.push(it); else renderState(it);
                 } else if (snap.state === 'pending') { needOcr.push(it); applyCardSnapshot(it, snap); it.state = 'pending'; }
                 else { applyCardSnapshot(it, snap); renderState(it); }

@@ -247,3 +247,10 @@ Mỗi phiên một mục ở cuối file, không sửa mục cũ. Mẫu: ngày �
 - **Lệnh:** `dotnet build` 0 lỗi (3 cảnh báo cũ của 1w14); `node --check` hai file JS đạt. Sonnet thử HTTP với 5 tài khoản demo (mọi trang và phần tử `data-tour` của từng bước tồn tại) và trên Chrome: tour chào mừng tự mở lần đầu, một tour nhiều trang, Esc thoát tour, không lỗi console. Opus review: không có lỗi chặn (JSON ngữ cảnh đã thoát `<`, chú thích tour là dữ liệu tĩnh được escape).
 - **Còn lại:** chạy hết các tour trên trình duyệt, người ngoài không đăng nhập, reduced-motion, điện thoại (gộp vào 1w25).
 - **Lưu ý:** sau deploy, mọi tài khoản production hiện có sẽ thấy tour chào mừng một lần.
+
+## 19/12/2026 — 1w25: thử trên trình duyệt trước deploy
+- **Người làm:** Sonnet 5.5 (Chrome), Opus review. Báo cáo đầy đủ không lưu trong repo.
+- **Kết quả:** đạt: đổi/xóa thẻ rồi mở lại nháp, điền sẵn từ "Nộp giao dịch tiếp theo", thẻ PDF, nhập tay, chỉ ảnh chuyển khoản, đường không thẻ, nháp kiểu cũ (mô phỏng bằng sửa JSON vì không còn nháp thật), % dòng phí, nhãn giảm giá món, cảnh báo "không phải chứng từ" ở form người ngoài, trang bổ sung chứng từ (thành viên + `track/{token}`). Dọn file khi xóa giao dịch không đụng nháp: nháp giữ bản sao riêng ở `App_Data/drafts`. Cả 17 tour chạy hết (tour người ngoài khi chưa đăng nhập); reduced-motion (giả `matchMedia`) và khung 388px (iframe) đạt.
+- **Sửa (`wwwroot/js/wigo-submit.js`):** cảnh báo trùng số hóa đơn không hiện sau khi AI điền số (thêm `refreshDuplicates()` sau OCR); ô người chuyển / người nhận trên thẻ chuyển khoản mất khi mở lại nháp (lưu và khôi phục `parties` / `partyEdited` trong nháp).
+- **Lệnh:** `dotnet build` 0 cảnh báo 0 lỗi; `node --check` đạt; khoảng 13 lần gọi AI. Dữ liệu `WigoDev` bị sửa khi thử (UII-1204, 1217–1221): dọn bằng `dotnet run -- reset-demo`.
+- **Còn lại:** lỗi nhỏ ghi ở 1w40.

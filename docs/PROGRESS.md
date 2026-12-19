@@ -2,7 +2,7 @@
 
 ## Bàn giao (đọc đầu tiên — cập nhật cuối MỖI phiên, tối đa khoảng 25 dòng)
 
-**Cập nhật lần cuối:** 19/12/2026 (xong 1w39 tour hướng dẫn).
+**Cập nhật lần cuối:** 19/12/2026 (xong 1w39 tour hướng dẫn và 1w25 thử trên trình duyệt).
 
 **Đang ở đâu**
 - Mã nguồn ở repo `quynhtruong3001/wigo` (nhánh `master`), push `master` tự deploy. Nhánh `dev` đã merge vào `master` và deploy production ngày 18/12 (commit 9775671); từ đây merge = deploy, phải hỏi người dùng.
@@ -22,10 +22,11 @@
 - 1w36 xong 19/12, CHỈ LOCAL trên `dev`: ảnh bill tự vẽ ở `DemoAssets/` (script `tools/demo-seed/make_demo_assets.py`, số liệu ở `manifest.json`), `DemoSeeder` (4 dự án, 29 giao dịch, 8 tài khoản demo `*@demo.wigo.vn` + SĐT `090100000x`), lệnh `dotnet run -- reset-demo` (đã thử trên `WigoDev`), giới hạn tài khoản demo + khung "Tài khoản demo" trên `/Users` (gỡ khóa / đặt lại đã thử). Migration mới `DemoSeed1w36`. Việc nhỏ còn lại: 1w38.
 - Lỗi nhỏ A–D trước deploy đã sửa 19/12 (chi tiết ở SESSION-LOG). Migration mới `TransferParties1w25`. `Seed:DemoPassword` đã có trong `appsettings.Production.json` và secret.
 - 1w39 xong 19/12, CHỈ LOCAL trên `dev`: trang `/Guide` (tour theo vai trò), engine `wwwroot/js/wigo-tour.js` (driver.js 1.14.0 CDN + con trỏ giả), kịch bản `wigo-tours.js` bám `data-tour`, 3 tour chào mừng + 14 tour; tour chào mừng tự mở khi `User.TourSeenAt` null. Migration mới `GuideTour1w39`; sau deploy mọi tài khoản cũ thấy tour chào mừng một lần.
-- Thứ tự kế tiếp: thử form nộp và các tour còn lại trên trình duyệt (1w25) → sao lưu production (tùy chọn) → merge `dev` → `master` → `ASPNETCORE_ENVIRONMENT=Production dotnet run -- reset-demo` vào production (mỗi bước đụng production hỏi người dùng).
+- 1w25 xong 19/12 (thử trên trình duyệt form nộp, bổ sung chứng từ, 17 tour; sửa 2 lỗi ở `wigo-submit.js`). Lỗi nhỏ còn lại: 1w40 (không chặn deploy).
+- Thứ tự kế tiếp: (tùy chọn) 1w40 → sao lưu production (tùy chọn) → merge `dev` → `master` → `ASPNETCORE_ENVIRONMENT=Production dotnet run -- reset-demo` vào production (mỗi bước đụng production hỏi người dùng).
 - **Người dùng:** thử trên site thật: giao dịch cũ hiển thị đúng, nộp giao dịch nhiều hóa đơn, `/OcrLab`; chọn model OCR mặc định.
 - AI production (người dùng chốt 19/12): GPT-6 Luna qua OpenRouter cho mọi lời gọi chung (`RouterAi:VisionModel`/`ChatModel`), cấu hình local đã sửa; còn cập nhật secret `APPSETTINGS_PRODUCTION`, và sau deploy chọn `gpt-6-luna` làm model OCR mặc định ở `/OcrLab` (lưu trong database).
-- **Đợt code kế tiếp do người dùng chọn:** 1w18 (chốt hướng gói) rồi 1w1, hoặc 1w14; 1w25 khi cần. Xem [BACKLOG.md](BACKLOG.md).
+- **Đợt code kế tiếp do người dùng chọn:** 1w18 (chốt hướng gói) rồi 1w1, hoặc 1w14. Xem [BACKLOG.md](BACKLOG.md).
 - Dữ liệu thử trong `WigoDev`: giao dịch 10–13 (13 = 2 hóa đơn + 1 chuyển khoản, 300.000, đã duyệt); UII-1013 (1w29 đợt 2: 2 món, giảm món, voucher, phí, VAT riêng, làm tròn, có lý do sửa, chờ duyệt). Thành viên thử local: SĐT `0901234567`.
 - Nhập bằng giọng nói đang tạm ẩn; cách bật lại ở [kien-truc.md](kien-truc.md#wigo-voicejs).
 
