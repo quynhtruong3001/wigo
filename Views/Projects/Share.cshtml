@@ -205,6 +205,24 @@
                             <input type="hidden" name="memberId" value="@m.Id" />
                             <button type="submit" class="btn btn-ghost btn-icon-sm text-destructive" aria-label="Thu hồi quyền"><i data-lucide="user-minus"></i></button>
                         </form>
+                        @if (m.Role == WigoRoles.Sponsor)
+                        {
+                            var linked = Model.SponsorLinks.GetValueOrDefault(m.Id) ?? new HashSet<int>();
+                            <details class="w-full rounded-lg border border-primary/15 bg-card text-xs" @(linked.Count == 0 ? "open" : "")>
+                                <summary class="cursor-pointer select-none px-3 py-2 font-semibold text-primary">Nguồn tài trợ đại diện (@linked.Count)</summary>
+                                <form asp-controller="SponsorAdmin" asp-action="SetSources" asp-route-id="@p.Id" method="post" class="space-y-2 border-t p-3">
+                                    <input type="hidden" name="memberId" value="@m.Id" />
+                                    <input type="hidden" name="returnTo" value="share" />
+                                    @foreach (var src in p.FundingSources)
+                                    {
+                                        <label class="flex items-center gap-2"><input type="checkbox" name="sourceIds" value="@src.Id" checked="@linked.Contains(src.Id)" /> @src.Name</label>
+                                    }
+                                    @if (!p.FundingSources.Any()) { <p class="text-[11px] text-muted-foreground">Dự án chưa có nguồn tài trợ. Thêm ở tab Ngân sách.</p> }
+                                    <p class="text-[10px] leading-4 text-muted-foreground">Nhà tài trợ chỉ thấy báo cáo, quyền lợi và khoản góp của các nguồn được tick (số liệu dòng tiền của cả dự án vẫn hiện, chứng từ đã che).</p>
+                                    <button type="submit" class="btn btn-outline h-9 px-3 text-xs"><i data-lucide="check"></i> Lưu nguồn</button>
+                                </form>
+                            </details>
+                        }
                         @if (m.UserId != myId)
                         {
                             <details class="w-full rounded-lg border border-destructive/15 bg-card text-xs">
@@ -285,6 +303,19 @@
                                 }
                             </select>
                             <button type="submit" class="btn btn-primary h-9 px-3 text-xs"><i data-lucide="check"></i> Duyệt</button>
+                            @if (p.FundingSources.Any())
+                            {
+                                <details class="relative text-xs">
+                                    <summary class="cursor-pointer select-none rounded-lg border border-input px-2 py-2 font-semibold text-muted-foreground">Nguồn tài trợ (nếu là Nhà tài trợ)</summary>
+                                    <div class="absolute z-10 mt-1 w-64 space-y-2 rounded-lg border bg-card p-3 shadow-lg">
+                                        @foreach (var src in p.FundingSources)
+                                        {
+                                            <label class="flex items-center gap-2"><input type="checkbox" name="sponsorSourceIds" value="@src.Id" /> @src.Name</label>
+                                        }
+                                        <p class="text-[10px] leading-4 text-muted-foreground">Bỏ qua nếu vai trò không phải Nhà tài trợ; có thể gắn sau.</p>
+                                    </div>
+                                </details>
+                            }
                         </form>
                         <form asp-action="RejectJoin" asp-route-id="@p.Id" method="post" class="flex flex-1 items-center gap-2">
                             <input type="hidden" name="requestId" value="@r.Id" />

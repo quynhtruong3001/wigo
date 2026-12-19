@@ -28,7 +28,14 @@
 
 <main class="min-h-screen bg-[#f4f1f8] px-4 py-6 print:bg-white print:p-0 sm:py-10">
     <div class="mx-auto mb-5 flex max-w-[860px] flex-col justify-between gap-3 print:hidden sm:flex-row sm:items-center">
-        <a asp-action="Report" asp-route-id="@p.Id" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Về Báo cáo</a>
+        @if (Model.IsSponsorViewer)
+        {
+            <a asp-controller="Sponsor" asp-action="Dashboard" asp-route-projectId="@p.Id" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Về trang nhà tài trợ</a>
+        }
+        else
+        {
+            <a asp-action="Report" asp-route-id="@p.Id" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Về Báo cáo</a>
+        }
         <div class="flex flex-wrap gap-2">
             @if (Model.CanEdit)
             {

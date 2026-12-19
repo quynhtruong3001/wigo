@@ -501,8 +501,23 @@ public class WigoUiService : IWigoUiService
         _ctx.TrackingTokens.RemoveRange(tokens);
         var redactedUrls = (await _ctx.EvidenceRedactions.AsNoTracking().Where(r => r.Expense != null && r.Expense.ProjectId == projectId && r.RedactedUrls != null).Select(r => r.RedactedUrls!).ToListAsync())
             .SelectMany(s => s.Split('|', StringSplitOptions.RemoveEmptyEntries)).ToList();
+        // 1w32: file minh chứng quyền lợi + chứng từ góp vốn của nhà tài trợ.
+        var sponsorUrls = (await _ctx.SponsorBenefits.AsNoTracking().Where(b => b.ProjectId == projectId && b.ProofUrls != null).Select(b => b.ProofUrls!).ToListAsync())
+            .Concat(await _ctx.SponsorContributions.AsNoTracking().Where(c => c.ProjectId == projectId && c.ProofUrls != null).Select(c => c.ProofUrls!).ToListAsync())
+            .SelectMany(s => s.Split('|', StringSplitOptions.RemoveEmptyEntries)).ToList();
+        redactedUrls.AddRange(sponsorUrls);
+        // Thứ tự xóa: các bảng tham chiếu nguồn / giao dịch bằng NoAction phải biến mất trước khi nguồn và giao dịch bị cascade xóa.
+        _ctx.SponsorQuestions.RemoveRange(_ctx.SponsorQuestions.Where(q => q.ProjectId == projectId));
+        _ctx.SponsorBenefits.RemoveRange(_ctx.SponsorBenefits.Where(b => b.ProjectId == projectId));
+        _ctx.SponsorContributions.RemoveRange(_ctx.SponsorContributions.Where(c => c.ProjectId == projectId));
+        _ctx.SponsorSourceLinks.RemoveRange(_ctx.SponsorSourceLinks.Where(l => l.Member.ProjectId == projectId));
+        _ctx.LeadNotifications.RemoveRange(_ctx.LeadNotifications.Where(n => n.ProjectId == projectId && n.TargetUserId != null));
+        // Xóa riêng trước (cùng giao dịch): nếu để chung một SaveChanges, EF có thể xóa dự án trước và cascade đã xóa mất dòng liên kết → lỗi concurrency.
+        await using var tx = await _ctx.Database.BeginTransactionAsync();
+        await _ctx.SaveChangesAsync();
         _ctx.Projects.Remove(p); // categories, funding sources and expenses cascade
         var deleted = await _ctx.SaveChangesAsync() > 0;
+        await tx.CommitAsync();
         if (deleted) UploadedFiles.DeleteUrls(_env.WebRootPath, redactedUrls);
         return deleted;
     }
@@ -1163,13 +1178,13 @@ public class WigoUiService : IWigoUiService
 
     public async Task<List<WigoNotification>> GetNotificationsAsync(HashSet<int>? projectIds, int take = 20)
     {
-        var q = _ctx.LeadNotifications.AsNoTracking().AsQueryable();
+        var q = _ctx.LeadNotifications.AsNoTracking().Where(n => n.TargetUserId == null);
         if (projectIds != null) q = q.Where(n => projectIds.Contains(n.ProjectId));
         var rows = await q.OrderByDescending(n => n.CreatedAt).Take(take).ToListAsync();
         var names = await _ctx.Projects.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Name);
         return rows.Select(n => new WigoNotification
         {
-            Id = n.Id, ProjectId = n.ProjectId, ProjectName = names.GetValueOrDefault(n.ProjectId, ""), ExpenseId = n.ExpenseId, Title = n.Title,
+            Id = n.Id, ProjectId = n.ProjectId, ProjectName = names.GetValueOrDefault(n.ProjectId, ""), ExpenseId = n.ExpenseId, Title = n.Title, Kind = n.Kind,
             Reasons = (n.Message ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList(),
             UploaderName = n.UploaderName, UploadedAt = ToLocal(n.UploadedAt), Severity = n.Severity, IsRead = n.ReadAt != null,
         }).ToList();
@@ -1177,7 +1192,7 @@ public class WigoUiService : IWigoUiService
 
     public async Task MarkNotificationsReadAsync(HashSet<int>? projectIds, long? id = null)
     {
-        var q = _ctx.LeadNotifications.Where(n => n.ReadAt == null);
+        var q = _ctx.LeadNotifications.Where(n => n.ReadAt == null && n.TargetUserId == null);
         if (projectIds != null) q = q.Where(n => projectIds.Contains(n.ProjectId));
         if (id.HasValue) q = q.Where(n => n.Id == id.Value);
         foreach (var n in await q.ToListAsync()) n.ReadAt = DateTime.UtcNow;

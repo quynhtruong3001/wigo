@@ -75,6 +75,7 @@
                             @if (!r.ExpenseIsPublic)
                             {
                                 <span class="badge badge-outline mt-1 inline-flex rounded-md bg-muted text-[10px] text-muted-foreground">Khoản đang ẩn khỏi cổng</span>
+                                if (ViewBag.HasSponsor == true) { <span class="badge badge-outline mt-1 inline-flex rounded-md bg-secondary text-[10px] text-primary">Chỉ nhà tài trợ xem</span> }
                             }
                         </td>
                         <td>

@@ -29,7 +29,7 @@ public interface IProjectInviteService
     Task<WigoSubmitJoinVm> SubmitJoinPageAsync(int projectId, string userId);
     /// <summary>Gửi yêu cầu tham gia với vai trò Thành viên nộp (không qua link mời) từ link nộp dài hạn; Trưởng dự án vẫn duyệt và chọn lại vai trò.</summary>
     Task<(bool Ok, string Message)> RequestSubmitterJoinAsync(int projectId, string userId, string? message);
-    Task<(bool Ok, string Message)> ApproveAsync(int projectId, int requestId, string role, ClaimsPrincipal by);
+    Task<(bool Ok, string Message)> ApproveAsync(int projectId, int requestId, string role, ClaimsPrincipal by, IEnumerable<int>? sponsorSourceIds = null);
     Task<(bool Ok, string Message)> RejectAsync(int projectId, int requestId, string? reason, ClaimsPrincipal by);
 }
 
@@ -37,8 +37,9 @@ public class ProjectInviteService : IProjectInviteService
 {
     private readonly WigoDbContext _ctx;
     private readonly IProjectAccessService _access;
+    private readonly ISponsorService _sponsors;
 
-    public ProjectInviteService(WigoDbContext ctx, IProjectAccessService access) { _ctx = ctx; _access = access; }
+    public ProjectInviteService(WigoDbContext ctx, IProjectAccessService access, ISponsorService sponsors) { _ctx = ctx; _access = access; _sponsors = sponsors; }
 
     private static string? UserId(ClaimsPrincipal user) => user.FindFirstValue(ClaimTypes.NameIdentifier);
 
@@ -212,7 +213,7 @@ public class ProjectInviteService : IProjectInviteService
         return (true, "Đã gửi yêu cầu. Trưởng dự án sẽ xem và duyệt; bạn quay lại link này để kiểm tra.");
     }
 
-    public async Task<(bool Ok, string Message)> ApproveAsync(int projectId, int requestId, string role, ClaimsPrincipal by)
+    public async Task<(bool Ok, string Message)> ApproveAsync(int projectId, int requestId, string role, ClaimsPrincipal by, IEnumerable<int>? sponsorSourceIds = null)
     {
         var r = await _ctx.ProjectJoinRequests.Include(x => x.User).FirstOrDefaultAsync(x => x.Id == requestId && x.ProjectId == projectId);
         if (r == null) return (false, "Không tìm thấy yêu cầu.");
@@ -225,7 +226,14 @@ public class ProjectInviteService : IProjectInviteService
         var name = r.User.FullName ?? r.User.Email ?? r.User.PhoneNumber ?? "thành viên";
         Log(projectId, "join_approved", actor, UserId(by), "lead", $"{name} · {WigoRoles.Label(role)}{(role == r.RequestedRole ? "" : $" (xin {WigoRoles.Label(r.RequestedRole)})")}");
         await _ctx.SaveChangesAsync();
-        return (true, $"Đã duyệt {name} với vai trò {WigoRoles.Label(role)}.");
+        // 1w32: duyệt vào vai trò Nhà tài trợ có thể gắn luôn các nguồn tài trợ (tùy chọn).
+        var sourceNote = string.Empty;
+        if (role == WigoRoles.Sponsor && sponsorSourceIds != null && sponsorSourceIds.Any())
+        {
+            var memberId = await _ctx.ProjectMembers.AsNoTracking().Where(m => m.ProjectId == projectId && m.UserId == r.UserId).Select(m => (int?)m.Id).FirstOrDefaultAsync();
+            if (memberId != null) { var linked = await _sponsors.SetMemberSourcesAsync(projectId, memberId.Value, sponsorSourceIds, by); sourceNote = " " + linked.Message; }
+        }
+        return (true, $"Đã duyệt {name} với vai trò {WigoRoles.Label(role)}.{sourceNote}");
     }
 
     public async Task<(bool Ok, string Message)> RejectAsync(int projectId, int requestId, string? reason, ClaimsPrincipal by)

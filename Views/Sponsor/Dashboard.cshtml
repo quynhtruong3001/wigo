@@ -1,0 +1,255 @@
+@model Wigo.ViewModels.SponsorDashboardVm
+@*
+    1w32: trang tổng hợp của nhà tài trợ (chỉ đọc). Số liệu dự án + phần của mình, dòng tiền kèm chứng từ ĐÃ CHE (không bao giờ file gốc),
+    quyền lợi truyền thông, báo khoản đã chuyển và đặt câu hỏi về một khoản.
+*@
+@{
+    ViewData["Title"] = Model.ProjectName + " · Nhà tài trợ";
+    Layout = "_Layout";
+    var pid = Model.ProjectId;
+    const string th = "text-[10px] font-bold tracking-[0.05em] text-muted-foreground uppercase";
+    string Chip(bool active) => "rounded-full border px-3 py-2 text-xs font-semibold transition " + (active ? "border-primary bg-secondary text-primary" : "border-primary/10 text-muted-foreground hover:bg-muted");
+    string StatusBadge(string s) => s switch
+    {
+        Wigo.Models.SponsorContribution.Confirmed => "border-[#bbdfd1] bg-success-soft text-success",
+        Wigo.Models.SponsorContribution.Rejected => "border-destructive/20 bg-danger-soft text-destructive",
+        _ => "border-[#efcf8f] bg-warning-soft text-warning",
+    };
+    string StatusText(string s) => s switch { Wigo.Models.SponsorContribution.Confirmed => "Đã xác nhận", Wigo.Models.SponsorContribution.Rejected => "Bị từ chối", _ => "Chờ xác nhận" };
+    var today = WigoUi.NowLocal().ToString("yyyy-MM-dd");
+}
+<main class="app-canvas min-h-screen">
+    <partial name="_SponsorHeader" model='Url.Action("Index", "Sponsor")' />
+    <section class="brand-gradient text-white">
+        <div class="mx-auto max-w-7xl px-5 py-10 lg:px-8">
+            <p class="text-[11px] font-semibold tracking-[0.06em] text-white/60 uppercase">@Model.Organization</p>
+            <h1 class="mt-2 text-balance text-3xl leading-tight font-semibold tracking-[-0.04em] sm:text-4xl">@Model.ProjectName</h1>
+            <div class="mt-4 flex flex-wrap items-center gap-3 text-xs text-white/60">
+                <span class="flex items-center gap-2"><i data-lucide="calendar-days" class="size-3.5"></i> @Model.Period</span>
+                @if (Model.PublicEnabled && Model.PublicToken != null)
+                {
+                    <a href="/p/@Model.PublicToken" class="flex items-center gap-2 font-semibold text-white hover:underline"><i data-lucide="globe" class="size-3.5"></i> Cổng minh bạch công khai</a>
+                }
+            </div>
+        </div>
+    </section>
+
+    <div class="mx-auto max-w-7xl space-y-10 px-5 py-8 lg:px-8 lg:py-10">
+        @if (Model.Notices.Any())
+        {
+            <section class="rounded-2xl border border-primary/10 bg-card p-5">
+                <h2 class="text-sm font-semibold text-brand-ink">Thông báo</h2>
+                <div class="mt-3 divide-y">
+                    @foreach (var n in Model.Notices)
+                    {
+                        <div class="py-2.5 @(n.IsRead ? "" : "font-semibold")">
+                            <p class="text-xs text-brand-ink">@n.Title <span class="font-normal text-muted-foreground">· @n.At.ToString("dd/MM/yyyy HH:mm")</span></p>
+                            @if (!string.IsNullOrWhiteSpace(n.Message)) { <p class="mt-0.5 text-[11px] font-normal leading-4 text-muted-foreground">@n.Message</p> }
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+
+        <section>
+            <h2 class="text-lg font-semibold text-brand-ink">Toàn dự án</h2>
+            <div class="mt-3 grid gap-4 sm:grid-cols-3">
+                @foreach (var (label, value, note) in new[] {
+                    ("Tiền vào đã ghi nhận", WigoUi.Money(Model.Received), "Nguồn tài trợ + khoản thu"),
+                    ("Tiền ra đã ghi nhận", WigoUi.Money(Model.Spent), "Khoản chi đã duyệt"),
+                    ("Số dư hiện tại", WigoUi.Money(Model.Balance), "Tiền vào trừ tiền ra") })
+                {
+                    <article class="rounded-2xl border border-primary/10 bg-card p-5"><p class="@th">@label</p><p class="money mt-2 text-[22px] font-semibold tracking-[-0.035em] text-brand-ink">@value</p><p class="mt-1 text-xs text-muted-foreground">@note</p></article>
+                }
+            </div>
+        </section>
+
+        <section>
+            <h2 class="text-lg font-semibold text-brand-ink">Phần của bạn</h2>
+            @if (!Model.MySources.Any())
+            {
+                <p class="mt-3 rounded-xl border border-dashed p-5 text-center text-xs text-muted-foreground">Bạn chưa được gắn với nguồn tài trợ nào của dự án này. Hãy nhờ Trưởng dự án gắn nguồn của bạn để xem phần đóng góp, quyền lợi và báo cáo riêng.</p>
+            }
+            else
+            {
+                <div class="mt-3 overflow-hidden rounded-lg border bg-card">
+                    <div class="ui-table-wrap">
+                        <table class="ui-table">
+                            <thead class="bg-[#faf9f7]"><tr class="hover:bg-[#faf9f7]"><th class="px-5 @th">Nguồn tài trợ</th><th class="@th text-right">Đã góp</th><th class="@th text-right">Đã chi từ nguồn</th><th class="@th text-right">Còn lại</th><th class="px-5 @th text-right">Báo cáo</th></tr></thead>
+                            <tbody>
+                                @foreach (var s in Model.MySources)
+                                {
+                                    <tr>
+                                        <td class="px-5 text-sm font-semibold text-brand-ink">@s.Name</td>
+                                        <td class="money text-right text-sm">@WigoUi.Money(s.Contributed)</td>
+                                        <td class="money text-right text-sm">@WigoUi.Money(s.Spent)</td>
+                                        <td class="money text-right text-sm font-semibold @(s.Remaining < 0 ? "text-destructive" : "text-brand-ink")">@WigoUi.Money(s.Remaining)</td>
+                                        <td class="px-5 text-right"><a asp-controller="Projects" asp-action="SponsorReport" asp-route-id="@pid" asp-route-sourceId="@s.Id" class="btn btn-outline btn-sm"><i data-lucide="file-text"></i> Xem báo cáo</a></td>
+                                    </tr>
+                                }
+                                @if (Model.MySources.Count > 1)
+                                {
+                                    <tr class="bg-[#faf9f7]"><td class="px-5 text-xs font-semibold text-muted-foreground">Tổng</td><td class="money text-right text-sm font-semibold">@WigoUi.Money(Model.MyContributed)</td><td class="money text-right text-sm font-semibold">@WigoUi.Money(Model.MySpent)</td><td class="money text-right text-sm font-semibold">@WigoUi.Money(Model.MyContributed - Model.MySpent)</td><td></td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+        </section>
+
+        <section id="flow">
+            <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+                <div><h2 class="text-lg font-semibold text-brand-ink">Dòng tiền của dự án</h2><p class="mt-1 text-xs leading-5 text-muted-foreground">Các khoản đã ghi sổ, mới nhất trước. Chứng từ chỉ hiện bản đã che thông tin cá nhân.</p></div>
+                <div class="flex flex-wrap gap-2">
+                    <a href="@Url.Action("Dashboard", "Sponsor", new { projectId = pid })#flow" class="@Chip(!Model.MineOnly)">Tất cả khoản</a>
+                    <a href="@Url.Action("Dashboard", "Sponsor", new { projectId = pid, mine = true })#flow" class="@Chip(Model.MineOnly)">Chỉ khoản từ nguồn của tôi</a>
+                </div>
+            </div>
+            @if (Model.FlowTotal > Model.Flow.Count)
+            {
+                <p class="mt-3 rounded-lg bg-brand-cream px-4 py-2.5 text-[11px] text-[#6b3a08]">Đang hiện @Model.Flow.Count khoản mới nhất trong tổng @Model.FlowTotal khoản.@(Model.MineOnly ? "" : " Dùng bộ lọc “Chỉ khoản từ nguồn của tôi” để thu hẹp.")</p>
+            }
+            <div class="mt-3 space-y-3">
+                @if (!Model.Flow.Any())
+                {
+                    <p class="rounded-xl border border-dashed p-6 text-center text-xs text-muted-foreground">Chưa có khoản nào được ghi sổ@(Model.MineOnly ? " từ nguồn của bạn" : "").</p>
+                }
+                @foreach (var r in Model.Flow)
+                {
+                    <article class="rounded-2xl border bg-card p-4 @(r.IsMine ? "border-primary/25" : "")">
+                        <div class="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-brand-ink">@r.Title</p>
+                                <p class="mt-0.5 text-[11px] text-muted-foreground">@r.Code · @r.Date.ToString("dd/MM/yyyy") · @r.Category@(r.Vendor == null ? "" : " · " + r.Vendor)</p>
+                                <p class="mt-1 text-[11px] text-muted-foreground">Nguồn: <strong class="text-brand-ink">@r.FundingSource</strong>@if (r.IsMine) { <span class="ml-1.5 rounded-md bg-secondary px-1.5 py-0.5 text-[10px] font-bold text-primary">Của bạn</span> }</p>
+                            </div>
+                            <p class="money shrink-0 text-base font-semibold @(r.IsIncome ? "text-success" : "text-brand-ink")">@(r.IsIncome ? "+" : "−")@WigoUi.Money(r.Amount)</p>
+                        </div>
+                        @if (r.Evidence.Any())
+                        {
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                @foreach (var (rid, pages) in r.Evidence)
+                                {
+                                    for (var pg = 0; pg < pages; pg++)
+                                    {
+                                        var src = Url.Action("Evidence", "Sponsor", new { projectId = pid, redactionId = rid, page = pg });
+                                        <a href="@src" target="_blank" rel="noopener"><img src="@src" alt="Chứng từ đã che" loading="lazy" class="h-20 w-20 rounded-lg border object-cover" /></a>
+                                    }
+                                }
+                            </div>
+                        }
+                        @if (r.EvidencePending)
+                        {
+                            <p class="mt-3 flex items-center gap-2 text-[11px] text-warning"><i data-lucide="scan-eye" class="size-3.5"></i> Chứng từ đang được che, chưa hiển thị.</p>
+                        }
+                        @if (!r.Evidence.Any() && !r.EvidencePending)
+                        {
+                            <p class="mt-3 flex items-center gap-2 text-[11px] text-muted-foreground"><i data-lucide="eye-off" class="size-3.5"></i> Không hiển thị chứng từ.</p>
+                        }
+                        <details class="mt-3 text-xs">
+                            <summary class="cursor-pointer select-none font-semibold text-primary">Hỏi người phụ trách về khoản này</summary>
+                            <form asp-action="Ask" asp-route-projectId="@pid" method="post" class="mt-2 flex flex-col gap-2 sm:flex-row">
+                                <input type="hidden" name="expenseId" value="@r.ExpenseId" />
+                                <input name="question" maxlength="1000" required class="input h-10 flex-1" placeholder="Câu hỏi của bạn (tối đa 1000 ký tự)" />
+                                <button type="submit" class="btn btn-primary h-10 px-4 text-xs"><i data-lucide="send"></i> Gửi câu hỏi</button>
+                            </form>
+                        </details>
+                    </article>
+                }
+            </div>
+        </section>
+
+        <section id="benefits">
+            <h2 class="text-lg font-semibold text-brand-ink">Quyền lợi truyền thông</h2>
+            @if (!Model.Benefits.Any())
+            {
+                <p class="mt-3 rounded-xl border border-dashed p-5 text-center text-xs text-muted-foreground">Chưa có quyền lợi nào được ghi cho nguồn của bạn.</p>
+            }
+            <div class="mt-3 grid gap-4 md:grid-cols-2">
+                @foreach (var b in Model.Benefits)
+                {
+                    <article class="rounded-2xl border bg-card p-5">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0"><p class="@th">@b.SourceName</p><h3 class="mt-1 text-sm font-semibold text-brand-ink">@b.Title</h3></div>
+                            <span class="badge badge-outline shrink-0 rounded-md @(b.IsDone ? "border-[#bbdfd1] bg-success-soft text-success" : "bg-muted text-muted-foreground")">@(b.IsDone ? "Đã thực hiện" : "Dự kiến")</span>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(b.Description)) { <p class="mt-2 text-xs leading-5 text-muted-foreground">@b.Description</p> }
+                        @if (b.DueDate != null) { <p class="mt-2 text-[11px] text-muted-foreground">Hạn: @b.DueDate.Value.ToString("dd/MM/yyyy")</p> }
+                        @if (b.ProofCount > 0)
+                        {
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                @for (var i = 0; i < b.ProofCount; i++)
+                                {
+                                    var href = Url.Action("BenefitFile", "Sponsor", new { projectId = pid, benefitId = b.Id, index = i });
+                                    if (b.ProofIsPdf[i]) { <a href="@href" target="_blank" rel="noopener" class="btn btn-outline btn-sm"><i data-lucide="file-text"></i> Minh chứng @(i + 1) (PDF)</a> }
+                                    else { <a href="@href" target="_blank" rel="noopener"><img src="@href" alt="Minh chứng @(i + 1)" loading="lazy" class="h-20 w-20 rounded-lg border object-cover" /></a> }
+                                }
+                            </div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(b.ProofLink)) { <a href="@b.ProofLink" target="_blank" rel="noopener noreferrer nofollow" class="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary"><i data-lucide="external-link" class="size-3.5"></i> Xem bài đăng minh chứng</a> }
+                    </article>
+                }
+            </div>
+        </section>
+
+        <section id="contributions">
+            <h2 class="text-lg font-semibold text-brand-ink">Khoản đã chuyển</h2>
+            <p class="mt-1 text-xs leading-5 text-muted-foreground">Báo khoản bạn đã chuyển kèm ảnh chuyển khoản. Người phụ trách xác nhận thì số tiền được cộng vào nguồn tài trợ của bạn.</p>
+            @if (Model.MySources.Any())
+            {
+                <form asp-action="Contribute" asp-route-projectId="@pid" method="post" enctype="multipart/form-data" class="mt-3 grid gap-3 rounded-2xl border bg-[#faf8fc] p-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div><label class="label" for="c-source">Nguồn tài trợ</label><select id="c-source" name="sourceId" class="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm">@foreach (var s in Model.MySources) { <option value="@s.Id">@s.Name</option> }</select></div>
+                    <div><label class="label" for="c-amount">Số tiền (₫)</label><input id="c-amount" name="amount" inputmode="numeric" required class="input" placeholder="5.000.000" /></div>
+                    <div><label class="label" for="c-date">Ngày chuyển</label><input id="c-date" name="transferDate" type="date" required max="@today" class="input" /></div>
+                    <div><label class="label" for="c-files">Ảnh / PDF chuyển khoản (bắt buộc)</label><input id="c-files" name="proofs" type="file" multiple required accept="image/jpeg,image/png,image/webp,application/pdf" class="input h-11 pt-2.5" /></div>
+                    <div class="sm:col-span-2 lg:col-span-3"><label class="label" for="c-note">Ghi chú</label><input id="c-note" name="note" maxlength="1000" class="input" placeholder="Nội dung chuyển khoản, đợt góp…" /></div>
+                    <div class="flex items-end"><button type="submit" class="btn btn-primary w-full"><i data-lucide="upload"></i> Gửi</button></div>
+                    <p class="text-[10px] leading-4 text-muted-foreground sm:col-span-2 lg:col-span-4">Tối đa 5 file, mỗi file ≤ 10 MB (JPG, PNG, WEBP, PDF).</p>
+                </form>
+            }
+            <div class="mt-3 space-y-2">
+                @foreach (var c in Model.Contributions)
+                {
+                    <div class="rounded-xl border bg-card p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <p class="text-sm font-semibold text-brand-ink">@c.SourceName · <span class="money">@WigoUi.Money(c.Amount)</span></p>
+                            <span class="badge badge-outline rounded-md @StatusBadge(c.Status)">@StatusText(c.Status)</span>
+                        </div>
+                        <p class="mt-1 text-[11px] text-muted-foreground">Chuyển ngày @c.TransferDate.ToString("dd/MM/yyyy") · gửi @c.CreatedAt.ToString("dd/MM/yyyy HH:mm")@(string.IsNullOrWhiteSpace(c.Note) ? "" : " · " + c.Note)</p>
+                        @if (c.Status == Wigo.Models.SponsorContribution.Rejected) { <p class="mt-1 text-[11px] text-destructive">Lý do từ chối: @c.RejectReason</p> }
+                        @if (c.ReviewedAt != null) { <p class="mt-1 text-[11px] text-muted-foreground">@c.ReviewedByName · @c.ReviewedAt.Value.ToString("dd/MM/yyyy")</p> }
+                        <div class="mt-2 flex flex-wrap gap-2">
+                            @for (var i = 0; i < c.ProofCount; i++)
+                            {
+                                <a href="@Url.Action("ContributionFile", "Sponsor", new { projectId = pid, contributionId = c.Id, index = i })" target="_blank" rel="noopener" class="btn btn-ghost btn-sm"><i data-lucide="paperclip"></i> Chứng từ @(i + 1)</a>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section id="questions">
+            <h2 class="text-lg font-semibold text-brand-ink">Câu hỏi của bạn</h2>
+            @if (!Model.Questions.Any())
+            {
+                <p class="mt-3 rounded-xl border border-dashed p-5 text-center text-xs text-muted-foreground">Bạn chưa đặt câu hỏi nào. Mở một khoản ở mục Dòng tiền rồi chọn “Hỏi người phụ trách”.</p>
+            }
+            <div class="mt-3 space-y-2">
+                @foreach (var q in Model.Questions)
+                {
+                    <div class="rounded-xl border bg-card p-4">
+                        <p class="text-[11px] text-muted-foreground">@q.ExpenseCode · @q.ExpenseTitle · @WigoUi.Money(q.ExpenseAmount) · @q.AskedAt.ToString("dd/MM/yyyy HH:mm")</p>
+                        <p class="mt-1 text-sm text-brand-ink">@q.Question</p>
+                        @if (q.Answer != null)
+                        {
+                            <p class="mt-2 rounded-lg bg-success-soft p-3 text-xs leading-5 text-brand-ink"><strong>@q.AnsweredByName</strong> · @q.AnsweredAt!.Value.ToString("dd/MM/yyyy HH:mm")<br />@q.Answer</p>
+                        }
+                        else { <p class="mt-2 text-[11px] text-warning">Đang chờ trả lời.</p> }
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
+</main>

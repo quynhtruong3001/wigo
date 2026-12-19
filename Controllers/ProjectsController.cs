@@ -22,9 +22,11 @@ public class ProjectsController : Controller
     private readonly ISubmitLinkService _submitLinks;
     private readonly IRedactionService _redactions;
     private readonly IRedactionSuggestService _suggest;
+    private readonly ISponsorService _sponsors;
 
-    public ProjectsController(IProjectService projectService, IWigoUiService ui, IProjectAccessService access, IReportExportService reports, IProjectInviteService invites, ISubmitLinkService submitLinks, IRedactionService redactions, IRedactionSuggestService suggest)
+    public ProjectsController(IProjectService projectService, IWigoUiService ui, IProjectAccessService access, IReportExportService reports, IProjectInviteService invites, ISubmitLinkService submitLinks, IRedactionService redactions, IRedactionSuggestService suggest, ISponsorService sponsors)
     {
+        _sponsors = sponsors;
         _invites = invites;
         _submitLinks = submitLinks;
         _redactions = redactions;
@@ -84,6 +86,7 @@ public class ProjectsController : Controller
         if (view == "Share")
         {
             vm.Members = await _access.MembersAsync(id.Value);
+            vm.SponsorLinks = await _sponsors.LinksAsync(id.Value);
             if (WigoRoles.CanApprove(role)) vm.SubmitLinks = await _submitLinks.LinksAsync(id.Value);
             if (WigoRoles.CanManage(role))
             {
@@ -259,9 +262,16 @@ public class ProjectsController : Controller
     {
         var role = await _access.RoleAsync(User, id);
         if (!WigoRoles.CanSeeSponsorReport(role)) return NoAccess();
+        // 1w32: nhà tài trợ chỉ mở báo cáo của nguồn mình đại diện.
+        if (role == WigoRoles.Sponsor)
+        {
+            var uid = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (uid == null || !(await _sponsors.MySourceIdsAsync(id, uid)).Contains(sourceId)) return NotFound();
+        }
         var vm = await _ui.GetSponsorReportAsync(id, sourceId, watermark);
         if (vm == null) return NotFound();
         vm.CanEdit = WigoRoles.CanManage(role);
+        vm.IsSponsorViewer = role == WigoRoles.Sponsor;
         this.RememberProject(id);
         return View(vm);
     }
@@ -398,10 +408,10 @@ public class ProjectsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ApproveJoin(int id, int requestId, string role)
+    public async Task<IActionResult> ApproveJoin(int id, int requestId, string role, List<int>? sponsorSourceIds)
     {
         if (!await CanManageAsync(id)) return NoAccess(id);
-        var (ok, message) = await _invites.ApproveAsync(id, requestId, role, User);
+        var (ok, message) = await _invites.ApproveAsync(id, requestId, role, User, sponsorSourceIds);
         this.Toast(ok ? "Đã duyệt yêu cầu" : "Chưa duyệt được", message, ok ? "success" : "warning");
         return Redirect(Url.Action(nameof(Share), new { id }) + "#join-requests");
     }
@@ -441,7 +451,8 @@ public class ProjectsController : Controller
     private async Task<int?> NextPendingRedactionIdAsync(int projectId, int excludeRid)
     {
         var rows = await _redactions.ListAsync(projectId);
-        return rows.Where(r => r.EvidenceIndex >= 0 && r.Status == RedactionStatus.Pending && r.ExpenseIsPublic && r.Id != excludeRid)
+        var sponsor = await _redactions.HasActiveSponsorAsync(projectId);
+        return rows.Where(r => r.EvidenceIndex >= 0 && r.Status == RedactionStatus.Pending && (r.ExpenseIsPublic || sponsor) && r.Id != excludeRid)
             .Select(r => (int?)r.Id).FirstOrDefault();
     }
 
@@ -455,10 +466,12 @@ public class ProjectsController : Controller
         var role = await _access.RoleAsync(User, id) ?? "";
 
         var all = (await _redactions.ListAsync(id)).Where(r => r.EvidenceIndex >= 0).ToList();
+        var sponsor = await _redactions.HasActiveSponsorAsync(id);
+        ViewBag.HasSponsor = sponsor;
         var counts = new Dictionary<RedactionStatus, int>();
         foreach (var r in all)
         {
-            if (r.Status == RedactionStatus.Pending && !r.ExpenseIsPublic) continue;
+            if (r.Status == RedactionStatus.Pending && !r.ExpenseIsPublic && !sponsor) continue;
             counts[r.Status] = counts.GetValueOrDefault(r.Status) + 1;
         }
 
@@ -466,7 +479,7 @@ public class ProjectsController : Controller
         if (!RedactionFilters.Contains(filter)) filter = "pending";
         var rows = filter switch
         {
-            "pending" => all.Where(r => r.Status == RedactionStatus.Pending && r.ExpenseIsPublic).ToList(),
+            "pending" => all.Where(r => r.Status == RedactionStatus.Pending && (r.ExpenseIsPublic || sponsor)).ToList(),
             "redacted" => all.Where(r => r.Status == RedactionStatus.Redacted).ToList(),
             "notneeded" => all.Where(r => r.Status == RedactionStatus.NotNeeded).ToList(),
             "notpublic" => all.Where(r => r.Status == RedactionStatus.NotPublic).ToList(),
@@ -526,7 +539,8 @@ public class ProjectsController : Controller
         var originalUrl = Url.Action("Evidence", "Expenses", new { id = row.ExpenseId, index });
         if (originalUrl == null) return NotFound();
 
-        var nextId = all.Where(r => r.Status == RedactionStatus.Pending && r.ExpenseIsPublic && r.Id != rid)
+        var sponsorOn = await _redactions.HasActiveSponsorAsync(projectId);
+        var nextId = all.Where(r => r.Status == RedactionStatus.Pending && (r.ExpenseIsPublic || sponsorOn) && r.Id != rid)
             .Select(r => (int?)r.Id).FirstOrDefault();
         var redactedPageCount = redaction.RedactedUrlList.Count;
         var (aiOk, aiModel) = await _suggest.AvailabilityAsync(HttpContext.RequestAborted);

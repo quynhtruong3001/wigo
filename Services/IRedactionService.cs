@@ -49,4 +49,6 @@ public interface IRedactionService
 
     /// <summary>Số chứng từ đang chờ che của các khoản đã ghi sổ và đang công khai trong dự án.</summary>
     Task<int> PendingCountAsync(int projectId);
+    /// <summary>1w32: dự án có thành viên nhà tài trợ đang hoạt động (khi đó mọi khoản đã ghi sổ vào hàng chờ che).</summary>
+    Task<bool> HasActiveSponsorAsync(int projectId);
 }

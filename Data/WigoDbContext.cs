@@ -38,6 +38,10 @@ public class WigoDbContext : IdentityDbContext<User>
     public DbSet<DocumentCheck> DocumentChecks { get; set; } = null!;
     public DbSet<EvidenceRedaction> EvidenceRedactions { get; set; } = null!;
     public DbSet<ExpenseRefund> ExpenseRefunds { get; set; } = null!;
+    public DbSet<SponsorSourceLink> SponsorSourceLinks { get; set; } = null!;
+    public DbSet<SponsorBenefit> SponsorBenefits { get; set; } = null!;
+    public DbSet<SponsorContribution> SponsorContributions { get; set; } = null!;
+    public DbSet<SponsorQuestion> SponsorQuestions { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -175,6 +179,22 @@ public class WigoDbContext : IdentityDbContext<User>
         modelBuilder.Entity<ExpenseRefund>().HasOne(r => r.Expense).WithMany(e => e.Refunds)
             .HasForeignKey(r => r.ExpenseId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<ExpenseRefund>().HasIndex(r => r.ExpenseId);
+
+        // 1w32: tài khoản nhà tài trợ. Liên kết → thành viên cascade; mọi khóa ngoại tới nguồn / giao dịch dùng NoAction vì Project đã cascade tới chúng (tránh "multiple cascade paths").
+        modelBuilder.Entity<SponsorSourceLink>().HasOne(l => l.Member).WithMany().HasForeignKey(l => l.ProjectMemberId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<SponsorSourceLink>().HasOne(l => l.Source).WithMany().HasForeignKey(l => l.FundingSourceId).OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<SponsorSourceLink>().HasIndex(l => new { l.ProjectMemberId, l.FundingSourceId }).IsUnique();
+        modelBuilder.Entity<SponsorSourceLink>().HasIndex(l => l.FundingSourceId);
+        modelBuilder.Entity<SponsorBenefit>().HasOne(b => b.Project).WithMany().HasForeignKey(b => b.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<SponsorBenefit>().HasOne(b => b.Source).WithMany().HasForeignKey(b => b.FundingSourceId).OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<SponsorBenefit>().HasIndex(b => new { b.ProjectId, b.FundingSourceId });
+        modelBuilder.Entity<SponsorContribution>().HasOne(c => c.Project).WithMany().HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<SponsorContribution>().HasOne(c => c.Source).WithMany().HasForeignKey(c => c.FundingSourceId).OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<SponsorContribution>().HasIndex(c => new { c.ProjectId, c.Status });
+        modelBuilder.Entity<SponsorQuestion>().HasOne(q => q.Project).WithMany().HasForeignKey(q => q.ProjectId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<SponsorQuestion>().HasOne(q => q.Expense).WithMany().HasForeignKey(q => q.ExpenseId).OnDelete(DeleteBehavior.NoAction);
+        modelBuilder.Entity<SponsorQuestion>().HasIndex(q => new { q.ProjectId, q.AnsweredAt });
+        modelBuilder.Entity<LeadNotification>().HasIndex(n => n.TargetUserId);
 
         SeedData(modelBuilder);
     }

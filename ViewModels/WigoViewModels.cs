@@ -287,6 +287,14 @@ public class WigoAuditEntry
         "redaction_ai_suggest" => "Gửi chứng từ cho AI gợi ý vùng che",
         "refund_recorded" => "Ghi nhận hoàn tiền",
         "refund_deleted" => "Xóa lần hoàn tiền",
+        "sponsor_sources" => "Gắn nhà tài trợ với nguồn tài trợ",
+        "sponsor_benefit_saved" => "Lưu quyền lợi nhà tài trợ",
+        "sponsor_benefit_deleted" => "Xóa quyền lợi nhà tài trợ",
+        "sponsor_contribution_submitted" => "Nhà tài trợ báo đã chuyển tiền",
+        "sponsor_contribution_confirmed" => "Xác nhận khoản góp của nhà tài trợ",
+        "sponsor_contribution_rejected" => "Từ chối khoản góp của nhà tài trợ",
+        "sponsor_question_asked" => "Nhà tài trợ đặt câu hỏi",
+        "sponsor_question_answered" => "Trả lời câu hỏi nhà tài trợ",
         _ => Action,
     };
 
@@ -313,6 +321,8 @@ public class WigoAuditEntry
         "portal_link_regenerated" => "refresh-cw",
         "refund_recorded" => "landmark",
         "refund_deleted" => "trash-2",
+        "sponsor_sources" or "sponsor_benefit_saved" or "sponsor_benefit_deleted" or "sponsor_contribution_submitted" or "sponsor_contribution_confirmed" or "sponsor_contribution_rejected" => "heart-handshake",
+        "sponsor_question_asked" or "sponsor_question_answered" => "message-circle",
         _ => "history",
     };
 
@@ -490,6 +500,8 @@ public class WigoNotification
     public string ProjectName { get; set; } = string.Empty;
     public int? ExpenseId { get; set; }
     public string Title { get; set; } = string.Empty;
+    /// <summary>anomaly | submitted | resubmitted | sponsor_* (1w32)</summary>
+    public string Kind { get; set; } = "anomaly";
     public List<string> Reasons { get; set; } = new();
     public string? UploaderName { get; set; }
     public DateTime UploadedAt { get; set; }
@@ -529,6 +541,8 @@ public class WigoProjectPageVm
     public List<WigoSubmitLink> SubmitLinks { get; set; } = new();
     /// <summary>Yêu cầu tham gia đang chờ duyệt (chỉ nạp ở trang Chia sẻ).</summary>
     public List<WigoJoinRequest> JoinRequests { get; set; } = new();
+    /// <summary>1w32: thành viên nhà tài trợ → các nguồn tài trợ họ đại diện (chỉ nạp ở trang Chia sẻ).</summary>
+    public Dictionary<int, HashSet<int>> SponsorLinks { get; set; } = new();
     /// <summary>Free | Pro | Business</summary>
     public string Plan { get; set; } = "Free";
     public WigoBranding Branding { get; set; } = new();
@@ -562,6 +576,8 @@ public class WigoSponsorReportVm
     public string Plan { get; set; } = "Free";
     public DateTime GeneratedAt { get; set; }
     public bool CanEdit { get; set; }
+    /// <summary>1w32: người xem là nhà tài trợ (nút quay lại về trang tổng hợp của họ).</summary>
+    public bool IsSponsorViewer { get; set; }
 }
 
 public class WigoExpensePageVm

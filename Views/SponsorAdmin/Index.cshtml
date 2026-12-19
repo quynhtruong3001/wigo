@@ -1,0 +1,194 @@
+@model Wigo.ViewModels.SponsorManageVm
+@*
+    1w32: tab "Nhà tài trợ" (Trưởng dự án / Người duyệt): nhà tài trợ ↔ nguồn, quyền lợi + minh chứng, xác nhận khoản góp, trả lời câu hỏi.
+*@
+@{
+    var p = Model.Project;
+    ViewData["Title"] = "Nhà tài trợ · " + p.Name;
+    Layout = "_DashboardLayout";
+    ViewBag.ProjectId = p.Id;
+    ViewBag.ProjectName = p.Name;
+    ViewBag.ProjectTab = "sponsors";
+    var canManage = WigoRoles.CanManage(Model.Role);
+    string StatusBadge(string s) => s switch
+    {
+        Wigo.Models.SponsorContribution.Confirmed => "border-[#bbdfd1] bg-success-soft text-success",
+        Wigo.Models.SponsorContribution.Rejected => "border-destructive/20 bg-danger-soft text-destructive",
+        _ => "border-[#efcf8f] bg-warning-soft text-warning",
+    };
+    string StatusText(string s) => s switch { Wigo.Models.SponsorContribution.Confirmed => "Đã xác nhận", Wigo.Models.SponsorContribution.Rejected => "Bị từ chối", _ => "Chờ xác nhận" };
+}
+
+<div class="flex flex-col justify-between gap-5 border-b border-primary/10 pb-6 lg:flex-row lg:items-end">
+    <div class="max-w-3xl">
+        <h1 class="text-balance text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink sm:text-[34px]">Nhà tài trợ</h1>
+        <p class="mt-2 max-w-2xl text-[13px] leading-5 text-muted-foreground">Gắn nhà tài trợ với nguồn tài trợ, ghi quyền lợi truyền thông kèm minh chứng, xác nhận khoản họ báo đã chuyển và trả lời câu hỏi về các khoản chi.</p>
+    </div>
+    <div class="flex flex-wrap gap-2 text-xs">
+        <span class="badge badge-outline rounded-md">@Model.PendingContributions khoản chờ xác nhận</span>
+        <span class="badge badge-outline rounded-md">@Model.UnansweredQuestions câu hỏi chưa trả lời</span>
+    </div>
+</div>
+
+<section class="soft-card mt-5 p-5 sm:p-6" id="members">
+    <h2 class="text-lg font-semibold text-brand-ink">Nhà tài trợ và nguồn tài trợ</h2>
+    <p class="mt-1 text-sm leading-6 text-muted-foreground">Một nhà tài trợ có thể đại diện nhiều nguồn; một nguồn có thể có nhiều nhà tài trợ. Mời người mới ở tab Chia sẻ (vai trò Nhà tài trợ).</p>
+    @if (!Model.Members.Any())
+    {
+        <p class="mt-4 rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">Dự án chưa có thành viên vai trò Nhà tài trợ. Mở tab <a asp-controller="Projects" asp-action="Share" asp-route-id="@p.Id" class="font-semibold text-primary">Chia sẻ</a> để cấp quyền hoặc gửi link mời.</p>
+    }
+    <div class="mt-4 space-y-3">
+        @foreach (var m in Model.Members)
+        {
+            <div class="rounded-lg border bg-card p-4 @(m.IsDisabled ? "bg-muted/40" : "")">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0"><p class="truncate text-sm font-semibold text-brand-ink">@m.Name</p><p class="truncate text-[11px] text-muted-foreground">@m.Contact</p></div>
+                    @if (m.IsDisabled) { <span class="badge badge-outline rounded-md border-destructive/20 bg-danger-soft text-destructive">Đã vô hiệu hóa</span> }
+                </div>
+                @if (canManage)
+                {
+                    <form asp-action="SetSources" asp-route-id="@p.Id" method="post" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+                        <input type="hidden" name="memberId" value="@m.MemberId" />
+                        @foreach (var src in p.FundingSources)
+                        {
+                            <label class="flex items-center gap-2"><input type="checkbox" name="sourceIds" value="@src.Id" checked="@m.SourceIds.Contains(src.Id)" /> @src.Name</label>
+                        }
+                        @if (!p.FundingSources.Any()) { <span class="text-muted-foreground">Dự án chưa có nguồn tài trợ.</span> }
+                        else { <button type="submit" class="btn btn-outline h-9 px-3 text-xs"><i data-lucide="check"></i> Lưu</button> }
+                    </form>
+                }
+                else
+                {
+                    <p class="mt-2 text-xs text-muted-foreground">Nguồn: @(m.SourceIds.Count == 0 ? "chưa gắn" : string.Join(", ", p.FundingSources.Where(s => m.SourceIds.Contains(s.Id)).Select(s => s.Name)))</p>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+<section class="soft-card mt-5 p-5 sm:p-6" id="contributions">
+    <h2 class="flex items-center gap-2 text-lg font-semibold text-brand-ink">Khoản nhà tài trợ báo đã chuyển @if (Model.PendingContributions > 0) { <span class="grid h-6 min-w-6 place-items-center rounded-full bg-brand-orange px-2 text-xs font-bold text-white">@Model.PendingContributions</span> }</h2>
+    <p class="mt-1 text-sm leading-6 text-muted-foreground">Đối chiếu ảnh chuyển khoản với sao kê rồi xác nhận: số tiền được cộng vào nguồn tài trợ (không tạo thêm khoản thu).</p>
+    @if (!Model.Contributions.Any()) { <p class="mt-4 rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">Chưa có khoản nào được báo.</p> }
+    <div class="mt-4 space-y-3">
+        @foreach (var c in Model.Contributions)
+        {
+            <div class="rounded-lg border bg-card p-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-sm font-semibold text-brand-ink">@c.SubmittedByName · @c.SourceName · <span class="money">@WigoUi.Money(c.Amount)</span></p>
+                    <span class="badge badge-outline rounded-md @StatusBadge(c.Status)">@StatusText(c.Status)</span>
+                </div>
+                <p class="mt-1 text-[11px] text-muted-foreground">Chuyển ngày @c.TransferDate.ToString("dd/MM/yyyy") · gửi @c.CreatedAt.ToString("dd/MM/yyyy HH:mm")@(string.IsNullOrWhiteSpace(c.Note) ? "" : " · " + c.Note)</p>
+                <div class="mt-2 flex flex-wrap gap-2">
+                    @for (var i = 0; i < c.ProofCount; i++)
+                    {
+                        <a href="@Url.Action("ContributionFile", "SponsorAdmin", new { id = p.Id, contributionId = c.Id, index = i })" target="_blank" rel="noopener" class="btn btn-outline btn-sm"><i data-lucide="paperclip"></i> Chứng từ @(i + 1)@(c.ProofIsPdf[i] ? " (PDF)" : "")</a>
+                    }
+                </div>
+                @if (c.Status == Wigo.Models.SponsorContribution.Pending)
+                {
+                    <div class="mt-3 flex flex-col gap-2 lg:flex-row lg:items-center">
+                        <form asp-action="ConfirmContribution" asp-route-id="@p.Id" asp-route-contributionId="@c.Id" method="post" onsubmit="return confirm('Xác nhận và cộng @WigoUi.Money(c.Amount) vào nguồn @c.SourceName?')">
+                            <button type="submit" class="btn btn-primary h-9 px-3 text-xs"><i data-lucide="check"></i> Xác nhận</button>
+                        </form>
+                        <form asp-action="RejectContribution" asp-route-id="@p.Id" asp-route-contributionId="@c.Id" method="post" class="flex flex-1 items-center gap-2">
+                            <input name="reason" required maxlength="500" class="input h-9 text-xs" placeholder="Lý do từ chối (bắt buộc)" />
+                            <button type="submit" class="btn btn-outline h-9 px-3 text-xs text-destructive"><i data-lucide="x"></i> Từ chối</button>
+                        </form>
+                    </div>
+                }
+                else if (c.ReviewedAt != null)
+                {
+                    <p class="mt-2 text-[11px] text-muted-foreground">@c.ReviewedByName · @c.ReviewedAt.Value.ToString("dd/MM/yyyy HH:mm")@(c.RejectReason == null ? "" : " · Lý do: " + c.RejectReason)</p>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+<section class="soft-card mt-5 p-5 sm:p-6" id="questions">
+    <h2 class="flex items-center gap-2 text-lg font-semibold text-brand-ink">Câu hỏi của nhà tài trợ @if (Model.UnansweredQuestions > 0) { <span class="grid h-6 min-w-6 place-items-center rounded-full bg-brand-orange px-2 text-xs font-bold text-white">@Model.UnansweredQuestions</span> }</h2>
+    @if (!Model.Questions.Any()) { <p class="mt-4 rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">Chưa có câu hỏi nào.</p> }
+    <div class="mt-4 space-y-3">
+        @foreach (var q in Model.Questions)
+        {
+            <div class="rounded-lg border bg-card p-4">
+                <p class="text-[11px] text-muted-foreground"><a asp-controller="Expenses" asp-action="Details" asp-route-id="@q.ExpenseId" class="font-semibold text-primary">@q.ExpenseCode</a> · @q.ExpenseTitle · @WigoUi.Money(q.ExpenseAmount) · @q.AskerName · @q.AskedAt.ToString("dd/MM/yyyy HH:mm")</p>
+                <p class="mt-1 text-sm text-brand-ink">@q.Question</p>
+                @if (q.Answer != null)
+                {
+                    <p class="mt-2 rounded-lg bg-success-soft p-3 text-xs leading-5 text-brand-ink"><strong>@q.AnsweredByName</strong> · @q.AnsweredAt!.Value.ToString("dd/MM/yyyy HH:mm")<br />@q.Answer</p>
+                }
+                else
+                {
+                    <form asp-action="AnswerQuestion" asp-route-id="@p.Id" asp-route-questionId="@q.Id" method="post" class="mt-3 flex flex-col gap-2 sm:flex-row">
+                        <textarea name="answer" required maxlength="2000" rows="2" class="input flex-1" placeholder="Câu trả lời cho nhà tài trợ"></textarea>
+                        <button type="submit" class="btn btn-primary h-9 self-start px-3 text-xs"><i data-lucide="send"></i> Trả lời</button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+<section class="soft-card mt-5 p-5 sm:p-6" id="benefits">
+    <h2 class="text-lg font-semibold text-brand-ink">Quyền lợi truyền thông</h2>
+    <p class="mt-1 text-sm leading-6 text-muted-foreground">Ghi từng cam kết (banner, nhắc tên, bài đăng…) và đính minh chứng. Nhà tài trợ thấy quyền lợi của nguồn mình. Quyền lợi đánh dấu “Công khai” chỉ hiện trên cổng minh bạch khi mục “Quyền lợi nhà tài trợ” được bật (hiện: <strong class="text-brand-ink">@(Model.PortalBenefitsOn ? "đang bật" : "đang tắt")</strong>, đổi ở tab Chia sẻ).</p>
+    <div class="mt-4 space-y-3">
+        @foreach (var b in Model.Benefits)
+        {
+            <details class="rounded-lg border bg-card">
+                <summary class="flex cursor-pointer select-none flex-wrap items-center justify-between gap-2 px-4 py-3">
+                    <span class="min-w-0 text-sm font-semibold text-brand-ink">@b.SourceName · @b.Title</span>
+                    <span class="flex gap-2"><span class="badge badge-outline rounded-md @(b.IsDone ? "border-[#bbdfd1] bg-success-soft text-success" : "bg-muted text-muted-foreground")">@(b.IsDone ? "Đã thực hiện" : "Dự kiến")</span>@if (b.IsPublic) { <span class="badge badge-outline rounded-md">Công khai</span> }</span>
+                </summary>
+                <div class="space-y-3 border-t p-4">
+                    <form asp-action="SaveBenefit" asp-route-id="@p.Id" method="post" enctype="multipart/form-data" class="grid gap-3 sm:grid-cols-2">
+                        <input type="hidden" name="benefitId" value="@b.Id" />
+                        <div><label class="label">Nguồn tài trợ</label><select name="sourceId" class="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm">@foreach (var s in p.FundingSources) { <option value="@s.Id" selected="@(s.Id == b.SourceId)">@s.Name</option> }</select></div>
+                        <div><label class="label">Tên quyền lợi</label><input name="title" required maxlength="200" value="@b.Title" class="input" /></div>
+                        <div class="sm:col-span-2"><label class="label">Mô tả</label><textarea name="description" maxlength="2000" rows="2" class="input">@b.Description</textarea></div>
+                        <div><label class="label">Hạn thực hiện</label><input name="dueDate" type="date" value="@b.DueDate?.ToString("yyyy-MM-dd")" class="input" /></div>
+                        <div><label class="label">Trạng thái</label><select name="status" class="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm"><option value="planned" selected="@(!b.IsDone)">Dự kiến</option><option value="done" selected="@b.IsDone">Đã thực hiện</option></select></div>
+                        <div class="sm:col-span-2"><label class="label">Link minh chứng (bài đăng, album…)</label><input name="proofLink" type="url" maxlength="500" value="@b.ProofLink" class="input" placeholder="https://" /></div>
+                        <div class="sm:col-span-2"><label class="label">Thêm file minh chứng (ảnh / PDF, tối đa 5 file mỗi lần)</label><input name="proofs" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" class="input h-11 pt-2.5" /></div>
+                        <label class="flex items-center gap-2 text-xs sm:col-span-2"><input type="checkbox" name="isPublic" value="true" checked="@b.IsPublic" /> Công khai trên cổng minh bạch (khi mục được bật)</label>
+                        <div class="flex gap-2 sm:col-span-2"><button type="submit" class="btn btn-primary h-9 px-3 text-xs"><i data-lucide="check"></i> Lưu</button></div>
+                    </form>
+                    @if (b.ProofCount > 0)
+                    {
+                        <div class="flex flex-wrap gap-3">
+                            @for (var i = 0; i < b.ProofCount; i++)
+                            {
+                                var href = Url.Action("BenefitFile", "SponsorAdmin", new { id = p.Id, benefitId = b.Id, index = i });
+                                <div class="flex items-center gap-2 rounded-lg border p-2">
+                                    @if (b.ProofIsPdf[i]) { <a href="@href" target="_blank" rel="noopener" class="btn btn-outline btn-sm"><i data-lucide="file-text"></i> PDF @(i + 1)</a> }
+                                    else { <a href="@href" target="_blank" rel="noopener"><img src="@href" alt="Minh chứng @(i + 1)" loading="lazy" class="h-16 w-16 rounded-md object-cover" /></a> }
+                                    <form asp-action="RemoveBenefitProof" asp-route-id="@p.Id" asp-route-benefitId="@b.Id" asp-route-index="@i" method="post" onsubmit="return confirm('Xóa file minh chứng này?')"><button type="submit" class="btn btn-ghost btn-icon-sm text-destructive" aria-label="Xóa minh chứng"><i data-lucide="trash-2"></i></button></form>
+                                </div>
+                            }
+                        </div>
+                    }
+                    <form asp-action="DeleteBenefit" asp-route-id="@p.Id" asp-route-benefitId="@b.Id" method="post" onsubmit="return confirm('Xóa quyền lợi này cùng các file minh chứng?')"><button type="submit" class="btn btn-ghost h-9 px-3 text-xs text-destructive"><i data-lucide="trash-2"></i> Xóa quyền lợi</button></form>
+                </div>
+            </details>
+        }
+    </div>
+
+    @if (p.FundingSources.Any())
+    {
+        <form asp-action="SaveBenefit" asp-route-id="@p.Id" method="post" enctype="multipart/form-data" class="mt-4 grid gap-3 rounded-lg border bg-[#faf8fc] p-4 sm:grid-cols-2">
+            <p class="text-sm font-semibold text-brand-ink sm:col-span-2">Thêm quyền lợi</p>
+            <div><label class="label" for="nb-source">Nguồn tài trợ</label><select id="nb-source" name="sourceId" class="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm">@foreach (var s in p.FundingSources) { <option value="@s.Id">@s.Name</option> }</select></div>
+            <div><label class="label" for="nb-title">Tên quyền lợi</label><input id="nb-title" name="title" required maxlength="200" class="input" placeholder="Logo trên banner sự kiện" /></div>
+            <div class="sm:col-span-2"><label class="label" for="nb-desc">Mô tả</label><textarea id="nb-desc" name="description" maxlength="2000" rows="2" class="input"></textarea></div>
+            <div><label class="label" for="nb-due">Hạn thực hiện</label><input id="nb-due" name="dueDate" type="date" class="input" /></div>
+            <div><label class="label" for="nb-status">Trạng thái</label><select id="nb-status" name="status" class="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm"><option value="planned">Dự kiến</option><option value="done">Đã thực hiện</option></select></div>
+            <div class="sm:col-span-2"><label class="label" for="nb-link">Link minh chứng</label><input id="nb-link" name="proofLink" type="url" maxlength="500" class="input" placeholder="https://" /></div>
+            <div class="sm:col-span-2"><label class="label" for="nb-files">File minh chứng (ảnh / PDF)</label><input id="nb-files" name="proofs" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" class="input h-11 pt-2.5" /></div>
+            <label class="flex items-center gap-2 text-xs sm:col-span-2"><input type="checkbox" name="isPublic" value="true" /> Công khai trên cổng minh bạch (khi mục được bật)</label>
+            <div class="sm:col-span-2"><button type="submit" class="btn btn-primary h-9 px-3 text-xs"><i data-lucide="plus"></i> Thêm</button></div>
+        </form>
+    }
+    else { <p class="mt-4 rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">Thêm nguồn tài trợ ở tab Ngân sách trước khi ghi quyền lợi.</p> }
+</section>

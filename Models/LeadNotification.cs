@@ -12,7 +12,11 @@ public class LeadNotification
 
     public int? ExpenseId { get; set; }
 
-    /// <summary>anomaly | submitted | resubmitted</summary>
+    /// <summary>1w32: khác null = thông báo riêng cho một tài khoản (nhà tài trợ), không hiện ở chuông của người quản lý.</summary>
+    [StringLength(450)]
+    public string? TargetUserId { get; set; }
+
+    /// <summary>anomaly | submitted | resubmitted | sponsor_* (1w32)</summary>
     [Required, StringLength(30)]
     public string Kind { get; set; } = "anomaly";
 

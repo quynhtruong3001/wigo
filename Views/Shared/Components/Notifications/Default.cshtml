@@ -30,12 +30,12 @@
             }
             @foreach (var n in Model)
             {
-                <a asp-controller="Expenses" asp-action="Details" asp-route-id="@n.ExpenseId" data-notification="@n.Id" class="block px-4 py-3 transition hover:bg-secondary/40 @(n.IsRead ? "" : "bg-warning-soft/40")">
+                <a href="@(n.Kind.StartsWith("sponsor_") ? Url.Action("Index", "SponsorAdmin", new { id = n.ProjectId }) : Url.Action("Details", "Expenses", new { id = n.ExpenseId }))" data-notification="@n.Id" class="block px-4 py-3 transition hover:bg-secondary/40 @(n.IsRead ? "" : "bg-warning-soft/40")">
                     <div class="flex items-start gap-3">
                         <span class="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg @(n.Severity == "high" ? "bg-danger-soft text-destructive" : "bg-warning-soft text-warning")"><i data-lucide="shield-alert" class="size-4"></i></span>
                         <div class="min-w-0">
                             <p class="text-xs font-semibold text-brand-ink">@n.Title</p>
-                            <p class="mt-0.5 text-[10px] text-muted-foreground">@n.ProjectName · Người nộp: <strong class="text-brand-ink">@n.UploaderName</strong> · @n.UploadedAt.ToString("dd/MM/yyyy HH:mm")</p>
+                            <p class="mt-0.5 text-[10px] text-muted-foreground">@n.ProjectName · @(n.Kind.StartsWith("sponsor_") ? "Nhà tài trợ" : "Người nộp"): <strong class="text-brand-ink">@n.UploaderName</strong> · @n.UploadedAt.ToString("dd/MM/yyyy HH:mm")</p>
                             @foreach (var reason in n.Reasons.Take(3))
                             {
                                 <p class="mt-1 text-[11px] leading-4 text-warning">• @reason</p>

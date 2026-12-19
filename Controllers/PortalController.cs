@@ -16,9 +16,11 @@ public class PortalController : Controller
     private readonly IReportExportService _reportService;
     private readonly IRedactionService _redactions;
     private readonly IProjectAccessService _access;
+    private readonly ISponsorService _sponsors;
 
-    public PortalController(IWigoUiService ui, IReportExportService reportService, IRedactionService redactions, IProjectAccessService access)
+    public PortalController(IWigoUiService ui, IReportExportService reportService, IRedactionService redactions, IProjectAccessService access, ISponsorService sponsors)
     {
+        _sponsors = sponsors;
         _ui = ui;
         _reportService = reportService;
         _redactions = redactions;
@@ -68,8 +70,22 @@ public class PortalController : Controller
         var (vm, fail) = await LoadAsync(token);
         if (fail != null) return fail;
         ViewData["Token"] = token;
+        // 1w32: quyền lợi nhà tài trợ chỉ hiện khi mục "benefits" được bật; chỉ lấy các quyền lợi đã đánh dấu công khai.
+        ViewData["Benefits"] = vm!.Project.IsSectionShown(PortalSections.Benefits) ? await _sponsors.PublicBenefitsAsync(vm.Project.Id) : new List<PublicBenefitRow>();
         Response.Headers.CacheControl = "private, no-store";
         return View(vm);
+    }
+
+    /// <summary>File minh chứng của một quyền lợi công khai (cổng bật + mục "benefits" bật + quyền lợi đánh dấu công khai).</summary>
+    [HttpGet]
+    [Route("p/{token}/b/{benefitId:int}/{index:int}")]
+    public async Task<IActionResult> BenefitFile(string token, int benefitId, int index, [FromServices] IWebHostEnvironment env)
+    {
+        var (vm, fail) = await LoadAsync(token);
+        if (fail != null) return fail;
+        if (!vm!.Project.IsSectionShown(PortalSections.Benefits)) return NotFound();
+        var url = await _sponsors.PublicBenefitFileAsync(vm.Project.Id, benefitId, index);
+        return this.PrivateFile(UploadedFiles.Resolve(env.WebRootPath, url));
     }
 
     [HttpGet]

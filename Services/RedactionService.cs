@@ -46,8 +46,9 @@ public class RedactionService : IRedactionService
 
     public async Task<int> SyncProjectAsync(int projectId)
     {
+        var sponsor = await HasActiveSponsorAsync(projectId);
         var expenses = await _ctx.Expenses.AsNoTracking()
-            .Where(e => e.ProjectId == projectId && e.Status == ExpenseStatus.Recorded && e.IsPublic && !e.NoEvidence)
+            .Where(e => e.ProjectId == projectId && e.Status == ExpenseStatus.Recorded && (e.IsPublic || sponsor) && !e.NoEvidence)
             .Select(e => new { e.Id, e.EvidenceUrls, e.ReceiptUrl })
             .ToListAsync();
         if (expenses.Count == 0) return 0;
@@ -268,10 +269,16 @@ public class RedactionService : IRedactionService
             .ToList();
     }
 
-    public async Task<int> PendingCountAsync(int projectId) =>
-        await _ctx.EvidenceRedactions.AsNoTracking()
+    public async Task<bool> HasActiveSponsorAsync(int projectId) =>
+        await _ctx.ProjectMembers.AsNoTracking().AnyAsync(m => m.ProjectId == projectId && m.Role == WigoRoles.Sponsor && m.Status == ProjectMember.StatusActive && m.UserId != null);
+
+    public async Task<int> PendingCountAsync(int projectId)
+    {
+        var sponsor = await HasActiveSponsorAsync(projectId);
+        return await _ctx.EvidenceRedactions.AsNoTracking()
             .CountAsync(r => r.Status == RedactionStatus.Pending && r.Expense != null
-                && r.Expense.ProjectId == projectId && r.Expense.Status == ExpenseStatus.Recorded && r.Expense.IsPublic);
+                && r.Expense.ProjectId == projectId && r.Expense.Status == ExpenseStatus.Recorded && (r.Expense.IsPublic || sponsor));
+    }
 
     private async Task SetUpdatedByAsync(EvidenceRedaction r)
     {

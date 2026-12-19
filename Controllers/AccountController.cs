@@ -147,14 +147,14 @@ public class AccountController : Controller
         var roles = user == null ? new List<string>() : (await _userManager.GetRolesAsync(user)).ToList();
         if (SystemRoles.IsManager(roles)) return RedirectToAction("Index", "Projects");
         if (roles.Contains(SystemRoles.Member)) return RedirectToAction("Create", "Expenses");
-        if (roles.Contains(SystemRoles.Sponsor)) return RedirectToAction(nameof(SponsorWelcome));
+        if (roles.Contains(SystemRoles.Sponsor)) return RedirectToAction("Index", "Sponsor");
         return RedirectToAction("Index", "Projects");
     }
 
+    /// <summary>Giữ đường dẫn cũ: trang chào nhà tài trợ đã thành khu vực /Sponsor (1w32).</summary>
     [HttpGet]
     [Authorize]
-    public async Task<IActionResult> SponsorWelcome([FromServices] IProjectAccessService access, [FromServices] IWigoUiService ui) =>
-        View(await ui.GetSponsorProjectsAsync(await access.SponsorProjectIdsAsync(User)));
+    public IActionResult SponsorWelcome() => RedirectToAction("Index", "Sponsor");
 
     [HttpGet]
     [Authorize]

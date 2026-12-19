@@ -35,7 +35,7 @@ Action không có attribute HTTP method nhận mọi method; cột "Method" ghi 
 | `Logout` | Mọi | `/Account/Logout` | Công khai | Đăng xuất rồi về trang chủ. Attribute route `Account/Logout`. |
 | `Register` | GET | `/Account/Register?returnUrl=` | Công khai | Form đăng ký với radio chọn Trưởng tài chính / Thành viên / Nhà tài trợ. |
 | `Register` | POST | `/Account/Register` | Công khai | Chỉ nhận `Role` thuộc `FinanceLead`/`Member`/`Sponsor` (giá trị khác bị từ chối, không tạo role mới); tạo tài khoản, đăng nhập luôn, chuyển về `ReturnUrl` (chỉ đường dẫn nội bộ, ví dụ `/Join/{token}`) nếu có, không thì `/Projects`, `/Expenses/Create` hoặc `/Account/SponsorWelcome` theo role. |
-| `SponsorWelcome` | GET | `/Account/SponsorWelcome` | Đã đăng nhập | Trang của nhà tài trợ: liệt kê các dự án mà người dùng có vai trò dự án `sponsor`, kèm liên kết tới cổng công khai và `SponsorReport` của từng nguồn tài trợ. |
+| `SponsorWelcome` | GET | `/Account/SponsorWelcome` | Đã đăng nhập | Giữ đường dẫn cũ: chuyển hướng sang `/Sponsor` (1w32). Sau đăng nhập, người dùng role `Sponsor` cũng được đưa tới `/Sponsor`. |
 | `ChangePassword` | GET, POST | `/Account/ChangePassword` | Đã đăng nhập | Đổi mật khẩu (hiện tại, mới, nhập lại); bắt buộc với tài khoản `MustChangePassword`. |
 | `MemberLogin` | GET | `/Account/MemberLogin` | Công khai | Form đăng nhập thành viên (số điện thoại hoặc email). Đã có role `Member` thì chuyển thẳng đến `returnUrl`. |
 | `MemberLogin` | POST | `/Account/MemberLogin` | Công khai | Các bước identify / login / register / setpassword (xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#đăng-nhập-thành-viên-số-điện-thoại-hoặc-email--mật-khẩu)); lockout 5 lần sai; chỉ gán role `Member`. |
@@ -73,7 +73,7 @@ Controller đặt `[Authorize]` ở cấp class. Danh sách và các trang xem d
 | `RedactionNotPublic` / `RedactionReset` | POST | `/Projects/Redactions/{rid}/NotPublic`, `/Projects/Redactions/{rid}/Reset` | Như `Redactions` + antiforgery | Đánh dấu file không công khai / đưa về "Chờ che" (xóa ảnh đã che). |
 | `ExportPdf` | GET | `/Projects/ExportPdf/{id}?watermark=` | Đã đăng nhập, có quyền với dự án | Xuất "Báo cáo tài chính & tác động" (PDF), watermark theo gói. |
 | `ExportExcel` | GET | `/Projects/ExportExcel/{id}?watermark=` | Đã đăng nhập, có quyền với dự án | Xuất sổ Thu · Chi và hạng mục (Excel), watermark theo gói. |
-| `SponsorReport` | GET | `/Projects/SponsorReport/{id}?sourceId=&watermark=` | Đã đăng nhập, vai trò dự án từ Người xem trở lên hoặc `sponsor` | Báo cáo riêng cho một nhà tài trợ (khoản chi từ nguồn đó), kèm logo, con dấu, chữ ký. |
+| `SponsorReport` | GET | `/Projects/SponsorReport/{id}?sourceId=&watermark=` | Đã đăng nhập, vai trò dự án từ Người xem trở lên hoặc `sponsor` | Báo cáo riêng cho một nhà tài trợ (khoản chi từ nguồn đó), kèm logo, con dấu, chữ ký. | 1w32: nhà tài trợ (vai trò dự án `sponsor`) chỉ mở được `sourceId` thuộc nguồn mình đại diện (`SponsorSourceLinks`), nguồn khác trả 404; Trưởng dự án / Người xem giữ toàn quyền.
 | `SaveBranding` | POST | `/Projects/SaveBranding/{id}?sourceId=` | Đã đăng nhập, Trưởng dự án | Lưu tên tổ chức, người ký, watermark, logo và con dấu (`OrganizationProfile`). |
 | `AddMember` | POST | `/Projects/AddMember/{id}` | Đã đăng nhập, Trưởng dự án | Cấp quyền cho một email hoặc số điện thoại ĐÃ có tài khoản (`identifier`, `role`); chưa có tài khoản thì từ chối (dùng link mời). Xem quy tắc ở [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#cấp-quyền-thành-viên-addmember-changememberrole-removemember). |
 | `ChangeMemberRole` | POST | `/Projects/ChangeMemberRole/{id}` | Đã đăng nhập, Trưởng dự án | Đổi vai trò một thành viên (`memberId`, `role`). |
@@ -242,3 +242,33 @@ Mọi POST kiểm token chống CSRF. Bảng xếp hạng dùng lại `POST /Ocr
 | `POST /Expenses/RequestJoin` | thành viên đăng nhập | Từ link dài hạn: yêu cầu vào dự án với vai trò Thành viên nộp |
 
 Link dài hạn vẫn là `/Expenses/Create?projectId=N`: người chưa thuộc dự án thấy `Views/Expenses/JoinOffer` (gửi yêu cầu, chờ duyệt, bị chặn, dự án đóng).
+
+## SponsorController: khu nhà tài trợ, chỉ đọc (1w32)
+
+Mọi action cần đăng nhập và `RoleAsync(User, projectId) == sponsor` (thành viên đang hoạt động; bị vô hiệu hóa hoặc không phải nhà tài trợ của dự án đó thì 403). Quản trị / người quản lý không vào được qua các route này.
+
+| Action | Method | Route | Ghi chú |
+|---|---|---|---|
+| `Index` | GET | `/Sponsor` | Danh sách dự án đang tài trợ, kèm tên các nguồn được gắn; chỉ có một dự án thì chuyển thẳng vào trang tổng hợp. |
+| `Dashboard` | GET | `/Sponsor/{projectId}?mine=` | Tổng toàn dự án (tiền vào / ra / số dư, cùng công thức `WigoUiService.MapProject`), phần của mình theo nguồn (đã góp / đã chi / còn lại), dòng tiền (tối đa 200 khoản mới nhất, lọc `mine=true` = chỉ khoản có `FundingSourceName` thuộc nguồn của mình), quyền lợi, khoản đã chuyển, câu hỏi, thông báo riêng. |
+| `Contribute` | POST | `/Sponsor/{projectId}/Contributions` | multipart + antiforgery: `sourceId` (phải là nguồn của mình), `amount`, `transferDate`, `note`, `proofs` (bắt buộc, ≤ 5 file, ≤ 10 MB mỗi file). |
+| `Ask` | POST | `/Sponsor/{projectId}/Questions` | antiforgery: `expenseId` (khoản đã ghi sổ của dự án), `question` (≤ 1000 ký tự). |
+| `Evidence` | GET | `/Sponsor/{projectId}/Evidence/{redactionId}/{page}` | Chỉ ảnh đã che (`EvidenceRedactions.Status` = Redacted hoặc NotNeeded) của khoản đã ghi sổ thuộc dự án, bất kể cổng công khai bật hay không; không bao giờ file gốc. |
+| `BenefitFile` | GET | `/Sponsor/{projectId}/BenefitFile/{benefitId}/{index}` | Minh chứng quyền lợi của nguồn mình đại diện. |
+| `ContributionFile` | GET | `/Sponsor/{projectId}/ContributionFile/{contributionId}/{index}` | Chứng từ chuyển khoản do chính mình gửi. |
+
+## SponsorAdminController: tab "Nhà tài trợ" (1w32)
+
+`[Authorize(Roles = "FinanceLead,Admin")]` + `WigoRoles.CanApprove` trong từng action (riêng `SetSources` cần `CanManage`: Trưởng dự án / admin).
+
+| Action | Method | Route | Ghi chú |
+|---|---|---|---|
+| `Index` | GET | `/Projects/{id}/Sponsors` | Gắn nhà tài trợ ↔ nguồn, hàng chờ khoản góp, câu hỏi, quyền lợi. Huy hiệu trên tab = khoản góp chờ + câu hỏi chưa trả lời. |
+| `SetSources` | POST | `/Projects/{id}/Sponsors/Sources` | `memberId`, `sourceIds[]`, `returnTo=share`: thay toàn bộ nguồn của một thành viên `sponsor`; audit `sponsor_sources`. Dùng ở trang Chia sẻ và tab Nhà tài trợ. |
+| `SaveBenefit` | POST | `/Projects/{id}/Sponsors/Benefits` | multipart: `benefitId?`, `sourceId`, `title`, `description`, `dueDate`, `status` (`planned`/`done`), `proofLink` (http/https), `isPublic`, `proofs`. |
+| `RemoveBenefitProof` / `DeleteBenefit` | POST | `/Projects/{id}/Sponsors/Benefits/{benefitId}/Proofs/{index}/Remove`, `.../Delete` | Xóa file khỏi đĩa. |
+| `BenefitFile` / `ContributionFile` | GET | `/Projects/{id}/Sponsors/Benefits/{benefitId}/File/{index}`, `/Projects/{id}/Sponsors/Contributions/{contributionId}/File/{index}` | Phục vụ file có kiểm quyền. |
+| `ConfirmContribution` / `RejectContribution` | POST | `/Projects/{id}/Sponsors/Contributions/{contributionId}/Confirm`, `.../Reject` | Confirm cộng `FundingSources.Amount` đúng một lần; Reject bắt buộc `reason`. |
+| `AnswerQuestion` | POST | `/Projects/{id}/Sponsors/Questions/{questionId}/Answer` | `answer` (≤ 2000 ký tự), chỉ trả lời một lần. |
+
+Cổng công khai (1w32): `GET /p/{token}/b/{benefitId}/{index}` (`PortalController.BenefitFile`) phục vụ minh chứng của quyền lợi công khai khi cổng bật và mục `benefits` bật. `Projects/ApproveJoin` nhận thêm `sponsorSourceIds[]` để gắn nguồn ngay khi duyệt một yêu cầu vai trò Nhà tài trợ.
