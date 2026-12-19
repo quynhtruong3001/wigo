@@ -13,3 +13,6 @@ Chỉ ghi thêm ở cuối. Mỗi mục bắt đầu `## [YYYY-MM-DD] <ingest|qu
 
 ## [2026-12-16] query | Quyền riêng tư khi gửi ảnh chứng từ cho AI (1w13)
 - Trang mới [quyen-rieng-tu-ai-ocr.md](quyen-rieng-tu-ai-ocr.md): Gemini gói miễn phí cấm gửi dữ liệu cá nhân, phải dùng khóa project có billing; OpenRouter gửi `provider.data_collection: "deny"`; luật Việt Nam 2026 yêu cầu đồng ý và hồ sơ chuyển dữ liệu ra nước ngoài (chi tiết chưa kiểm chứng).
+
+## [2026-12-19] query | Jev (TypeSafe AI) để phân loại chứng từ
+- Trang mới [jev-phan-loai-chung-tu.md](jev-phan-loai-chung-tu.md): Jev có trên OpenRouter qua Decisions API, nhận ảnh JPEG/PNG, không nhận PDF, giá đầu vào khoảng $0,021/1M token; chưa thử thật, cần kiểm chính sách dữ liệu.
