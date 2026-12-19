@@ -64,7 +64,7 @@ public class ReportExportService : IReportExportService
         return await package.GetAsByteArrayAsync();
     }
 
-    public async Task<byte[]> GeneratePdfReportAsync(int? projectId, bool onlyRecorded = false)
+    public async Task<byte[]> GeneratePdfReportAsync(int? projectId, bool onlyRecorded = false, bool onlyPublic = false)
     {
         var project = projectId.HasValue
             ? await _context.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Id == projectId.Value)
@@ -75,8 +75,23 @@ public class ReportExportService : IReportExportService
             query = query.Where(e => e.ProjectId == project.Id);
         if (onlyRecorded)
             query = query.Where(e => e.Status == ExpenseStatus.Recorded);
+        if (onlyPublic)
+            query = query.Where(e => e.IsPublic);
 
         var items = await query.OrderByDescending(e => e.CreatedDate).ToListAsync();
+
+        // 1w31 đợt 2: cổng công khai chỉ xuất khoản đã ghi sổ và công khai; dòng đối soát ghi số khoản đã ghi sổ nhưng ẩn.
+        var hiddenCount = 0;
+        decimal hiddenTotal = 0;
+        if (onlyPublic && project != null)
+        {
+            var hidden = await _context.Expenses.AsNoTracking()
+                .Where(e => e.ProjectId == project.Id && e.Status == ExpenseStatus.Recorded && !e.IsPublic)
+                .Select(e => e.Amount).ToListAsync();
+            hiddenCount = hidden.Count;
+            hiddenTotal = hidden.Sum(a => Math.Abs(a));
+        }
+
         var totalIncome = items.Where(e => e.Amount > 0).Sum(e => e.Amount);
         var totalExpense = items.Where(e => e.Amount < 0).Sum(e => Math.Abs(e.Amount));
         var balance = totalIncome - totalExpense;
@@ -103,6 +118,9 @@ public class ReportExportService : IReportExportService
                         row.RelativeItem().Border(1).BorderColor(Colors.Grey.Lighten2).Padding(8).Text($"Tổng chi: -{totalExpense:N0} ₫").Bold().FontColor(Colors.Red.Darken2);
                         row.RelativeItem().Border(1).BorderColor(Colors.Grey.Lighten2).Padding(8).Text($"Tồn quỹ: {balance:N0} ₫").Bold().FontColor(Colors.Purple.Darken2);
                     });
+
+                    if (onlyPublic && hiddenCount > 0)
+                        col.Item().PaddingBottom(12).Text($"{hiddenCount} khoản đã ghi sổ không công khai, tổng {hiddenTotal:N0} ₫").FontSize(9).FontColor(Colors.Grey.Darken1);
 
                     col.Item().Table(table =>
                     {

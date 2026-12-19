@@ -35,6 +35,7 @@ public class WigoDbContext : IdentityDbContext<User>
     public DbSet<ExpenseTransfer> ExpenseTransfers { get; set; } = null!;
     public DbSet<ExpenseDraft> ExpenseDrafts { get; set; } = null!;
     public DbSet<OcrCacheEntry> OcrCacheEntries { get; set; } = null!;
+    public DbSet<EvidenceRedaction> EvidenceRedactions { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -158,6 +159,14 @@ public class WigoDbContext : IdentityDbContext<User>
         modelBuilder.Entity<AuditLog>().HasIndex(a => a.ExpenseId);
         modelBuilder.Entity<LeadNotification>().HasIndex(n => new { n.ProjectId, n.ReadAt });
         modelBuilder.Entity<Project>().Property(p => p.ApprovalThreshold).HasDefaultValue(5_000_000m);
+
+        // 1w31: che thông tin chứng từ trước khi lên cổng minh bạch + link cổng theo mã ngẫu nhiên.
+        modelBuilder.Entity<EvidenceRedaction>()
+            .HasOne(r => r.Expense).WithMany(e => e.Redactions)
+            .HasForeignKey(r => r.ExpenseId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<EvidenceRedaction>().HasIndex(r => new { r.ExpenseId, r.SourceUrl }).IsUnique();
+        modelBuilder.Entity<EvidenceRedaction>().HasIndex(r => r.Status);
+        modelBuilder.Entity<Project>().HasIndex(p => p.PublicToken).IsUnique().HasFilter("[PublicToken] IS NOT NULL");
 
         SeedData(modelBuilder);
     }

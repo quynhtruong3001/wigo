@@ -9,7 +9,7 @@
     ViewBag.ProjectId = p.Id;
     ViewBag.ProjectName = p.Name;
     ViewBag.ProjectTab = "report";
-    var publicUrl = $"{Context.Request.Scheme}://{Context.Request.Host}/p/{p.Id}";
+    var publicUrl = p.PublicToken == null ? null : $"{Context.Request.Scheme}://{Context.Request.Host}/p/{p.PublicToken}";
     var forced = WigoPlan.ForcesWatermark;
     var wm = WigoPlan.Watermark(Model.Branding.ReportWatermark);
 }
@@ -80,7 +80,10 @@
             </div>
             <p class="mt-4 text-xs leading-5 text-muted-foreground">Còn @p.PendingCount giao dịch cần xử lý.</p>
         </section>
-        <a asp-controller="Portal" asp-action="Project" asp-route-projectId="@p.Id" class="flex w-full items-center justify-between rounded-lg border bg-secondary/60 p-5 text-left transition hover:border-primary/30"><span><strong class="block text-sm text-brand-ink">Xem bản công khai</strong><span class="mt-1 block text-xs text-muted-foreground">Kiểm tra nội dung nhà tài trợ sẽ nhìn thấy.</span></span><i data-lucide="external-link" class="size-[18px] text-primary"></i></a>
+        @if (p.PublicToken != null)
+        {
+            <a href="@Url.Action("Project", "Portal", new { token = p.PublicToken })" class="flex w-full items-center justify-between rounded-lg border bg-secondary/60 p-5 text-left transition hover:border-primary/30"><span><strong class="block text-sm text-brand-ink">Xem bản công khai</strong><span class="mt-1 block text-xs text-muted-foreground">Kiểm tra nội dung nhà tài trợ sẽ nhìn thấy.</span></span><i data-lucide="external-link" class="size-[18px] text-primary"></i></a>
+        }
     </aside>
 </div>
 
@@ -99,7 +102,7 @@
             <p class="rounded-lg bg-muted p-4 text-xs text-muted-foreground">Chưa có nguồn tài trợ. Thêm nguồn ở tab Ngân sách.</p>
         }
     </div>
-    <div class="ui-dialog-footer"><button type="button" class="btn btn-outline" data-url="@publicUrl" onclick="try { navigator.clipboard.writeText(this.dataset.url); } catch (e) {} wigoToast('Đã sao chép đường dẫn công khai', 'Đường dẫn luôn cập nhật cho mọi nhà tài trợ.', 'success')"><i data-lucide="copy"></i> Sao chép link Cổng minh bạch</button></div>
+    <div class="ui-dialog-footer">@if (publicUrl != null) { <button type="button" class="btn btn-outline" data-url="@publicUrl" onclick="try { navigator.clipboard.writeText(this.dataset.url); } catch (e) {} wigoToast('Đã sao chép đường dẫn công khai', 'Đường dẫn luôn cập nhật cho mọi nhà tài trợ.', 'success')"><i data-lucide="copy"></i> Sao chép link Cổng minh bạch</button> }</div>
     <button type="button" class="btn btn-ghost btn-icon-sm absolute top-2 right-2" onclick="this.closest('dialog').close()" aria-label="Close"><i data-lucide="x"></i></button>
 </dialog>
 

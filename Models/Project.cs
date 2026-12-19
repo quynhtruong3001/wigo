@@ -42,8 +42,16 @@ public class Project
 
     public DateTime? EndDate { get; set; }
 
-    /// <summary>Cổng minh bạch công khai đang bật.</summary>
-    public bool PublicEnabled { get; set; } = true;
+    /// <summary>Cổng minh bạch công khai đang bật; mặc định tắt.</summary>
+    public bool PublicEnabled { get; set; } = false;
+
+    /// <summary>Mã ngẫu nhiên của link cổng /p/{token}; tạo lại thì link cũ ngừng.</summary>
+    [StringLength(32)]
+    public string? PublicToken { get; set; }
+
+    /// <summary>Các phần của cổng bị ẩn, cách nhau bởi dấu phẩy; null = hiện tất cả.</summary>
+    [StringLength(200)]
+    public string? PortalHiddenSections { get; set; }
 
     /// <summary>Link nộp chứng từ đang nhận giao dịch mới.</summary>
     public bool SubmissionsOpen { get; set; } = true;

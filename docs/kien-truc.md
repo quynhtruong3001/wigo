@@ -59,6 +59,7 @@ Quyền được kiểm hai tầng: vai trò hệ thống bằng attribute, vai 
 | `IOcrModelCatalog` / `OcrModelCatalog` | Đọc provider và danh mục model từ singleton `OcrCatalogSettings` (phân tích một lần, nạp lại khi cấu hình đổi), kiểm tra model, đọc/đổi mặc định trong `AppSettings`, phân giải model OCR. | `RouterAiService`, `OcrLabController` (chỉ Admin). |
 | `IExpenseService` / `ExpenseService` | Thế hệ cũ. | Chỉ các action `Edit`, `Delete`, `Review` của `ExpensesController`. |
 | `IProjectService` / `ProjectService` | Thế hệ cũ. | Chỉ `ProjectsController.ToggleArchive` (gọi `ToggleArchiveAsync`). |
+| `IRedactionService` / `RedactionService` | Hàng chờ che chứng từ (1w31): đồng bộ dòng `EvidenceRedaction`, lưu ảnh đã che (ImageSharp, xóa metadata), danh sách ảnh công khai của một khoản. | `ProjectsController` (hàng chờ, trình che), `PortalController`, `PublicController` (trang theo dõi). |
 | `IPublicPortalService` / `PublicPortalService` | Cổng công khai thế hệ cũ. | Không có nơi nào gọi. |
 | `IMemberOtpService` / `MemberOtpService` | Tạo và kiểm tra mã OTP SMS cho đăng nhập bằng số điện thoại. | Không có nơi nào gọi. |
 | `ISmsSender` | Gửi SMS. Triển khai chọn theo `Sms:Provider`: `EsmsSmsSender`, `TwilioSmsSender`, hoặc `LogSmsSender` (mặc định, chỉ ghi log). | Chỉ `MemberOtpService`. |
@@ -93,7 +94,7 @@ View là Razor thuần, không có bước build front end. Điểm đáng chú 
 
 ### wigo-ledger.js
 
-`wwwroot/js/wigo-ledger.js` hiển thị câu trả lời của `LedgerQuery` (dạng `{ text, groups[], suggestions[] }`): danh sách nhóm giao dịch, nút xem chi tiết và một trình xem bằng chứng (dialog) cho ảnh/PDF. Cổng công khai gọi nó với endpoint `/Portal/{projectId}/Ask`; khung chat quản lý dùng chung phần hiển thị này với `/api/Chat`.
+`wwwroot/js/wigo-ledger.js` hiển thị câu trả lời của `LedgerQuery` (dạng `{ text, groups[], suggestions[] }`): danh sách nhóm giao dịch, nút xem chi tiết và một trình xem bằng chứng (dialog) cho ảnh/PDF. Cổng công khai gọi nó với endpoint `/p/{token}/ask`; khung chat quản lý dùng chung phần hiển thị này với `/api/Chat`.
 
 ### wigo-submit.js
 
@@ -114,7 +115,7 @@ Mọi lệnh gọi AI đi qua `RouterAiService`, theo giao thức `POST {BaseUrl
 
 Điểm cần lưu ý:
 
-- Câu hỏi chỉ có chữ (không ảnh) trong `/api/Chat` và `/Portal/{projectId}/Ask` không dùng AI. Chúng được trả lời bởi `LedgerQuery` hoàn toàn bằng luật và so khớp chuỗi, xem [luong-nghiep-vu.md](luong-nghiep-vu.md#chatbot-tra-cứu-sổ). Vì vậy khóa `RouterAi:ChatModel` chỉ được đọc trong nhánh không ảnh của `AskWigoAsync`, mà `ChatController` hiện không gọi nhánh đó.
+- Câu hỏi chỉ có chữ (không ảnh) trong `/api/Chat` và `/p/{token}/ask` không dùng AI. Chúng được trả lời bởi `LedgerQuery` hoàn toàn bằng luật và so khớp chuỗi, xem [luong-nghiep-vu.md](luong-nghiep-vu.md#chatbot-tra-cứu-sổ). Vì vậy khóa `RouterAi:ChatModel` chỉ được đọc trong nhánh không ảnh của `AskWigoAsync`, mà `ChatController` hiện không gọi nhánh đó.
 - OCR có chế độ dự phòng. Khi thiếu khóa API, khi file không phải `image/*`, khi API trả lỗi hoặc khi có exception, `ExtractReceiptAsync` trả `IsFallback = true` cùng thông báo nhập thủ công và người dùng điền tay. PDF luôn rơi vào nhánh nhập thủ công.
 - **Bộ nhớ đệm OCR** (`CachedOcrService`, bảng `OcrCacheEntries`): khóa là (SHA-256 của ảnh, model mặc định hiện hành). Có bản ghi thì trả kết quả đã lưu mà không gọi AI; chưa có thì gọi `IRouterAiService` rồi chỉ lưu kết quả đọc thành công (không phải `IsFallback`, không có `ErrorKind`). Hai request ghi cùng khóa: request sau gặp lỗi chỉ mục duy nhất và bỏ qua. Đổi model mặc định thì đệm cũ không còn được dùng. `LookupByHashAsync` tra đệm theo SHA-256 (bản mới nhất, bất kể model, không gọi AI) cho việc đối chiếu AI lúc nộp ([luong-nghiep-vu.md](luong-nghiep-vu.md#đối-chiếu-với-ai)); `WigoUiService` và `ExpensesController` dùng lớp này; Phòng thử OCR gọi thẳng `IRouterAiService`, không đọc hay ghi đệm.
 - Kết quả OCR chỉ gợi ý điền sẵn form. Trường có độ tin cậy dưới 85 hoặc thiếu tổng tiền được đánh dấu `NeedsReview`.
@@ -171,7 +172,7 @@ flowchart LR
 
 `WigoUiService.SaveFilesAsync` ghi chứng từ vào `wwwroot/uploads/receipts/` với tên `{sha256}_{tên file gốc}`; file đã có cùng tên (tức cùng mã băm và tên gốc) thì dùng lại chứ không ghi đè và không từ chối; trùng nội dung chỉ làm `AnomalyRules` bật cờ "Chứng từ trùng file". Hiện không có đường mã nào xóa file chứng từ khỏi đĩa (xóa dự án, xóa giao dịch đều giữ file), nên việc dùng chung file giữa nhiều giao dịch an toàn. Ảnh của nháp giao dịch nằm riêng ở `App_Data/drafts/{draftId}` (ngoài `wwwroot`, phục vụ qua `Expenses/DraftFile`), do `IExpenseDraftService` quản lý, xem [luong-nghiep-vu.md](luong-nghiep-vu.md#nháp-giao-dịch-trên-server). Logo và con dấu báo cáo nhà tài trợ ghi vào `wwwroot/uploads/brand/` (chỉ nhận `.png`, `.jpg`, `.jpeg`, `.webp`, `.svg`, tối đa 5 MB). Đường dẫn lưu trong cột `Expense.EvidenceUrls` (nhiều file, ngăn cách bằng `|`) và `OrganizationProfile.LogoUrl`/`StampUrl`.
 
-Cổng công khai không trỏ thẳng vào `/uploads/`. Action `PortalController.Evidence` kiểm tra giao dịch đã ghi nhận và dự án đang công khai rồi mới đọc và trả file, nên không phụ thuộc cách static file được phục vụ.
+Cổng công khai không trỏ thẳng vào `/uploads/` và không bao giờ trả file gốc (1w31). Action `PortalController.EvidenceImage` (`/p/{token}/e/{id}/img/{rid}/{page}`) kiểm mã dự án, cổng đang bật, khoản đã ghi nhận và công khai, dòng `EvidenceRedaction` ở trạng thái đã che / không cần che, rồi trả ảnh đã xuất lại ở `/uploads/redacted/`. Ảnh đó do trình che (`wwwroot/js/wigo-redact.js`, PDF qua pdf.js vendored ở `wwwroot/lib/pdfjs`) vẽ ô đen vào pixel, server (`RedactionService`) giải mã lại bằng ImageSharp và xóa metadata.
 - `IOcrLabService` / `OcrLabService`: bộ thử OCR chỉ Admin, ảnh hoặc PDF riêng tư trong `App_Data/ocr-lab`, ước tính/trần chi phí, chạy từng bước và tổng hợp bảng xếp hạng. Khóa theo lần chạy (`Gates`) được thả ở mọi lối thoát của `RunStepAsync` khi lần chạy không còn chạy và không có bước đang giữ chỗ. `OcrModelCatalog` lấy một snapshot cấu hình cho mỗi lần phân giải; nhà cung cấp biến mất sau nạp lại coi như model không khả dụng. `Services/Rules/OcrScoring` chấm số tiền, ngày, nơi mua, số hóa đơn, tạm tính, từng dòng điều chỉnh (loại + số tiền có dấu) và từng món (số lượng + thành tiền) bằng luật thuần, không truy cập DB. `ImportStandardSetAsync` nhập bộ mẫu chuẩn từ `OcrSamples/standard` (sinh bằng `tools/ocr-samples/make_samples.py`, được đưa vào output publish qua `Wigo.csproj`).
 
 ## Đọc mã QR tài khoản (1w1 đợt E)

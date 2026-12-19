@@ -156,6 +156,29 @@ public class ExpensesController : Controller
         return RedirectToAction(nameof(Index), new { projectId = expense.ProjectId });
     }
 
+    /// <summary>Bật/tắt công khai khoản đã ghi nhận trên Cổng minh bạch.</summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "FinanceLead,Admin")]
+    public async Task<IActionResult> SetPublic(int id, bool isPublic)
+    {
+        var current = await _ui.GetExpenseAsync(id);
+        if (current == null) return NotFound();
+        if (!WigoRoles.CanApprove(await _access.RoleAsync(User, current.Project.Id)))
+        {
+            this.Toast("Bạn chỉ có quyền xem", "Chỉ Trưởng dự án hoặc Người duyệt mới xử lý được giao dịch.", "warning");
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        if (current.Expense.Status != ExpenseStatus.Recorded)
+        {
+            this.Toast("Chưa đổi được công khai", "Chỉ khoản đã ghi nhận mới đặt được công khai trên cổng.", "warning");
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        if (!await _ui.SetExpensePublicAsync(id, isPublic)) return NotFound();
+        this.Toast(isPublic ? "Đã công khai khoản này" : "Đã ẩn khoản này khỏi cổng");
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
     // ---------------------------------------------------------------- member: MemberSubmit → MemberReview → MemberSuccess
 
     [HttpGet]

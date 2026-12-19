@@ -147,7 +147,7 @@ Chỉ `owner` và `admin` (`WigoRoles.CanManage`). Ô nhập nhận email HOẶC
 | Cấp, đổi, thu hồi quyền thành viên; tạo/thu hồi link mời; duyệt/từ chối yêu cầu tham gia; vô hiệu hóa/mở lại thành viên | Có | Không | Không | Không | Không | Có |
 | Đóng sổ, mở lại, xóa dự án | Có (và phải có role hệ thống `FinanceLead` hoặc `Admin`) | Không | Không | Không | Không | Có |
 
-Cổng công khai `/p/{id}` (khi dự án bật công khai) ai cũng mở được nên Nhà tài trợ mở được như mọi người.
+Cổng công khai `/p/{token}` (khi dự án bật công khai) ai có link cũng mở được nên Nhà tài trợ mở được như mọi người; khi cổng tắt, chỉ thành viên dự án đăng nhập xem được bản xem trước. Hàng chờ và trình che chứng từ (`/Projects/{id}/Redactions`) cần vai trò dự án Trưởng dự án / Người duyệt (`WigoRoles.CanApprove`).
 
 ### Cổng nộp chứng từ (khu thành viên)
 

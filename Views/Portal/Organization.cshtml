@@ -51,7 +51,10 @@
                     <article class="lift-card rounded-2xl border border-primary/10 bg-card p-5">
                         <div class="flex items-start justify-between gap-4"><div><span class="text-[10px] font-bold uppercase @(p.IsArchived ? "text-muted-foreground" : "text-success")">@(p.IsArchived ? "Đã lưu trữ" : "Đang hoạt động")</span><h2 class="mt-2 text-lg font-semibold text-brand-ink">@p.Name</h2><p class="mt-1 text-xs text-muted-foreground">@p.Period</p></div><i data-lucide="shield-check" class="size-5 text-success"></i></div>
                         <div class="mt-5 grid grid-cols-2 gap-3 border-y py-4"><div><p class="text-[10px] text-muted-foreground uppercase">Đã nhận</p><p class="money mt-1 text-sm font-semibold">@WigoUi.Money(Model.ReceivedFor(p))</p></div><div><p class="text-[10px] text-muted-foreground uppercase">Đã sử dụng</p><p class="money mt-1 text-sm font-semibold">@WigoUi.Money(Model.SpentFor(p))</p></div></div>
-                        <a asp-action="Project" asp-route-projectId="@p.Id" class="btn btn-ghost mt-3 w-full justify-between">Xem chi tiết dự án <i data-lucide="arrow-right"></i></a>
+                        @if (!string.IsNullOrEmpty(p.PublicToken))
+                        {
+                            <a href="@Url.Action("Project", "Portal", new { token = p.PublicToken })" class="btn btn-ghost mt-3 w-full justify-between">Xem chi tiết dự án <i data-lucide="arrow-right"></i></a>
+                        }
                     </article>
                 }
             </div>

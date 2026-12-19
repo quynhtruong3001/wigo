@@ -52,7 +52,7 @@
                         <td><p class="text-sm">@e.Submitter</p>@if (e.SubmitterDisabled) { <p class="mt-1 text-[11px] font-semibold text-destructive">Người nộp đã bị vô hiệu hóa</p> }@if (e.IsGuest) { <p class="mt-1 text-[11px] font-semibold text-primary">Qua link: @(e.SubmitLinkLabel ?? "đã xóa")</p> }<p class="mt-1 text-[11px] text-muted-foreground">@e.Vendor</p></td>
                         <td class="money text-right text-sm font-semibold @(e.IsIncome ? "text-success" : "text-brand-ink")">@(e.IsIncome ? "+" : "−")@WigoUi.Money(e.Amount)</td>
                         <td><div class="flex gap-1">@if (e.NoEvidence){<span class="badge badge-outline rounded-md border-[#edcf91] bg-warning-soft text-[10px] text-warning">Nhập tay</span>}@foreach (var kind in e.Evidence){<span class="badge badge-outline rounded-md text-[10px]">@(kind == "transfer" ? "CK" : kind == "invoice_pdf" ? "PDF" : kind == "ecommerce" ? "TMĐT" : "HĐ")</span>}</div></td>
-                        <td><partial name="_ExpenseStatusBadge" model="e.Status" /></td>
+                        <td><div class="flex flex-wrap items-center gap-1"><partial name="_ExpenseStatusBadge" model="e.Status" />@if (e.Status == ExpenseStatus.Recorded && !e.IsPublic){<span class="badge badge-outline rounded-md text-[10px] bg-muted text-muted-foreground"><i data-lucide="eye-off"></i> Ẩn khỏi cổng</span>}</div></td>
                         <td><a asp-action="Details" asp-route-id="@e.Id" class="btn btn-ghost btn-icon-sm" aria-label="Mở @e.Code"><i data-lucide="ellipsis"></i></a></td>
                     </tr>
                 }

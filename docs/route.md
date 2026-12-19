@@ -63,6 +63,13 @@ Controller đặt `[Authorize]` ở cấp class. Danh sách và các trang xem d
 | `AddFundingSource` | POST | `/Projects/AddFundingSource/{id}` | Đã đăng nhập, Trưởng dự án | Thêm nguồn tài trợ (`name`, `amount`). |
 | `SetPublic` | POST | `/Projects/SetPublic/{id}` | Đã đăng nhập, Trưởng dự án | Bật/tắt cổng minh bạch (`enabled`). Có header `X-Requested-With: fetch` thì trả JSON `{ enabled }`. |
 | `SetSubmissions` | POST | `/Projects/SetSubmissions/{id}` | Đã đăng nhập, Trưởng dự án | Mở/dừng nhận chứng từ (`open`). Cùng quy ước JSON như `SetPublic`. |
+| `RegeneratePublicLink` | POST | `/Projects/RegeneratePublicLink/{id}` | Đã đăng nhập, Trưởng dự án | Tạo mã link cổng mới; link cũ ngừng ngay (1w31). |
+| `SetPortalSections` | POST | `/Projects/SetPortalSections/{id}` | Đã đăng nhập, Trưởng dự án | Lưu các mục hiện trên cổng (`shown[]`, khóa ở `Helpers/PortalSections.cs`). |
+| `Redactions` | GET | `/Projects/{id}/Redactions?filter=` | Đã đăng nhập, Trưởng dự án / Người duyệt | Hàng chờ che chứng từ (1w31): đồng bộ mỗi file của khoản công khai thành một dòng `EvidenceRedaction`; lọc `pending`/`redacted`/`notneeded`/`notpublic`/`all`. |
+| `RedactionEdit` | GET | `/Projects/Redactions/{rid}` | Như `Redactions` | Trình che: tải file gốc qua `Expenses/Evidence`, PDF tách trang bằng pdf.js (`wwwroot/lib/pdfjs`), kéo ô che (`wwwroot/js/wigo-redact.js`). |
+| `RedactionImage` | GET | `/Projects/Redactions/{rid}/Image/{page}` | Như `Redactions` | Ảnh đã che đang dùng trên cổng (no-store). |
+| `RedactionSave` | POST | `/Projects/Redactions/{rid}/Save` | Như `Redactions` + antiforgery | Nhận ảnh từng trang (`pages`, `status` = `redacted`/`notneeded`); server giải mã lại bằng ImageSharp, xóa metadata, lưu JPEG ở `/uploads/redacted/`; trả JSON `{ ok, next }`. |
+| `RedactionNotPublic` / `RedactionReset` | POST | `/Projects/Redactions/{rid}/NotPublic`, `/Projects/Redactions/{rid}/Reset` | Như `Redactions` + antiforgery | Đánh dấu file không công khai / đưa về "Chờ che" (xóa ảnh đã che). |
 | `ExportPdf` | GET | `/Projects/ExportPdf/{id}?watermark=` | Đã đăng nhập, có quyền với dự án | Xuất "Báo cáo tài chính & tác động" (PDF), watermark theo gói. |
 | `ExportExcel` | GET | `/Projects/ExportExcel/{id}?watermark=` | Đã đăng nhập, có quyền với dự án | Xuất sổ Thu · Chi và hạng mục (Excel), watermark theo gói. |
 | `SponsorReport` | GET | `/Projects/SponsorReport/{id}?sourceId=&watermark=` | Đã đăng nhập, vai trò dự án từ Người xem trở lên hoặc `sponsor` | Báo cáo riêng cho một nhà tài trợ (khoản chi từ nguồn đó), kèm logo, con dấu, chữ ký. |
@@ -95,7 +102,8 @@ Controller đặt `[Authorize]` ở cấp class; các action bên dưới ghi đ
 |---|---|---|---|---|
 | `Index` | GET | `/Expenses?projectId=` | FinanceLead, Admin, + có quyền với dự án | Hàng chờ Thu · Chi của dự án. |
 | `Details` | GET | `/Expenses/Details/{id}` | FinanceLead, Admin, + có quyền với dự án | Chi tiết giao dịch: chứng từ, cảnh báo, nhật ký truy vết, bảng quyết định. |
-| `Decide` | POST | `/Expenses/Decide/{id}` | FinanceLead, Admin, + Người duyệt trở lên | Duyệt giao dịch (`decision` = `approve`, `more`, `reject`; `note` tùy chọn). |
+| `Decide` | POST | `/Expenses/Decide/{id}` | FinanceLead, Admin, + Người duyệt trở lên | Duyệt giao dịch (`decision` = `approve`, `more`, `reject`; `note` tùy chọn). Duyệt thì khoản tự công khai (`IsPublic = true`). |
+| `SetPublic` | POST | `/Expenses/SetPublic/{id}` | FinanceLead, Admin, + Người duyệt trở lên | Ẩn / công khai lại một khoản đã ghi nhận trên cổng (`isPublic`), ghi nhật ký (1w31). |
 | `Create` | GET | `/Expenses/Create?projectId=` | Công khai, kiểm tra Member | Form nộp giao dịch của thành viên; chỉ liệt kê và chấp nhận dự án mà người dùng có vai trò từ Thành viên nộp trở lên (không có thì trang "Bạn chưa thuộc dự án nào..."). `projectId` ngoài quyền bị bỏ qua. |
 | `Create` | POST | `/Expenses/Create` | Công khai, kiểm tra Member | Nộp giao dịch kèm file (tối đa 60.000.000 byte mỗi request), rồi chuyển sang `Submitted`. |
 | `Submitted` | GET | `/Expenses/Submitted?token=` | Công khai | Màn hình "đã gửi" định danh bằng mã theo dõi. Mã sai thì 404. |
@@ -123,12 +131,12 @@ Cả controller đặt `[AllowAnonymous]`. Phần lớn action chỉ trả giao 
 
 | Action | Method | URL | Truy cập | Mục đích |
 |---|---|---|---|---|
-| `Index` | GET | `/Portal?token=&projectId=` | Công khai | Có `token` thì chuyển sang trang theo dõi; không thì chuyển đến cổng của `projectId` hoặc dự án mặc định, hay trang tổ chức nếu chưa có dự án. |
-| `Project` | GET | `/Portal/{projectId}`, `/p/{projectId}` | Công khai | Cổng minh bạch của dự án: số liệu và giao dịch đã ghi nhận. Dự án tắt công khai hiện trang Offline; không tồn tại thì 404. |
-| `Expense` | GET | `/Portal/Expense/{id}` | Công khai | Chi tiết một giao dịch đã ghi nhận (kèm bảng hóa đơn: người bán, số hóa đơn, ngày, tổng; từng hóa đơn có mục chi tiết món, giảm giá món, điều chỉnh và tổng; không hiện mã số thuế, VAT % của món và lý do sửa số tiền); giao dịch chưa ghi nhận trả 404. |
-| `Ask` | GET | `/Portal/{projectId}/Ask?q=` | Công khai | Chatbot tra cứu của cổng công khai, trả JSON. Dự án chưa công khai thì 404. |
-| `Evidence` | GET | `/Portal/Evidence/{id}/{index}` | Công khai | Trả file chứng từ thứ `index` của giao dịch đã ghi nhận thuộc dự án đang công khai (chỉ file dưới `/uploads/`). |
-| `ExportPdf` | GET | `/Portal/ExportPdf/{projectId}` | Công khai | PDF sao kê các giao dịch đã ghi nhận của dự án. |
+| `Index` | GET | `/Portal?token=` | Công khai | Có `token` thì chuyển sang trang theo dõi; không thì chuyển đến trang tổ chức. |
+| `Project` | GET | `/p/{token}` | Công khai | Cổng minh bạch của dự án theo mã ngẫu nhiên 32 ký tự (`Project.PublicToken`, 1w31). Chỉ khoản "Đã ghi nhận" và đang công khai (`Expense.IsPublic`); dòng "N khoản đã ghi sổ không công khai" ghi số khoản ẩn và tổng tiền; các mục bật/tắt theo `PortalHiddenSections`. Cổng tắt: người ngoài thấy trang Offline, thành viên dự án đăng nhập thấy bản xem trước. Mã sai thì 404. Link cũ `/p/{id}`, `/Portal/{id}` trả 404. |
+| `Expense` | GET | `/p/{token}/e/{id}` | Công khai | Chi tiết một khoản công khai của dự án đó (kèm bảng hóa đơn; không hiện mã số thuế, VAT % của món, lý do sửa số tiền). Ảnh chứng từ chỉ là bản đã che. |
+| `EvidenceImage` | GET | `/p/{token}/e/{id}/img/{rid}/{page}` | Công khai | Một trang ảnh đã che (`EvidenceRedaction` trạng thái Đã che / Không cần che). Không bao giờ trả file gốc. |
+| `Ask` | GET | `/p/{token}/ask?q=` | Công khai | Chatbot tra cứu, chỉ trên khoản công khai, trả JSON. Mục "Hỏi WIGO" bị ẩn thì 404. |
+| `ExportPdf` | GET | `/p/{token}/pdf` | Công khai | PDF sao kê các khoản công khai, có dòng số khoản ẩn. Mục "Tải báo cáo PDF" bị ẩn thì 404. |
 | `Organization` | GET | `/org/{slug?}`, `/Portal/Org/{slug?}?year=&sponsor=` | Công khai | Trang tổ chức: các dự án đang công khai, lọc theo năm và nhà tài trợ. Giá trị `slug` mặc định `nhomnangam`; tham số này chỉ được gắn vào view, không dùng để chọn tổ chức. |
 
 ## PublicController

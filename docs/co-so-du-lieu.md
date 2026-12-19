@@ -95,7 +95,9 @@ Kiểu cột là kiểu SQL Server theo model và `Migrations/WigoDbContextModel
 | `ArchivedAt` | datetime2 | có | Thời điểm lưu trữ. |
 | `Organization` | nvarchar(200) | | Tên tổ chức, mặc định `Nhóm Nắng Ấm`. |
 | `StartDate`, `EndDate` | datetime2 | có | Thời gian chương trình; luật `out_of_period` dùng hai cột này. |
-| `PublicEnabled` | bit | | Cổng minh bạch công khai đang bật (mặc định `true`). |
+| `PublicEnabled` | bit | | Cổng minh bạch công khai đang bật (mặc định `false`; migration `PortalRedaction1w31` tắt cổng của mọi dự án cũ). |
+| `PublicToken` | nvarchar(32) | null, duy nhất | Mã ngẫu nhiên của link `/p/{token}`; tạo lại thì link cũ ngừng. |
+| `PortalHiddenSections` | nvarchar(200) | null | Khóa các mục bị ẩn trên cổng, cách nhau bằng dấu phẩy (`Helpers/PortalSections.cs`); null = hiện tất cả. |
 | `SubmissionsOpen` | bit | | Link nộp chứng từ đang nhận giao dịch (mặc định `true`). |
 | `Location` | nvarchar(200) | có | Địa điểm. |
 | `ImpactNote` | nvarchar(500) | có | Dòng "Tác động do ban tổ chức nhập" trong báo cáo. |
@@ -399,6 +401,7 @@ Cấu hình khác: `Projects.Organization` có default `Nhóm Nắng Ấm`, `Pro
 | `20261218142509_AccountAdmin1w1A` | 1w1 batch A: thêm `AspNetUsers.MustChangePassword`; SQL chuyển đổi gán owner (người tạo, nếu không có thì `lead@wigo.vn`, `AddedBy = "Chuyển đổi 1w1"`) cho dự án chưa có dòng `ProjectMembers` nào. |
 | `20261218143700_MemberPassword1w1B` | 1w1 batch B: thêm `AspNetUsers.LoginCount` (int, mặc định 0). |
 | `20261218183359_ProjectInvites1w1D` | 1w1 đợt D: bảng `ProjectInvites`, `ProjectJoinRequests`; cột `Status`, `DisabledReason`, `DisabledNote`, `DisabledAt`, `DisabledByName` trên `ProjectMembers`. Backfill lần cuối: gắn `UserId` theo email cho người đã đăng ký từ sau đợt C (không tạo trùng `(ProjectId, UserId)`); dòng còn `UserId` null ở lại nhưng không còn hiệu lực. |
+| `20261218231343_PortalRedaction1w31` | 1w31: `Projects.PublicToken` (unique có lọc), `Projects.PortalHiddenSections`, `Expenses.IsPublic`; bảng `EvidenceRedactions`. Chuyển dữ liệu: TẮT cổng mọi dự án (`PublicEnabled = 0`), sinh `PublicToken` ngẫu nhiên cho mọi dự án, khoản đã ghi nhận (`Status = 3`) thành `IsPublic = 1`. |
 | `20261218181348_ProjectMembers1w1C` | 1w1 batch C: `ProjectMembers.UserId` (FK `AspNetUsers`, SET NULL) + hai unique index có lọc, `Email` thành nullable. Backfill: gắn `UserId` theo email; thêm dòng `submitter` (`AddedBy = "Tự động (1w1 đợt C)"`) cho mỗi cặp (dự án, tài khoản `Member`) đã có giao dịch (`Expenses.CreatedByUserId`). `Down` xóa các dòng backfill và dòng không có email. |
 
 Thêm migration mới và lệnh áp dụng thủ công xem [cau-hinh-trien-khai.md](cau-hinh-trien-khai.md#migration).
@@ -447,3 +450,9 @@ Lưu ý `.gitignore` có dòng `*.sql` nhưng file này đã được commit t�
 `Expenses` thêm: `SubmitLinkId?` (FK tới link, **NoAction**: Project → Expense và Project → Link cùng cascade nên SQL Server không cho SetNull; link chỉ mất khi cả dự án bị xóa), `SubmitterPhone`, `RefundBankBin`, `RefundBankName`, `RefundAccountNumber`, `RefundAccountName`, `RefundQrUrl`. Giao dịch của người ngoài có `CreatedByUserId = null`, `SubmitterName` là họ tên khai. Index `(SubmitLinkId, SubmitterPhone)` cho giới hạn theo số điện thoại. Ảnh QR lưu ở `wwwroot/uploads/refund-qr/{guid}.{ext}`, chỉ phục vụ qua `Expenses/RefundQr/{id}`.
 
 Số tài khoản và số điện thoại là dữ liệu cá nhân: không có trong cổng công khai, báo cáo Excel/PDF, URL, nhật ký (nhật ký chỉ ghi 4 số cuối).
+
+## Cổng minh bạch và che chứng từ (1w31, migration `PortalRedaction1w31`)
+
+`Expenses.IsPublic` (bit): khoản đã ghi nhận có hiện trên cổng không; tự bật khi duyệt (`DecideAsync`), người duyệt bỏ tick ở trang chi tiết giao dịch.
+
+`EvidenceRedactions`: `Id`, `ExpenseId` (FK cascade), `SourceUrl` (một phần tử của `Expenses.EvidenceUrls`; unique cùng `ExpenseId`), `Status` (`RedactionStatus`: 0 chờ che, 1 đã che, 2 không cần che, 3 không công khai; có index), `RedactedUrls` ('|', mỗi trang một ảnh `/uploads/redacted/*.jpg`), `PageCount`, `UpdatedByUserId`, `UpdatedByName`, `UpdatedAt`, `CreatedAt`. Dòng được tạo khi mở hàng chờ (`RedactionService.SyncProjectAsync`) cho mọi file của khoản đã ghi nhận + công khai. Cổng chỉ phục vụ `RedactedUrls` của dòng trạng thái 1 hoặc 2; ảnh được ImageSharp giải mã lại và xóa EXIF/XMP/ICC/IPTC trước khi lưu.

@@ -161,6 +161,12 @@ public class Expense
     [StringLength(100)]
     public string? RefundAccountName { get; set; }
 
+    /// <summary>Khoản đã ghi sổ có hiện trên cổng minh bạch không; tự bật khi duyệt, người phụ trách bỏ tick để ẩn.</summary>
+    public bool IsPublic { get; set; }
+
+    /// <summary>Bản che chứng từ của giao dịch trước khi lên cổng minh bạch.</summary>
+    public virtual ICollection<EvidenceRedaction> Redactions { get; set; } = new List<EvidenceRedaction>();
+
     /// <summary>Ảnh mã QR tài khoản người ngoài tải lên (/uploads/refund-qr/...); chỉ phục vụ qua action kiểm quyền.</summary>
     [StringLength(200)]
     public string? RefundQrUrl { get; set; }

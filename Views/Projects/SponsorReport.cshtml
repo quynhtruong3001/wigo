@@ -11,7 +11,7 @@
     ViewData["Title"] = $"Báo cáo cho {s.Name}";
     Layout = "_Layout";
     var origin = $"{Context.Request.Scheme}://{Context.Request.Host}";
-    var portalUrl = $"{origin}/p/{p.Id}";
+    var portalUrl = p.PublicToken == null ? null : $"{origin}/p/{p.PublicToken}";
     var remaining = s.Amount - s.Spent;
     var byCategory = Model.Expenses.GroupBy(e => e.Category).Select(g => (Name: g.Key, Total: g.Sum(e => e.Amount), Count: g.Count())).OrderByDescending(x => x.Total).ToList();
     var initials = string.Concat(b.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(w => char.ToUpperInvariant(w[0])));
@@ -121,16 +121,19 @@
                                     }</td>
                                 <td class="py-2">@e.Recipient</td>
                                 <td class="money py-2 text-right font-semibold">@WigoUi.Money(e.Amount)</td>
-                                <td class="py-2 text-right">@if (e.NoEvidence){<span class="text-warning">Không có chứng từ</span>}else{<a href="@origin/Portal/Expense/@e.Id" class="font-semibold text-primary underline">@(Math.Max(e.Evidence.Count, e.EvidenceUrls.Count)) file</a>}</td>
+                                <td class="py-2 text-right">@if (e.NoEvidence){<span class="text-warning">Không có chứng từ</span>}else if (p.PublicToken != null){<a href="@Url.Action("Expense", "Portal", new { token = p.PublicToken, id = e.Id })" class="font-semibold text-primary underline">@(Math.Max(e.Evidence.Count, e.EvidenceUrls.Count)) file</a>}else{<span>@(Math.Max(e.Evidence.Count, e.EvidenceUrls.Count)) file</span>}</td>
                             </tr>
                         }
                     </tbody>
                     <tfoot><tr><td colspan="3" class="py-2 text-right font-semibold">Tổng</td><td class="money py-2 text-right font-bold">@WigoUi.Money(Model.Expenses.Sum(e => e.Amount))</td><td></td></tr></tfoot>
                 </table>
-                <div class="mt-4 flex items-center gap-4 rounded-xl bg-[#faf8fc] p-4">
-                    <div data-qr="@portalUrl" data-qr-size="76" data-qr-color="#452968" class="h-[76px] w-[76px] shrink-0"></div>
-                    <p class="text-[11px] leading-5 text-muted-foreground">Quét mã hoặc mở <strong class="text-brand-ink">@portalUrl</strong> để xem Cổng minh bạch luôn cập nhật và ảnh chứng từ của từng khoản.</p>
-                </div>
+                @if (portalUrl != null)
+                {
+                    <div class="mt-4 flex items-center gap-4 rounded-xl bg-[#faf8fc] p-4">
+                        <div data-qr="@portalUrl" data-qr-size="76" data-qr-color="#452968" class="h-[76px] w-[76px] shrink-0"></div>
+                        <p class="text-[11px] leading-5 text-muted-foreground">Quét mã hoặc mở <strong class="text-brand-ink">@portalUrl</strong> để xem Cổng minh bạch luôn cập nhật và ảnh chứng từ của từng khoản.</p>
+                    </div>
+                }
             </section>
 
             <section class="mt-10 grid grid-cols-2 gap-8">

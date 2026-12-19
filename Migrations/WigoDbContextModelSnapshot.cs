@@ -262,6 +262,56 @@ namespace Wigo.Migrations
                     b.ToTable("BudgetCategories");
                 });
 
+            modelBuilder.Entity("Wigo.Models.EvidenceRedaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ExpenseId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PageCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RedactedUrls")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("SourceUrl")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("ExpenseId", "SourceUrl")
+                        .IsUnique();
+
+                    b.ToTable("EvidenceRedactions");
+                });
+
             modelBuilder.Entity("Wigo.Models.Expense", b =>
                 {
                     b.Property<int>("Id")
@@ -327,6 +377,9 @@ namespace Wigo.Migrations
                     b.Property<string>("InvoiceNumber")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsPublic")
+                        .HasColumnType("bit");
 
                     b.Property<string>("ItemsJson")
                         .HasColumnType("nvarchar(MAX)");
@@ -442,6 +495,7 @@ namespace Wigo.Migrations
                             Currency = "VNĐ",
                             Description = "Sample pending expense",
                             DocumentType = "Hóa đơn / biên nhận",
+                            IsPublic = false,
                             NoEvidence = false,
                             ProjectId = 1,
                             Status = 1
@@ -1086,8 +1140,16 @@ namespace Wigo.Migrations
                         .HasColumnType("nvarchar(200)")
                         .HasDefaultValue("Nhóm Nắng Ấm");
 
+                    b.Property<string>("PortalHiddenSections")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<bool>("PublicEnabled")
                         .HasColumnType("bit");
+
+                    b.Property<string>("PublicToken")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
                     b.Property<DateTime?>("StartDate")
                         .HasColumnType("datetime2");
@@ -1102,6 +1164,10 @@ namespace Wigo.Migrations
 
                     b.HasIndex("CreatedByUserId");
 
+                    b.HasIndex("PublicToken")
+                        .IsUnique()
+                        .HasFilter("[PublicToken] IS NOT NULL");
+
                     b.ToTable("Projects");
 
                     b.HasData(
@@ -1114,7 +1180,7 @@ namespace Wigo.Migrations
                             IsArchived = false,
                             Name = "ttce-2026 – Trung thu cho em 2026",
                             Organization = "Nhóm Nắng Ấm",
-                            PublicEnabled = true,
+                            PublicEnabled = false,
                             Status = 1,
                             SubmissionsOpen = true
                         });
@@ -1596,6 +1662,17 @@ namespace Wigo.Migrations
                     b.Navigation("Project");
                 });
 
+            modelBuilder.Entity("Wigo.Models.EvidenceRedaction", b =>
+                {
+                    b.HasOne("Wigo.Models.Expense", "Expense")
+                        .WithMany("Redactions")
+                        .HasForeignKey("ExpenseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Expense");
+                });
+
             modelBuilder.Entity("Wigo.Models.Expense", b =>
                 {
                     b.HasOne("Wigo.Models.User", "CreatedByUser")
@@ -1788,6 +1865,8 @@ namespace Wigo.Migrations
             modelBuilder.Entity("Wigo.Models.Expense", b =>
                 {
                     b.Navigation("Invoices");
+
+                    b.Navigation("Redactions");
 
                     b.Navigation("Transfers");
                 });

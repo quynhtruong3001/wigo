@@ -58,9 +58,9 @@
                 }
             </div>
             <a asp-action="Create" asp-route-projectId="@Model.Project.Id" class="btn btn-primary btn-lg mt-6 w-full"><i data-lucide="plus"></i> Nộp giao dịch mới</a>
-            @if (Model.Project.PublicEnabled)
+            @if (Model.Project.PublicEnabled && Model.Project.PublicToken != null)
             {
-                <a asp-controller="Portal" asp-action="Project" asp-route-projectId="@Model.Project.Id" class="mt-4 flex w-full items-center justify-between rounded-lg bg-brand-cream p-4 text-left"><span><strong class="block text-sm text-brand-ink">Xem cổng minh bạch</strong><span class="mt-1 block text-xs text-muted-foreground">Số liệu công khai của dự án</span></span><i data-lucide="eye" class="size-[18px] shrink-0 text-primary"></i></a>
+                <a href="@Url.Action("Project", "Portal", new { token = Model.Project.PublicToken })" class="mt-4 flex w-full items-center justify-between rounded-lg bg-brand-cream p-4 text-left"><span><strong class="block text-sm text-brand-ink">Xem cổng minh bạch</strong><span class="mt-1 block text-xs text-muted-foreground">Số liệu công khai của dự án</span></span><i data-lucide="eye" class="size-[18px] shrink-0 text-primary"></i></a>
             }
             <p class="mt-6 text-center text-[11px] leading-5 text-muted-foreground">Chỉ người có đường dẫn theo dõi này mới xem được các giao dịch của bạn.</p>
         </section>

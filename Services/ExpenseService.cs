@@ -227,6 +227,7 @@ public class ExpenseService : IExpenseService
         expense.Amount = model.Amount;
         expense.Currency = model.Currency;
         expense.Description = model.Description;
+        if (model.Status == ExpenseStatus.Recorded && expense.Status != ExpenseStatus.Recorded) expense.IsPublic = true;
         expense.Status = model.Status;
 
         await _ctx.SaveChangesAsync();
@@ -281,6 +282,7 @@ public class ExpenseService : IExpenseService
         var expense = await _ctx.Expenses.FirstOrDefaultAsync(e => e.Id == id);
         if (expense == null) return false;
 
+        if (model.NewStatus == ExpenseStatus.Recorded && expense.Status != ExpenseStatus.Recorded) expense.IsPublic = true;
         expense.Status = model.NewStatus;
         await _ctx.SaveChangesAsync();
 

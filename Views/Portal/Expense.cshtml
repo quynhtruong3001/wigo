@@ -5,11 +5,22 @@
     ViewData["Title"] = e.Title;
     Layout = "_Layout";
     var recorded = e.Status == ExpenseStatus.Recorded;
+    var token = ViewData["Token"] as string;
+    var images = ViewData["PublicEvidence"] as List<PublicEvidenceItem> ?? new();
 }
 <main class="public-workspace app-canvas min-h-screen">
+    @if (ViewData["Preview"] is true)
+    {
+        <div class="border-b border-[#edcf91] bg-warning-soft px-5 py-3 text-warning">
+            <div class="mx-auto flex max-w-6xl items-center gap-2 text-xs font-semibold"><i data-lucide="eye" class="size-4 shrink-0"></i> Bản xem trước: cổng đang tắt, chỉ thành viên dự án xem được trang này.</div>
+        </div>
+    }
     <partial name="_PublicHeader" />
     <div class="mx-auto max-w-6xl px-5 py-8 lg:px-8 lg:py-12">
-        <a asp-controller="Portal" asp-action="Project" asp-route-projectId="@Model.Project.Id" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Về sổ công khai</a>
+        @if (token != null)
+        {
+            <a href="@Url.Action("Project", "Portal", new { token })" class="btn btn-ghost"><i data-lucide="arrow-left"></i> Về sổ công khai</a>
+        }
         <div class="mt-5 flex flex-col justify-between gap-4 border-b border-primary/10 pb-6 sm:flex-row sm:items-end">
             <div>
                 @if (recorded)
@@ -45,25 +56,24 @@
                 {
                     <div class="mt-4 flex items-start gap-3 rounded-2xl border border-[#edcf91] bg-warning-soft p-5"><i data-lucide="file-x-2" class="mt-0.5 size-5 shrink-0 text-warning"></i><div><p class="text-sm font-semibold text-[#69470c]">Không có chứng từ</p><p class="mt-1 text-xs leading-5 text-warning">Lý do: @(e.NoEvidenceReason ?? "không ghi"). Người nộp đã cam kết thông tin đúng sự thật; ban tổ chức đã xét duyệt.</p></div></div>
                 }
-                else
+                else if (images.Count > 0)
                 {
                     <div class="mt-4 grid gap-4 sm:grid-cols-2">
-                        @for (var i = 0; i < Math.Max(e.Evidence.Count, e.EvidenceUrls.Count); i++)
+                        @for (var i = 0; i < images.Count; i++)
                         {
-                            var kind = e.Evidence.ElementAtOrDefault(i) ?? e.Evidence.LastOrDefault() ?? "invoice";
-                            var hasFile = recorded && i < e.EvidenceUrls.Count;
-                            if (hasFile)
-                            {
-                                <button type="button" class="block text-left" onclick="wigoPublicEvidence(@i)" aria-label="Xem chứng từ @(i + 1)"><partial name="_EvidenceCard" model="(kind, (string?)null, (string?)null, false)" /></button>
-                            }
-                            else
-                            {
-                                <partial name="_EvidenceCard" model="(kind, (string?)null, (string?)null, false)" />
-                            }
+                            var kind = images[i].Label.StartsWith("Ảnh chuyển khoản", StringComparison.Ordinal) ? "transfer" : "invoice";
+                            <button type="button" class="block text-left" onclick="wigoPublicEvidence(@i)" aria-label="Xem chứng từ @(i + 1)"><partial name="_EvidenceCard" model="(kind, (string?)null, (string?)null, false)" /></button>
                         }
                     </div>
                 }
-                @* 1w23 đợt 3: danh sách hóa đơn của giao dịch (người bán, số, ngày, tổng); ảnh chỉ xem qua Portal/Evidence ở trên. *@
+                else
+                {
+                    var notShownText = recorded
+                        ? "Ảnh chứng từ đang được che thông tin cá nhân. Ảnh sẽ hiện sau khi ban tổ chức xử lý xong."
+                        : "Ảnh chứng từ hiển thị sau khi giao dịch được ghi nhận.";
+                    <div class="mt-4 flex items-start gap-3 rounded-2xl border border-primary/12 bg-secondary/55 p-5"><i data-lucide="shield-ellipsis" class="mt-0.5 size-5 shrink-0 text-primary"></i><div><p class="text-sm font-semibold text-brand-ink">Chứng từ chưa hiển thị</p><p class="mt-1 text-xs leading-5 text-muted-foreground">@notShownText</p></div></div>
+                }
+                @* 1w23 đợt 3: danh sách hóa đơn của giao dịch (người bán, số, ngày, tổng); ảnh đã che xem qua cổng ở trên. *@
                 @if (e.Invoices.Count > 0)
                 {
                     <div class="mt-6">
@@ -106,11 +116,11 @@
     </div>
 </main>
 @section Scripts {
-    @if (recorded && !e.NoEvidence)
+    @if (images.Count > 0)
     {
         <script>
             function wigoPublicEvidence(start) {
-                var items = @Json.Serialize(Enumerable.Range(0, e.EvidenceUrls.Count).Select(i => new { url = Url.Action("Evidence", "Portal", new { id = e.Id, index = i }), label = (e.Evidence.ElementAtOrDefault(i) ?? "invoice") == "transfer" ? "Ảnh chuyển khoản" : "Hóa đơn / biên nhận", isPdf = e.EvidenceUrls[i].EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) }));
+                var items = @Json.Serialize(images.Select(x => new { url = x.Url, label = x.Label, isPdf = false }));
                 wigoLedger.openEvidence(@Json.Serialize(e.Code + " · " + e.Title), items, start);
             }
         </script>

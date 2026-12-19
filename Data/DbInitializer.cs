@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Wigo.Models;
 using Wigo.Models.Enums;
+using Wigo.Helpers;
 using Wigo.Services.Rules;
 
 namespace Wigo.Data;
@@ -140,6 +141,7 @@ public static class DbInitializer
         ttce.Status = ProjectStatus.Active;
         ttce.IsArchived = false;
         ttce.PublicEnabled = true;
+        if (string.IsNullOrEmpty(ttce.PublicToken)) ttce.PublicToken = PublicTokens.New();
         ttce.SubmissionsOpen = true;
         ttce.Location = "TP.HCM và Lâm Đồng";
         ttce.ImpactNote = "120 phần quà học tập · 1 đêm hội trung thu · 3 điểm trường thụ hưởng";
@@ -148,10 +150,10 @@ public static class DbInitializer
 
         var others = new[]
         {
-            new Project { Name = "Đông ấm vùng cao", StartDate = new DateTime(2026, 9, 1), EndDate = new DateTime(2026, 12, 20), Budget = 72_000_000m, Status = ProjectStatus.Active, CreatedDate = Utc(2026, 8, 20, 9, 0) },
-            new Project { Name = "Sách cho em — đợt 3", StartDate = new DateTime(2026, 8, 15), EndDate = new DateTime(2026, 10, 15), Budget = 15_000_000m, Status = ProjectStatus.Preparing, PublicEnabled = false, SubmissionsOpen = false, CreatedDate = Utc(2026, 8, 10, 9, 0) },
-            new Project { Name = "Tết yêu thương 2025", StartDate = new DateTime(2025, 1, 5), EndDate = new DateTime(2025, 2, 28), Budget = 38_000_000m, Status = ProjectStatus.Closed, IsArchived = true, ArchivedAt = new DateTime(2025, 3, 1), SubmissionsOpen = false, CreatedDate = Utc(2024, 12, 20, 9, 0) },
-            new Project { Name = "Hè xanh — Đắk Lắk", StartDate = new DateTime(2026, 6, 10), EndDate = new DateTime(2026, 8, 5), Budget = 45_000_000m, Status = ProjectStatus.Closed, IsArchived = true, ArchivedAt = new DateTime(2026, 8, 6), SubmissionsOpen = false, CreatedDate = Utc(2026, 5, 20, 9, 0) },
+            new Project { Name = "Đông ấm vùng cao", StartDate = new DateTime(2026, 9, 1), EndDate = new DateTime(2026, 12, 20), Budget = 72_000_000m, Status = ProjectStatus.Active, CreatedDate = Utc(2026, 8, 20, 9, 0), PublicToken = PublicTokens.New() },
+            new Project { Name = "Sách cho em — đợt 3", StartDate = new DateTime(2026, 8, 15), EndDate = new DateTime(2026, 10, 15), Budget = 15_000_000m, Status = ProjectStatus.Preparing, PublicEnabled = false, PublicToken = PublicTokens.New(), SubmissionsOpen = false, CreatedDate = Utc(2026, 8, 10, 9, 0) },
+            new Project { Name = "Tết yêu thương 2025", StartDate = new DateTime(2025, 1, 5), EndDate = new DateTime(2025, 2, 28), Budget = 38_000_000m, Status = ProjectStatus.Closed, IsArchived = true, ArchivedAt = new DateTime(2025, 3, 1), PublicToken = PublicTokens.New(), SubmissionsOpen = false, CreatedDate = Utc(2024, 12, 20, 9, 0) },
+            new Project { Name = "Hè xanh — Đắk Lắk", StartDate = new DateTime(2026, 6, 10), EndDate = new DateTime(2026, 8, 5), Budget = 45_000_000m, Status = ProjectStatus.Closed, IsArchived = true, ArchivedAt = new DateTime(2026, 8, 6), PublicToken = PublicTokens.New(), SubmissionsOpen = false, CreatedDate = Utc(2026, 5, 20, 9, 0) },
         };
         foreach (var p in others)
         {
@@ -217,6 +219,7 @@ public static class DbInitializer
             Vendor = vendor,
             InvoiceNumber = invoice,
             Status = status,
+            IsPublic = status == ExpenseStatus.Recorded,
             CreatedDate = submitted,
             EvidenceKinds = evidence,
             ItemsJson = items,

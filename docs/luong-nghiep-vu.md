@@ -139,7 +139,8 @@ Sơ đồ là luồng mà giao diện cho phép. Về mặt code, `DecideAsync` 
 | Tạo | `POST /Projects/Create` | Dự án có `Status = Preparing` ("Chuẩn bị"), `PublicEnabled = false`, `SubmissionsOpen = false`, ngân sách `Budget` theo form, ngưỡng duyệt mặc định 5.000.000. Người tạo được thêm làm Trưởng dự án (`ProjectMember` `owner`, nếu tài khoản có email). Ghi nhật ký `project_created`. |
 | Thiết lập | `AddCategory`, `AddFundingSource`, `Edit` | Thêm hạng mục ngân sách, nguồn tài trợ; sửa tên, thời gian, ngưỡng duyệt. Nhật ký `category_added`, `funding_added`, `project_updated`. |
 | Mở nhận chứng từ | `POST /Projects/SetSubmissions` | Bật/tắt `SubmissionsOpen` (link nộp và mã QR). Nhật ký `submissions_on`/`submissions_off`. |
-| Công khai | `POST /Projects/SetPublic` | Bật/tắt `PublicEnabled`. Khi tắt, `/Portal/{id}` và `/Portal/Expense/{id}` hiện trang "Offline", còn `/Portal/{id}/Ask` và `/Portal/Evidence/...` trả 404. Nhật ký `public_on`/`public_off`. |
+| Công khai | `POST /Projects/SetPublic`, `RegeneratePublicLink`, `SetPortalSections` | Bật/tắt `PublicEnabled` (mặc định tắt). Link cổng là `/p/{token}` (mã ngẫu nhiên, tạo lại được, link cũ ngừng). Khi tắt, người ngoài thấy trang "Offline", thành viên dự án đăng nhập thấy bản xem trước. Bật/tắt từng mục: hạng mục, khung dữ liệu công khai, sổ thu chi, kết quả hoạt động, Hỏi WIGO, tải PDF. Nhật ký `public_on`/`public_off`, `portal_link_regenerated`, `portal_sections`. |
+| Che chứng từ (1w31) | `GET /Projects/{id}/Redactions`, trình che `/Projects/Redactions/{rid}` | Khoản duyệt xong tự công khai (`IsPublic`), người duyệt ẩn được ở trang chi tiết (cổng ghi "N khoản không công khai, tổng X"). Mỗi file của khoản công khai vào hàng "Chờ che"; Trưởng dự án / Người duyệt kéo ô che (PDF tách trang bằng pdf.js) rồi xác nhận, hoặc chọn "Không cần che" (vẫn xuất lại ảnh sạch metadata) / "Không công khai file này". Cổng chỉ hiện ảnh đã xuất lại; file chưa xử lý thì khoản vẫn hiện số tiền, ảnh ghi "đang được che". Nhật ký `redacted`, `redaction_not_needed`, `redaction_not_public`, `redaction_reset`, `expense_public`/`expense_hidden`. |
 | Phân quyền | `AddMember`, `ChangeMemberRole`, `RemoveMember` | Quản lý `ProjectMember` (5 vai trò: Trưởng dự án, Người duyệt, Người xem, Thành viên nộp, Nhà tài trợ). Thêm bằng email hoặc số điện thoại của người ĐÃ có tài khoản (chưa có tài khoản thì từ chối, mời qua link); tài khoản chỉ đăng nhập bằng số điện thoại (`Member`) chỉ được Thành viên nộp / Nhà tài trợ. Nhật ký `access_granted`/`access_changed`/`access_removed`. Thành viên chỉ nộp được vào dự án mà mình có vai trò từ Thành viên nộp trở lên (xem [xac-thuc-phan-quyen.md](xac-thuc-phan-quyen.md#cổng-nộp-chứng-từ-khu-thành-viên)). |
 | Link mời, yêu cầu tham gia | `CreateInvite`, `RevokeInvite`, `GET/POST /Join/{token}`, `ApproveJoin`, `RejectJoin` | Trưởng dự án tạo link mời (vai trò, nhãn, hạn, số yêu cầu tối đa); người mới mở `/Join/{token}`, đăng nhập/đăng ký rồi gửi yêu cầu; mọi yêu cầu chờ Trưởng dự án duyệt (chọn vai trò trong phạm vi tài khoản được phép) hoặc từ chối. Nhật ký `invite_created`/`invite_revoked`/`join_requested`/`join_approved`/`join_rejected`. |
 | Vô hiệu hóa thành viên | `DisableMember`, `EnableMember` | Chọn lý do (gian lận / không còn tham gia / khác + ghi chú). Mất quyền ngay, không gửi lại yêu cầu được, không gỡ được dòng; giao dịch cũ hiện nhãn "Người nộp đã bị vô hiệu hóa", giao dịch đang chờ duyệt bị giữ (không duyệt được, từ chối / bổ sung vẫn được). Nhật ký `member_disabled`/`member_enabled`. |
@@ -202,12 +203,12 @@ Cảnh báo mức `high` và `medium` được coi là "alert"; chatbot quản l
 
 "Hỏi WIGO" (khung chat trong khu quản lý) và ô hỏi của cổng công khai dùng cùng `Services/Rules/LedgerQuery.cs`. Đây là bộ so khớp quy tắc, không phải AI: câu hỏi được chuẩn hóa (chữ thường, bỏ dấu, `đ` thành `d`), đối chiếu với tên hạng mục, đơn vị, nguồn tài trợ, tháng và một số ý định, rồi câu trả lời được tính từ sổ. Mỗi câu trả lời kèm các nhóm giao dịch, link chi tiết và link chứng từ.
 
-| | Khu quản lý (`POST /api/Chat`) | Cổng công khai (`GET /Portal/{projectId}/Ask?q=`) |
+| | Khu quản lý (`POST /api/Chat`) | Cổng công khai (`GET /p/{token}/ask?q=`) |
 |---|---|---|
-| Phạm vi giao dịch | Mọi trạng thái trừ "Đã từ chối" | Chỉ "Đã ghi nhận" |
+| Phạm vi giao dịch | Mọi trạng thái trừ "Đã từ chối" | Chỉ "Đã ghi nhận" và đang công khai |
 | Điều kiện | Đăng nhập `FinanceLead`/`Admin` và có quyền với dự án | Dự án đang công khai |
 | Cảnh báo luật | Có (nhóm theo cảnh báo đầu tiên) | Không |
-| Link chứng từ | Trỏ thẳng đường dẫn file | `/Portal/Evidence/{id}/{index}` |
+| Link chứng từ | Trỏ thẳng đường dẫn file | Trang giao dịch `/p/{token}/e/{id}` (ảnh đã che) |
 | Độ dài câu hỏi | Không giới hạn | Cắt còn 300 ký tự |
 
 Thứ tự ý định (dừng ở ý định đầu tiên khớp):
@@ -241,7 +242,7 @@ Watermark là chữ "WIGO · BẢN MIỄN PHÍ": nền chữ lớn trên mỗi t
 | Sổ Thu · Chi và tổng hợp hạng mục (Excel) | `GET /Projects/ExportExcel/{id}` | Chỉ đã ghi nhận | Theo gói như trên |
 | Báo cáo nhà tài trợ (trang HTML, logo, con dấu, chữ ký) | `GET /Projects/SponsorReport/{id}?sourceId=` | Khoản chi đã ghi nhận trả từ nguồn tài trợ đó | `Free` luôn có; `Pro`/`Business` theo tham số `watermark`, nếu không có tham số thì theo `OrganizationProfile.ReportWatermark` |
 | Bảng kê Excel/PDF kiểu cũ | `GET /Reports/ExportExcel`, `GET /Reports/ExportPdf` | Mọi trạng thái, theo `projectId` | Không có watermark |
-| PDF của cổng công khai | `GET /Portal/ExportPdf/{projectId}` | Chỉ đã ghi nhận | Không có watermark |
+| PDF của cổng công khai | `GET /p/{token}/pdf` | Chỉ đã ghi nhận và công khai, có dòng số khoản ẩn | Không có watermark |
 
 **Cấp hóa đơn (1w23 đợt 3).** Sổ giao dịch vẫn một dòng một giao dịch, sắp theo ngày cuối (`DateTo ?? TransactionDate`). Thêm cấp hóa đơn: Excel dự án có sheet "Hóa đơn" (mã giao dịch, ngày hóa đơn, người bán, mã số thuế, ký hiệu, số hóa đơn, tạm tính in trên HĐ, Σ điều chỉnh, tổng, hạng mục, trạng thái, lý do sửa số tiền; một dòng mỗi hóa đơn, sắp theo ngày hóa đơn) cùng sheet "Điều chỉnh" (mỗi dòng điều chỉnh một dòng, số tiền có dấu) và sheet "Món" (mỗi món một dòng; 1w29 đợt 3); PDF dự án có mục "Hóa đơn của các giao dịch đã ghi nhận" (mã GD, ngày HĐ, người bán, số hóa đơn, tổng) và dưới bảng là các dòng điều chỉnh, tạm tính → tổng, lý do sửa số tiền của hóa đơn có điều chỉnh; báo cáo nhà tài trợ liệt kê từng hóa đơn dưới giao dịch có từ 2 hóa đơn; bảng kê Excel kiểu cũ (`Reports/ExportExcel`) cũng có sheet "Hóa đơn". Hiện các báo cáo chưa có bộ lọc kỳ; khi thêm, lọc cấp giao dịch theo ngày cuối và cấp hóa đơn theo ngày từng hóa đơn. PDF kiểu cũ (`Reports/ExportPdf`, `Portal/ExportPdf`) chỉ ở cấp giao dịch.
 

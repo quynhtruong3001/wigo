@@ -40,6 +40,11 @@ public class WigoProject
     public string Status { get; set; } = "active";
     public ProjectStatus RawStatus { get; set; }
     public bool PublicEnabled { get; set; }
+    /// <summary>Mã link công khai của cổng minh bạch (/p/{token}).</summary>
+    public string? PublicToken { get; set; }
+    /// <summary>Các phần của cổng bị ẩn, cách nhau bởi dấu phẩy; null = hiện tất cả.</summary>
+    public string? PortalHiddenSections { get; set; }
+    public bool IsSectionShown(string key) => Wigo.Helpers.PortalSections.IsShown(PortalHiddenSections, key);
     public bool SubmissionsOpen { get; set; }
     public int PendingCount { get; set; }
     public int NeedsMoreCount { get; set; }
@@ -109,7 +114,8 @@ public class WigoTransfer
 public class WigoExpense
 {
     public int Id { get; set; }
-    public string Code => $"UII-{Id:D4}";
+    public string Code => ExpenseCode(Id);
+    public static string ExpenseCode(int id) => $"UII-{id:D4}";
     public int ProjectId { get; set; }
     public string ProjectName { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
@@ -134,6 +140,8 @@ public class WigoExpense
     public string Vendor { get; set; } = string.Empty;
     public string InvoiceNumber { get; set; } = string.Empty;
     public ExpenseStatus Status { get; set; }
+    /// <summary>Khoản đã ghi sổ có hiện trên cổng minh bạch không; tự bật khi duyệt, người phụ trách bỏ tick để ẩn.</summary>
+    public bool IsPublic { get; set; }
     /// <summary>transfer | invoice | ecommerce | invoice_pdf</summary>
     public List<string> Evidence { get; set; } = new();
     public List<string> EvidenceUrls { get; set; } = new();
@@ -263,6 +271,14 @@ public class WigoAuditEntry
         "member_disabled" => "Vô hiệu hóa thành viên",
         "member_enabled" => "Mở lại thành viên",
         "report_exported" => "Xuất báo cáo",
+        "portal_link_regenerated" => "Tạo link cổng mới",
+        "portal_sections" => "Đổi mục hiển thị trên cổng",
+        "expense_public" => "Công khai khoản trên cổng",
+        "expense_hidden" => "Ẩn khoản khỏi cổng",
+        "redacted" => "Che thông tin chứng từ",
+        "redaction_not_needed" => "Chứng từ không cần che",
+        "redaction_not_public" => "Không công khai file chứng từ",
+        "redaction_reset" => "Đặt lại trạng thái che",
         _ => Action,
     };
 
@@ -282,6 +298,10 @@ public class WigoAuditEntry
         "join_requested" => "user-round-plus",
         "join_approved" or "member_enabled" => "user-check",
         "join_rejected" or "member_disabled" => "user-x",
+        "expense_hidden" or "redaction_not_public" => "eye-off",
+        "expense_public" => "eye",
+        "redacted" or "redaction_not_needed" or "redaction_reset" => "scan-eye",
+        "portal_link_regenerated" => "refresh-cw",
         _ => "history",
     };
 
@@ -390,6 +410,7 @@ public class WigoSponsorProject
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public bool PublicEnabled { get; set; }
+    public string? PublicToken { get; set; }
     public List<WigoFundingSource> Sources { get; set; } = new();
 }
 
@@ -499,6 +520,12 @@ public class WigoProjectPageVm
     /// <summary>Free | Pro | Business</summary>
     public string Plan { get; set; } = "Free";
     public WigoBranding Branding { get; set; } = new();
+    /// <summary>Số khoản đã ghi sổ nhưng không công khai (chỉ dùng cho cổng minh bạch).</summary>
+    public int HiddenCount { get; set; }
+    /// <summary>Tổng chi của các khoản đã ghi sổ nhưng không công khai (chỉ dùng cho cổng minh bạch).</summary>
+    public decimal HiddenSpent { get; set; }
+    /// <summary>Tổng thu của các khoản đã ghi sổ nhưng không công khai (chỉ dùng cho cổng minh bạch).</summary>
+    public decimal HiddenReceived { get; set; }
 }
 
 public class WigoBranding
@@ -531,6 +558,9 @@ public class WigoExpensePageVm
     public WigoExpense Expense { get; set; } = new();
     public string Role { get; set; } = WigoRoles.Owner;
 }
+
+/// <summary>Một ảnh chứng từ đã che để hiển thị trên cổng công khai (1w31 đợt 2).</summary>
+public record PublicEvidenceItem(string Url, string Label);
 
 public class WigoMemberBillsVm
 {
@@ -671,4 +701,25 @@ public class WigoJoinPageVm
     public bool MemberCanViewProject => WigoRoles.CanView(MemberRole);
     /// <summary>Đúng cho vai trò quản lý (owner / approver / viewer): đăng nhập bằng email + mật khẩu. Ngược lại dùng đăng nhập thành viên.</summary>
     public bool ManagementRole => WigoRoles.IsManagement(Role);
+}
+
+/// <summary>Hàng chờ che chứng từ (1w31).</summary>
+public class WigoRedactionQueueVm
+{
+    public WigoProject Project { get; set; } = null!;
+    public string Role { get; set; } = "";
+    public string Filter { get; set; } = "pending";
+    public List<Wigo.Services.RedactionRow> Rows { get; set; } = new();
+    public Dictionary<RedactionStatus, int> Counts { get; set; } = new();
+}
+
+/// <summary>Trình soạn che thông tin một file chứng từ (1w31).</summary>
+public class WigoRedactionEditVm
+{
+    public WigoProject Project { get; set; } = null!;
+    public Wigo.Services.RedactionRow Row { get; set; } = null!;
+    public string OriginalUrl { get; set; } = "";
+    public List<string> RedactedImageUrls { get; set; } = new();
+    public int? NextId { get; set; }
+    public int PendingLeft { get; set; }
 }

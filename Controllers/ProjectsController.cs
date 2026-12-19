@@ -18,11 +18,13 @@ public class ProjectsController : Controller
     private readonly IReportExportService _reports;
     private readonly IProjectInviteService _invites;
     private readonly ISubmitLinkService _submitLinks;
+    private readonly IRedactionService _redactions;
 
-    public ProjectsController(IProjectService projectService, IWigoUiService ui, IProjectAccessService access, IReportExportService reports, IProjectInviteService invites, ISubmitLinkService submitLinks)
+    public ProjectsController(IProjectService projectService, IWigoUiService ui, IProjectAccessService access, IReportExportService reports, IProjectInviteService invites, ISubmitLinkService submitLinks, IRedactionService redactions)
     {
         _invites = invites;
         _submitLinks = submitLinks;
+        _redactions = redactions;
         _projectService = projectService;
         _ui = ui;
         _access = access;
@@ -192,6 +194,27 @@ public class ProjectsController : Controller
         if (!await _ui.SetSubmissionsOpenAsync(id, open)) return NotFound();
         if (IsAjax()) return Ok(new { open });
         this.Toast(open ? "Đã mở nhận chứng từ" : "Đã dừng nhận chứng từ", open ? "Link và mã QR đang hoạt động." : "Link nộp chứng từ đã bị khóa.", open ? "success" : "warning");
+        return RedirectToAction(nameof(Share), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RegeneratePublicLink(int id)
+    {
+        if (!await CanManageAsync(id)) return NoAccess(id);
+        var token = await _ui.RegeneratePublicTokenAsync(id);
+        if (token == null) return NotFound();
+        this.Toast("Đã tạo link mới", "Link cũ đã ngừng hoạt động.");
+        return RedirectToAction(nameof(Share), new { id });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetPortalSections(int id, string[]? shown)
+    {
+        if (!await CanManageAsync(id)) return NoAccess(id);
+        if (!await _ui.SetPortalSectionsAsync(id, shown)) return NotFound();
+        this.Toast("Đã lưu mục hiển thị");
         return RedirectToAction(nameof(Share), new { id });
     }
 
@@ -405,5 +428,165 @@ public class ProjectsController : Controller
         else
             this.Toast("Đã mở lại dự án", "Dự án có thể nhận giao dịch mới.");
         return returnTo == "details" ? RedirectToAction(nameof(Details), new { id }) : RedirectToAction(nameof(Index));
+    }
+
+    // ---------------------------------------------------------------- Che thông tin chứng từ (1w31)
+
+    private static readonly string[] RedactionFilters = { "pending", "redacted", "notneeded", "notpublic", "all" };
+
+    private async Task<int?> NextPendingRedactionIdAsync(int projectId, int excludeRid)
+    {
+        var rows = await _redactions.ListAsync(projectId);
+        return rows.Where(r => r.EvidenceIndex >= 0 && r.Status == RedactionStatus.Pending && r.ExpenseIsPublic && r.Id != excludeRid)
+            .Select(r => (int?)r.Id).FirstOrDefault();
+    }
+
+    [HttpGet, Route("Projects/{id:int}/Redactions")]
+    public async Task<IActionResult> Redactions(int id, string? filter)
+    {
+        if (!await CanApproveAsync(id)) return NoAccess(id);
+        await _redactions.SyncProjectAsync(id);
+        var page = await _ui.GetProjectPageAsync(id);
+        if (page == null) return NotFound();
+        var role = await _access.RoleAsync(User, id) ?? "";
+
+        var all = (await _redactions.ListAsync(id)).Where(r => r.EvidenceIndex >= 0).ToList();
+        var counts = new Dictionary<RedactionStatus, int>();
+        foreach (var r in all)
+        {
+            if (r.Status == RedactionStatus.Pending && !r.ExpenseIsPublic) continue;
+            counts[r.Status] = counts.GetValueOrDefault(r.Status) + 1;
+        }
+
+        filter = (filter ?? "pending").Trim().ToLowerInvariant();
+        if (!RedactionFilters.Contains(filter)) filter = "pending";
+        var rows = filter switch
+        {
+            "pending" => all.Where(r => r.Status == RedactionStatus.Pending && r.ExpenseIsPublic).ToList(),
+            "redacted" => all.Where(r => r.Status == RedactionStatus.Redacted).ToList(),
+            "notneeded" => all.Where(r => r.Status == RedactionStatus.NotNeeded).ToList(),
+            "notpublic" => all.Where(r => r.Status == RedactionStatus.NotPublic).ToList(),
+            _ => all,
+        };
+
+        this.RememberProject(page.Project.Id);
+        return View(new WigoRedactionQueueVm
+        {
+            Project = page.Project,
+            Role = role,
+            Filter = filter,
+            Rows = rows,
+            Counts = counts,
+        });
+    }
+
+    [HttpGet, Route("Projects/Redactions/{rid:int}")]
+    public async Task<IActionResult> RedactionEdit(int rid)
+    {
+        var redaction = await _redactions.GetAsync(rid);
+        if (redaction?.Expense == null) return NotFound();
+        var projectId = redaction.Expense.ProjectId;
+        if (!await CanApproveAsync(projectId)) return NoAccess(projectId);
+        var page = await _ui.GetProjectPageAsync(projectId);
+        if (page == null) return NotFound();
+
+        var all = (await _redactions.ListAsync(projectId)).Where(r => r.EvidenceIndex >= 0).ToList();
+        var row = all.FirstOrDefault(r => r.Id == rid);
+        if (row == null) return NotFound();
+
+        var urls = (redaction.Expense.EvidenceUrls ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries).ToList();
+        if (urls.Count == 0 && !string.IsNullOrWhiteSpace(redaction.Expense.ReceiptUrl)) urls.Add(redaction.Expense.ReceiptUrl);
+        var index = urls.IndexOf(row.SourceUrl);
+        if (index < 0) return NotFound();
+        var originalUrl = Url.Action("Evidence", "Expenses", new { id = row.ExpenseId, index });
+        if (originalUrl == null) return NotFound();
+
+        var nextId = all.Where(r => r.Status == RedactionStatus.Pending && r.ExpenseIsPublic && r.Id != rid)
+            .Select(r => (int?)r.Id).FirstOrDefault();
+        var redactedPageCount = redaction.RedactedUrlList.Count;
+        this.RememberProject(projectId);
+        return View(new WigoRedactionEditVm
+        {
+            Project = page.Project,
+            Row = row,
+            OriginalUrl = originalUrl,
+            RedactedImageUrls = Enumerable.Range(0, redactedPageCount)
+                .Select(i => Url.Action(nameof(RedactionImage), new { rid, page = i }) ?? "")
+                .Where(u => u.Length > 0)
+                .ToList(),
+            NextId = nextId,
+            PendingLeft = await _redactions.PendingCountAsync(projectId),
+        });
+    }
+
+    [HttpGet, Route("Projects/Redactions/{rid:int}/Image/{page:int}")]
+    public async Task<IActionResult> RedactionImage(int rid, int page, [FromServices] IWebHostEnvironment env)
+    {
+        var redaction = await _redactions.GetAsync(rid);
+        if (redaction?.Expense == null) return NotFound();
+        if (!await CanApproveAsync(redaction.Expense.ProjectId)) return NoAccess(redaction.Expense.ProjectId);
+        if (page < 0 || page >= redaction.RedactedUrlList.Count) return NotFound();
+        return this.PrivateFile(UploadedFiles.Resolve(env.WebRootPath, redaction.RedactedUrlList[page]));
+    }
+
+    [HttpPost, Route("Projects/Redactions/{rid:int}/Save"), ValidateAntiForgeryToken, RequestSizeLimit(30_000_000)]
+    public async Task<IActionResult> RedactionSave(int rid, string? status, List<IFormFile>? pages)
+    {
+        var redaction = await _redactions.GetAsync(rid);
+        if (redaction?.Expense == null) return NotFound();
+        var projectId = redaction.Expense.ProjectId;
+        if (!await CanApproveAsync(projectId))
+            return IsAjax() ? StatusCode(StatusCodes.Status403Forbidden, new { ok = false, error = "Bạn không có quyền thực hiện thao tác này." }) : NoAccess(projectId);
+
+        RedactionStatus? parsed = status switch
+        {
+            "redacted" => RedactionStatus.Redacted,
+            "notneeded" => RedactionStatus.NotNeeded,
+            _ => null,
+        };
+        if (parsed == null) return BadRequest(new { ok = false, error = "Trạng thái che không hợp lệ." });
+
+        var (ok, error) = await _redactions.SaveRedactedAsync(rid, parsed.Value, pages ?? new List<IFormFile>());
+        if (!ok) return BadRequest(new { ok = false, error = error ?? "Không lưu được ảnh đã che." });
+
+        var nextId = await NextPendingRedactionIdAsync(projectId, rid);
+        var next = nextId != null
+            ? Url.Action(nameof(RedactionEdit), new { rid = nextId.Value })
+            : Url.Action(nameof(Redactions), new { id = projectId });
+        return Ok(new { ok = true, next = next ?? $"/Projects/{projectId}/Redactions" });
+    }
+
+    [HttpPost, Route("Projects/Redactions/{rid:int}/NotPublic"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> RedactionNotPublic(int rid, string? returnTo)
+    {
+        var redaction = await _redactions.GetAsync(rid);
+        if (redaction?.Expense == null) return NotFound();
+        var projectId = redaction.Expense.ProjectId;
+        if (!await CanApproveAsync(projectId)) return NoAccess(projectId);
+        if (!await _redactions.SetNotPublicAsync(rid)) return NotFound();
+        this.Toast("Đã đánh dấu không công khai", null, "neutral");
+
+        if (returnTo == "next")
+        {
+            var nextId = await NextPendingRedactionIdAsync(projectId, rid);
+            if (nextId != null)
+            {
+                var nextUrl = Url.Action(nameof(RedactionEdit), new { rid = nextId.Value });
+                if (nextUrl != null) return Redirect(nextUrl);
+            }
+        }
+        return RedirectToAction(nameof(Redactions), new { id = projectId, filter = "pending" });
+    }
+
+    [HttpPost, Route("Projects/Redactions/{rid:int}/Reset"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> RedactionReset(int rid)
+    {
+        var redaction = await _redactions.GetAsync(rid);
+        if (redaction?.Expense == null) return NotFound();
+        var projectId = redaction.Expense.ProjectId;
+        if (!await CanApproveAsync(projectId)) return NoAccess(projectId);
+        if (!await _redactions.ResetAsync(rid)) return NotFound();
+        this.Toast("Đã chuyển về Chờ che");
+        return RedirectToAction(nameof(Redactions), new { id = projectId, filter = "pending" });
     }
 }

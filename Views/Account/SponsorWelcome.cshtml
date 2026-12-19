@@ -19,9 +19,9 @@
                 <div class="rounded-2xl border bg-card p-4">
                     <p class="text-sm font-semibold text-brand-ink">@pr.Name</p>
                     <div class="mt-3 flex flex-wrap gap-2">
-                        @if (pr.PublicEnabled)
+                        @if (pr.PublicEnabled && pr.PublicToken != null)
                         {
-                            <a href="/p/@pr.Id" class="btn btn-outline btn-sm"><i data-lucide="globe"></i> Cổng minh bạch</a>
+                            <a href="/p/@pr.PublicToken" class="btn btn-outline btn-sm"><i data-lucide="globe"></i> Cổng minh bạch</a>
                         }
                         @foreach (var src in pr.Sources)
                         {

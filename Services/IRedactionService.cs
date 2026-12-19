@@ -1,0 +1,52 @@
+using Wigo.Models;
+using Wigo.Models.Enums;
+
+namespace Wigo.Services;
+
+/// <summary>Một file chứng từ cần che của dự án, dùng cho hàng chờ che.</summary>
+public record RedactionRow(
+    int Id,
+    int ExpenseId,
+    string ExpenseCode,
+    string ExpenseTitle,
+    decimal Amount,
+    bool IsIncome,
+    bool ExpenseIsPublic,
+    int EvidenceIndex,
+    string SourceUrl,
+    bool IsPdf,
+    RedactionStatus Status,
+    int PageCount,
+    string? UpdatedByName,
+    DateTime? UpdatedAt);
+
+/// <summary>
+/// Che thông tin chứng từ trước khi lên cổng minh bạch (1w31): đồng bộ hàng chờ, lưu ảnh đã che sạch metadata,
+/// ẩn file và chỉ trả ảnh đã che cho cổng. Việc kiểm quyền do controller làm trước khi gọi.
+/// </summary>
+public interface IRedactionService
+{
+    /// <summary>Tạo hàng chờ cho mọi chứng từ của khoản đã ghi sổ, đang công khai, có minh chứng; trả số dòng thêm mới.</summary>
+    Task<int> SyncProjectAsync(int projectId);
+
+    /// <summary>Danh sách chứng từ cần che của dự án, khoản mới nhất trước.</summary>
+    Task<List<RedactionRow>> ListAsync(int projectId);
+
+    /// <summary>Một bản che kèm khoản của nó (để controller kiểm tra dự án).</summary>
+    Task<EvidenceRedaction?> GetAsync(int redactionId);
+
+    /// <summary>Lưu các ảnh đã che (1–30 trang, mỗi file ≤ 8 MB) cho một chứng từ.</summary>
+    Task<(bool Ok, string? Error)> SaveRedactedAsync(int redactionId, RedactionStatus status, IReadOnlyList<IFormFile> pages);
+
+    /// <summary>Không công khai file này (xóa ảnh đã che nếu có).</summary>
+    Task<bool> SetNotPublicAsync(int redactionId);
+
+    /// <summary>Đưa file về trạng thái chờ che (xóa ảnh đã che nếu có).</summary>
+    Task<bool> ResetAsync(int redactionId);
+
+    /// <summary>Ảnh đã che được phép hiển thị trên cổng của một khoản, theo thứ tự file chứng từ.</summary>
+    Task<List<EvidenceRedaction>> PublicImagesAsync(int expenseId);
+
+    /// <summary>Số chứng từ đang chờ che của các khoản đã ghi sổ và đang công khai trong dự án.</summary>
+    Task<int> PendingCountAsync(int projectId);
+}

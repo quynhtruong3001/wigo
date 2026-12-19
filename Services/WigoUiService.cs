@@ -33,6 +33,14 @@ public interface IWigoUiService
     Task<bool> UpdateProjectAsync(WigoEditProjectInput input);
     Task<bool> DeleteProjectAsync(int projectId);
     Task<bool> SetPublicAsync(int projectId, bool enabled);
+    /// <summary>Tạo lại mã link công khai; link cũ ngừng hoạt động. Trả mã mới, null nếu không tìm thấy dự án.</summary>
+    Task<string?> RegeneratePublicTokenAsync(int projectId);
+    /// <summary>Đặt các phần được hiện trên cổng; phần còn lại bị ẩn.</summary>
+    Task<bool> SetPortalSectionsAsync(int projectId, IEnumerable<string>? shownKeys);
+    /// <summary>Tìm dự án theo mã link công khai (không kiểm tra PublicEnabled).</summary>
+    Task<int?> ProjectIdByPublicTokenAsync(string? token);
+    /// <summary>Bật/tắt hiển thị một khoản đã ghi sổ trên cổng minh bạch.</summary>
+    Task<bool> SetExpensePublicAsync(int expenseId, bool isPublic);
     Task<bool> SetSubmissionsOpenAsync(int projectId, bool open);
     Task<bool> AddCategoryAsync(int projectId, string name, decimal total, string? color);
     Task<bool> AddFundingSourceAsync(int projectId, string name, decimal amount);
@@ -51,6 +59,8 @@ public interface IWigoUiService
     Task SaveBrandingAsync(WigoBranding input, IFormFile? logo, IFormFile? stamp);
     Task<WigoSponsorReportVm?> GetSponsorReportAsync(int projectId, int sourceId, bool? watermark);
     Task LogAsync(int? projectId, int? expenseId, string action, string? detail);
+    /// <summary>Tên và mã tài khoản của người đang thao tác (theo phiên đăng nhập hiện tại).</summary>
+    Task<(string Name, string? UserId)> GetActorInfoAsync();
     Task<List<WigoAuditEntry>> GetHistoryAsync(int projectId, int take = 50);
 }
 
@@ -98,6 +108,12 @@ public class WigoUiService : IWigoUiService
     {
         AddLog(await CurrentActorAsync(), action, projectId, expenseId, detail);
         await _ctx.SaveChangesAsync();
+    }
+
+    public async Task<(string Name, string? UserId)> GetActorInfoAsync()
+    {
+        var actor = await CurrentActorAsync();
+        return (actor.Name, actor.UserId);
     }
 
     private static WigoAuditEntry MapLog(AuditLog a) => new()
@@ -225,6 +241,7 @@ public class WigoUiService : IWigoUiService
             Vendor = vendor ?? "—",
             InvoiceNumber = invoiceNumber ?? "—",
             Status = e.Status,
+            IsPublic = e.IsPublic,
             Evidence = e.NoEvidence && urls.Count == 0 ? new List<string>() : EvidenceKinds(e),
             EvidenceUrls = urls,
             NoEvidence = e.NoEvidence && urls.Count == 0,
@@ -270,6 +287,8 @@ public class WigoUiService : IWigoUiService
             Status = StatusKey(p),
             RawStatus = p.Status,
             PublicEnabled = p.PublicEnabled,
+            PublicToken = p.PublicToken,
+            PortalHiddenSections = p.PortalHiddenSections,
             SubmissionsOpen = p.SubmissionsOpen && !p.IsArchived,
             PendingCount = p.Expenses.Count(e => e.Status == ExpenseStatus.Pending),
             NeedsMoreCount = p.Expenses.Count(e => e.Status == ExpenseStatus.NeedsMore),
@@ -441,9 +460,9 @@ public class WigoUiService : IWigoUiService
     public async Task<List<WigoSponsorProject>> GetSponsorProjectsAsync(HashSet<int> projectIds)
     {
         var rows = await _ctx.Projects.AsNoTracking().Where(p => projectIds.Contains(p.Id)).OrderBy(p => p.Id)
-            .Select(p => new { p.Id, p.Name, p.PublicEnabled, Sources = p.FundingSources.OrderBy(f => f.Id).Select(f => new WigoFundingSource { Id = f.Id, Name = f.Name }).ToList() })
+            .Select(p => new { p.Id, p.Name, p.PublicEnabled, p.PublicToken, Sources = p.FundingSources.OrderBy(f => f.Id).Select(f => new WigoFundingSource { Id = f.Id, Name = f.Name }).ToList() })
             .ToListAsync();
-        return rows.Select(r => new WigoSponsorProject { Id = r.Id, Name = r.Name, PublicEnabled = r.PublicEnabled, Sources = r.Sources }).ToList();
+        return rows.Select(r => new WigoSponsorProject { Id = r.Id, Name = r.Name, PublicEnabled = r.PublicEnabled, PublicToken = r.PublicToken, Sources = r.Sources }).ToList();
     }
 
     // ------------------------------------------------------------------ project commands
@@ -458,6 +477,7 @@ public class WigoUiService : IWigoUiService
             EndDate = input.EndDate,
             Status = ProjectStatus.Preparing,
             PublicEnabled = false,
+            PublicToken = PublicTokens.New(),
             SubmissionsOpen = false,
             CreatedDate = DateTime.UtcNow,
             CreatedByUserId = userId,
@@ -506,7 +526,45 @@ public class WigoUiService : IWigoUiService
         var p = await _ctx.Projects.FindAsync(projectId);
         if (p == null) return false;
         p.PublicEnabled = enabled;
+        if (enabled && string.IsNullOrEmpty(p.PublicToken)) p.PublicToken = PublicTokens.New();
         AddLog(await CurrentActorAsync(), enabled ? "public_on" : "public_off", p.Id, null, null);
+        await _ctx.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<string?> RegeneratePublicTokenAsync(int projectId)
+    {
+        var p = await _ctx.Projects.FindAsync(projectId);
+        if (p == null) return null;
+        p.PublicToken = PublicTokens.New();
+        AddLog(await CurrentActorAsync(), "portal_link_regenerated", p.Id, null, null);
+        await _ctx.SaveChangesAsync();
+        return p.PublicToken;
+    }
+
+    public async Task<bool> SetPortalSectionsAsync(int projectId, IEnumerable<string>? shownKeys)
+    {
+        var p = await _ctx.Projects.FindAsync(projectId);
+        if (p == null) return false;
+        p.PortalHiddenSections = PortalSections.FromShown(shownKeys);
+        AddLog(await CurrentActorAsync(), "portal_sections", p.Id, null, p.PortalHiddenSections ?? "hiện tất cả");
+        await _ctx.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<int?> ProjectIdByPublicTokenAsync(string? token)
+    {
+        if (!PublicTokens.LooksValid(token)) return null;
+        return await _ctx.Projects.AsNoTracking().Where(p => p.PublicToken == token)
+            .Select(p => (int?)p.Id).FirstOrDefaultAsync();
+    }
+
+    public async Task<bool> SetExpensePublicAsync(int expenseId, bool isPublic)
+    {
+        var e = await _ctx.Expenses.FirstOrDefaultAsync(x => x.Id == expenseId);
+        if (e == null || e.Status != ExpenseStatus.Recorded) return false;
+        e.IsPublic = isPublic;
+        AddLog(await CurrentActorAsync(), isPublic ? "expense_public" : "expense_hidden", e.ProjectId, e.Id, null);
         await _ctx.SaveChangesAsync();
         return true;
     }
@@ -559,6 +617,7 @@ public class WigoUiService : IWigoUiService
         {
             case "approve":
                 e.Status = ExpenseStatus.Recorded;
+                e.IsPublic = true;
                 e.ReviewNote = string.IsNullOrWhiteSpace(note) ? $"Người phụ trách đã kiểm tra và chấp nhận {label}." : note.Trim();
                 break;
             case "more":

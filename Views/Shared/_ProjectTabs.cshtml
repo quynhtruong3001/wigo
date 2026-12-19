@@ -1,13 +1,15 @@
 @model string
+@inject Wigo.Services.IProjectAccessService Access
 @*
     Port of ProjectTabs (components/product/admin-shell.tsx).
-    Active tab: ViewBag.ProjectTab = "overview" | "expenses" | "budget" | "report" | "share".
+    Active tab: ViewBag.ProjectTab = "overview" | "expenses" | "budget" | "report" | "redact" | "share".
 *@
 @{
     var active = (ViewBag.ProjectTab as string) ?? "overview";
     var id = Model;
     var pendingJoin = ViewBag.PendingJoinRequests is int n ? n : 0;   // Trưởng dự án: yêu cầu tham gia đang chờ (đặt ở ProjectsController.ProjectPage)
-    var tabs = new[]
+    var canApprove = int.TryParse(id, out var pid) && WigoRoles.CanApprove(await Access.RoleAsync(User, pid));
+    var tabs = new List<(string Key, string Label, string Icon, string? Href)>
     {
         ("overview", "Tổng quan", "layout-dashboard", Url.Action("Details", "Projects", new { id })),
         ("expenses", "Thu · Chi", "receipt-text", Url.Action("Index", "Expenses", new { projectId = id })),
@@ -15,6 +17,7 @@
         ("report", "Báo cáo", "chart-column", Url.Action("Report", "Projects", new { id })),
         ("share", "Chia sẻ", "share-2", Url.Action("Share", "Projects", new { id })),
     };
+    if (canApprove) tabs.Add(("redact", "Che chứng từ", "scan-eye", Url.Action("Redactions", "Projects", new { id })));
 }
 <div class="overflow-x-auto border-b border-primary/8 bg-card/70 px-4 backdrop-blur-lg sm:px-6 lg:px-8">
     <div class="mx-auto flex max-w-[1500px] gap-1">
