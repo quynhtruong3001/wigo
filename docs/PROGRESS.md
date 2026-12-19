@@ -2,7 +2,7 @@
 
 ## Bàn giao (đọc đầu tiên — cập nhật cuối MỖI phiên, tối đa khoảng 25 dòng)
 
-**Cập nhật lần cuối:** 19/12/2026 (xong 1w31 đợt C và 1w33 cảnh báo file không phải chứng từ bằng Jev).
+**Cập nhật lần cuối:** 19/12/2026 (xong 1w30 hoàn tiền cho người ứng trước).
 
 **Đang ở đâu**
 - Mã nguồn ở repo `quynhtruong3001/wigo` (nhánh `master`), push `master` tự deploy. Nhánh `dev` đã merge vào `master` và deploy production ngày 18/12 (commit 9775671); từ đây merge = deploy, phải hỏi người dùng.
@@ -17,7 +17,8 @@
 - 1w1 chia 5 đợt (A–E, chi tiết ở BACKLOG), cũng CHỈ LOCAL trên `dev`. A (SuperAdmin `lead@wigo.vn`, trang `/Users`, đăng ký chỉ nhận FinanceLead/Member/Sponsor, bỏ owner ngầm, chặn xuất báo cáo và sửa/xóa giao dịch khác dự án) và B (thành viên SĐT/email + mật khẩu, `/Account/AddEmail` từ lần đăng nhập thứ 2) xong 18/12. C (5 vai trò dự án gồm `submitter`/`sponsor`, thêm bằng email hoặc SĐT, chỉ thành viên dự án mới nộp được, `ProjectMembers.UserId`) xong 19/12. D (link mời `/Join/{token}` có hạn/lượt tùy chọn, mọi yêu cầu chờ owner duyệt, bỏ cấp trước theo email, vô hiệu hóa thành viên có lý do + giữ giao dịch chờ duyệt) xong 19/12. E (link nộp dài hạn `Expenses/Create?projectId=N` chỉ cho thành viên, người ngoài được mời gửi yêu cầu; link ngắn hạn `/g/{token}` cho người ngoài không cần tài khoản, có STK/QR VietQR) xong 19/12 — **1w1 xong cả 5 đợt, CHỈ LOCAL trên `dev`**. Người làm: Sonnet 5.5. Khi merge lên production: thành viên cũ chỉ có SĐT sẽ phải đặt mật khẩu ở lần đăng nhập kế tiếp.
 - 1w31 xong 3 đợt 19/12, CHỈ LOCAL trên `dev` (commit `de4042f` cho A + B): cổng mặc định tắt, link `/p/{token}`, cờ công khai từng khoản, bật/tắt mục, hàng chờ + trình che ảnh/PDF (`/Projects/{id}/Redactions`). Đợt C: nút "Gợi ý bằng AI" gửi từng trang cho model OCR mặc định, thêm ô che viền vàng để người duyệt sửa rồi xác nhận, hiện chi phí ước tính (thử với GPT-6 Luna: khoảng $0,0002/trang). Việc còn lại khi merge: mục 1w31 của BACKLOG.
 - 1w33 xong 19/12, CHỈ LOCAL trên `dev`: khi đọc OCR ở form nộp (thành viên + link người ngoài), máy chủ hỏi `typesafe/jev-1.16` (OpenRouter Decisions API, ZDR) file có phải hóa đơn / chuyển khoản không; PDF gửi ảnh trang 1 do pdf.js render. Nghi ngờ → cảnh báo vàng trên thẻ file + cờ `not_document` cho người duyệt; không chặn nộp. Migration mới `DocumentChecks1w33`.
-- Thứ tự kế tiếp: 1w30 hoàn tiền VietQR → 1w32 nhà tài trợ (đã gộp mục minh chứng hoạt động / quyền lợi truyền thông).
+- 1w30 xong 19/12, CHỈ LOCAL trên `dev`: thành viên chọn "Chi bằng tiền quỹ" / "Tôi ứng trước, cần hoàn" khi nộp; người duyệt hoàn bằng VietQR, ghi nhận nhiều lần, ảnh chuyển khoản bắt buộc; trang `/Projects/{id}/Refunds` + tab "Hoàn tiền"; người nộp xem ở `track/{token}`. Migration mới `Refunds1w30`. Việc còn lại: BACKLOG 1w34 (thử form thành viên trên trình duyệt).
+- Thứ tự kế tiếp: 1w32 nhà tài trợ (đã gộp mục minh chứng hoạt động / quyền lợi truyền thông).
 - **Người dùng:** thử trên site thật: giao dịch cũ hiển thị đúng, nộp giao dịch nhiều hóa đơn, `/OcrLab`; chọn model OCR mặc định.
 - Production chưa có khóa AI (OCR chạy chế độ nhập tay): điền `RouterAi:*` vào `appsettings.Production.json` (khóa Gemini của project CÓ billing nếu dùng dữ liệu thật), cập nhật secret `APPSETTINGS_PRODUCTION`, chạy lại workflow deploy.
 - **Đợt code kế tiếp do người dùng chọn:** 1w18 (chốt hướng gói) rồi 1w1, hoặc 1w14; 1w25 khi cần. Xem [BACKLOG.md](BACKLOG.md).

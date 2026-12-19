@@ -40,13 +40,45 @@
         {
             <div class="mt-5 rounded-2xl p-4 text-xs leading-5 @(e.Status == ExpenseStatus.NeedsMore ? "bg-warning-soft text-warning" : "bg-muted text-muted-foreground")"><strong class="block">Ghi chú từ người phụ trách</strong><p class="mt-1">@e.Note</p>@if (e.Status == ExpenseStatus.NeedsMore && !e.IsGuest){<a asp-controller="Expenses" asp-action="Resubmit" asp-route-id="@e.Id" class="btn btn-primary btn-sm mt-3"><i data-lucide="image-plus"></i> Gửi lại ảnh</a>}@if (e.Status == ExpenseStatus.NeedsMore && e.IsGuest){<span class="mt-2 block">Hãy liên hệ người phụ trách dự án để bổ sung chứng từ.</span>}</div>
         }
-        @* 1w1 đợt E: chỉ trang theo dõi (/track/{token}) của giao dịch người ngoài đặt ViewData["Refund"]; cổng công khai thì không bao giờ. Số tài khoản luôn che 4 số cuối, không có số điện thoại. *@
+        @* 1w30: chỉ trang theo dõi (/track/{token}) đặt ViewData["Refund"] (người ngoài hoặc thành viên ứng trước); cổng công khai thì không bao giờ. Số tài khoản luôn che 4 số cuối. *@
         @if (ViewData["Refund"] is Wigo.ViewModels.WigoRefund refund)
         {
             <div class="mt-5 rounded-2xl border border-primary/12 bg-secondary/55 p-4 text-xs leading-5">
-                <p class="flex items-center gap-2 font-semibold text-brand-ink"><i data-lucide="landmark" class="size-4 text-primary"></i> Tài khoản nhận hoàn tiền</p>
+                <div class="flex items-center justify-between gap-3">
+                    <p class="flex items-center gap-2 font-semibold text-brand-ink"><i data-lucide="landmark" class="size-4 text-primary"></i> Hoàn tiền</p>
+                    <span class="inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold @RefundRules.BadgeClass(refund.Status)">@RefundRules.Label(refund.Status)</span>
+                </div>
                 <p class="mt-2 text-muted-foreground">@refund.BankName · <span class="font-mono text-brand-ink">@refund.AccountNumberMasked</span>@(refund.AccountName == null ? "" : " · " + refund.AccountName)</p>
-                <p class="mt-1 text-muted-foreground">@(e.Status == ExpenseStatus.Recorded ? "Giao dịch đã được duyệt. Người phụ trách sẽ chuyển tiền vào tài khoản này." : e.Status == ExpenseStatus.Rejected ? "Giao dịch bị từ chối, sẽ không hoàn tiền." : "Tiền chỉ được chuyển sau khi người phụ trách duyệt giao dịch.")</p>
+                @if (refund.Status != RefundRules.NotReady && refund.Status != RefundRules.Rejected)
+                {
+                    <div class="mt-2 grid grid-cols-3 gap-2 text-center">
+                        <div class="rounded-xl bg-card/70 p-2"><p class="text-[10px] text-muted-foreground">Đã duyệt</p><p class="money mt-0.5 font-semibold text-brand-ink">@WigoUi.Money(refund.Amount)</p></div>
+                        <div class="rounded-xl bg-card/70 p-2"><p class="text-[10px] text-muted-foreground">Đã hoàn</p><p class="money mt-0.5 font-semibold text-success">@WigoUi.Money(refund.Refunded)</p></div>
+                        <div class="rounded-xl bg-card/70 p-2"><p class="text-[10px] text-muted-foreground">Còn lại</p><p class="money mt-0.5 font-semibold text-brand-ink">@WigoUi.Money(refund.Remaining)</p></div>
+                    </div>
+                }
+                <p class="mt-2 text-muted-foreground">@(refund.Status switch
+                {
+                    RefundRules.NotReady => "Người phụ trách sẽ chuyển tiền vào tài khoản này sau khi giao dịch được duyệt.",
+                    RefundRules.Rejected => "Giao dịch bị từ chối nên không hoàn tiền.",
+                    RefundRules.Waiting => "Giao dịch đã được duyệt. Người phụ trách sẽ chuyển tiền vào tài khoản này.",
+                    RefundRules.Partial => "Đã hoàn một phần, phần còn lại sẽ được chuyển sau.",
+                    RefundRules.Done => "Đã hoàn đủ.",
+                    RefundRules.OnHold => "Khoản hoàn tiền đang tạm giữ. Liên hệ người phụ trách dự án.",
+                    _ => ""
+                })</p>
+                @if (refund.History.Count > 0)
+                {
+                    <ul class="mt-3 space-y-1.5">
+                        @foreach (var pay in refund.History)
+                        {
+                            <li class="flex items-center justify-between gap-2 rounded-xl bg-card/70 px-3 py-2">
+                                <span class="text-brand-ink">@pay.PaidOn.ToString("dd/MM/yyyy") · <b class="money">@WigoUi.Money(pay.Amount)</b></span>
+                                <a href="@Url.Action("RefundProof", "Public", new { token = e.TrackingToken, rid = pay.Id })" target="_blank" rel="noopener" class="font-semibold text-primary hover:underline">Xem chứng từ</a>
+                            </li>
+                        }
+                    </ul>
+                }
             </div>
         }
         <div class="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_340px]">

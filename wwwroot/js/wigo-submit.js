@@ -80,6 +80,7 @@
         purpose.value = purpose.dataset['default' + (t === 'thu' ? 'Thu' : 'Chi')];
         document.querySelectorAll('[data-type-label]').forEach(function (el) { el.textContent = label(); });
         refreshButton();
+        if (window.wigoRefund) window.wigoRefund.onType(t);   // 1w30: khoản thu không có phần hoàn tiền
     }
 
     // ------------------------------------------------------------------ SHA-256 + thu nhỏ ảnh

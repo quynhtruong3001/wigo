@@ -1,0 +1,105 @@
+@model Wigo.ViewModels.WigoRefundQueueVm
+@*
+    1w30: hàng chờ hoàn tiền của dự án (chỉ người có quyền duyệt).
+    Bộ lọc là link ?filter=open|hold|notready|done|all.
+*@
+@{
+    var p = Model.Project;
+    ViewData["Title"] = "Hoàn tiền · " + p.Name;
+    Layout = "_DashboardLayout";
+    ViewBag.ProjectId = p.Id;
+    ViewBag.ProjectName = p.Name;
+    ViewBag.ProjectTab = "refunds";
+    const string th = "text-[11px] text-muted-foreground uppercase";
+    int CountOf(string status) => Model.Counts.GetValueOrDefault(status);
+    var openCount = CountOf(RefundRules.Waiting) + CountOf(RefundRules.Partial);
+    var allCount = Model.Counts.Values.Sum();
+    string Chip(bool active) => "rounded-full border px-3 py-2 text-xs font-semibold transition " + (active ? "border-primary bg-secondary text-primary" : "border-primary/10 text-muted-foreground hover:bg-muted");
+    var filters = new (string Value, string Label, int Count)[]
+    {
+        ("open", "Cần hoàn", openCount),
+        ("hold", "Tạm giữ", CountOf(RefundRules.OnHold)),
+        ("notready", "Chờ duyệt", CountOf(RefundRules.NotReady)),
+        ("done", "Đã hoàn", CountOf(RefundRules.Done)),
+        ("all", "Tất cả", allCount),
+    };
+    var openRemaining = Model.Rows.Where(r => RefundRules.IsOpen(r.Status)).Sum(r => r.Remaining);
+}
+
+<div class="flex flex-col justify-between gap-5 border-b border-primary/10 pb-6 lg:flex-row lg:items-end">
+    <div class="max-w-3xl">
+        <h1 class="text-balance text-[28px] leading-tight font-semibold tracking-[-0.045em] text-brand-ink sm:text-[34px]">Hoàn tiền cho người ứng trước</h1>
+        <p class="mt-2 max-w-2xl text-[13px] leading-5 text-muted-foreground">Giao dịch đã duyệt mà người nộp tự trả (thành viên ứng trước hoặc người ngoài nộp qua link). Mở từng giao dịch để quét mã VietQR, chuyển khoản rồi ghi nhận kèm ảnh chuyển khoản. Có thể hoàn nhiều lần.</p>
+    </div>
+</div>
+
+@if (Model.Filter == "open")
+{
+    <div class="mt-5 inline-flex items-center gap-2 rounded-xl border border-[#efcf8f] bg-warning-soft px-3 py-2 text-xs font-semibold text-warning">
+        <i data-lucide="landmark" class="size-4"></i> Còn phải hoàn: <span class="money">@WigoUi.Money(openRemaining)</span>
+    </div>
+}
+
+<div class="mt-5 flex flex-wrap gap-2">
+    @foreach (var f in filters)
+    {
+        <a href="@Url.Action("Refunds", "Projects", new { id = p.Id, filter = f.Value })" class="@Chip(Model.Filter == f.Value)">@f.Label (@f.Count)</a>
+    }
+</div>
+
+<div class="mt-4 overflow-hidden rounded-lg border bg-card">
+    <div class="ui-table-wrap">
+        <table class="ui-table">
+            <thead class="bg-[#faf9f7]">
+                <tr class="hover:bg-[#faf9f7]">
+                    <th class="px-5 @th">Giao dịch</th>
+                    <th class="@th text-right">Đã duyệt</th>
+                    <th class="@th text-right">Đã hoàn</th>
+                    <th class="@th text-right">Còn lại</th>
+                    <th class="@th">Trạng thái</th>
+                    <th class="@th">Tài khoản</th>
+                    <th class="@th">Duyệt ngày</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.Rows)
+                {
+                    <tr class="h-[68px]">
+                        <td class="px-5">
+                            <a href="@(Url.Action("Details", "Expenses", new { id = r.ExpenseId }) + "#refund")" class="block text-left">
+                                <strong class="flex items-center gap-1 text-xs text-primary">@r.Code</strong>
+                                <span class="mt-1 block text-sm text-brand-ink hover:text-primary">@r.SubmitterName</span>
+                            </a>
+                            @if (r.IsGuest)
+                            {
+                                <span class="mt-1 block text-[11px] text-muted-foreground">Người ngoài · @(r.LinkLabel ?? "link đã xóa")</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(r.Description))
+                            {
+                                <span class="mt-1 block line-clamp-1 text-[11px] text-muted-foreground">@r.Description</span>
+                            }
+                        </td>
+                        <td class="money text-right text-sm text-brand-ink">@WigoUi.Money(r.Amount)</td>
+                        <td class="money text-right text-sm text-brand-ink">@WigoUi.Money(r.Refunded)</td>
+                        <td class="money text-right text-sm font-semibold text-brand-ink">@WigoUi.Money(r.Remaining)</td>
+                        <td>
+                            <span class="inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold @RefundRules.BadgeClass(r.Status)">@RefundRules.Label(r.Status)</span>
+                        </td>
+                        <td>
+                            <p class="text-sm text-brand-ink">@r.BankName</p>
+                            <p class="mt-1 font-mono text-[11px] text-muted-foreground">@r.AccountNumberMasked</p>
+                        </td>
+                        <td class="text-sm text-brand-ink">@(r.ReviewedAt?.ToString("dd/MM/yyyy") ?? "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (!Model.Rows.Any())
+    {
+        <div class="grid place-items-center py-16 text-center">
+            <i data-lucide="landmark" class="text-muted-foreground"></i>
+            <p class="mt-3 text-sm font-semibold text-brand-ink">@(Model.Filter == "open" ? "Không còn khoản nào cần hoàn." : "Không có giao dịch nào ở mục này.")</p>
+        </div>
+    }
+</div>

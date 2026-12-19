@@ -37,6 +37,7 @@ public class WigoDbContext : IdentityDbContext<User>
     public DbSet<OcrCacheEntry> OcrCacheEntries { get; set; } = null!;
     public DbSet<DocumentCheck> DocumentChecks { get; set; } = null!;
     public DbSet<EvidenceRedaction> EvidenceRedactions { get; set; } = null!;
+    public DbSet<ExpenseRefund> ExpenseRefunds { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -169,6 +170,11 @@ public class WigoDbContext : IdentityDbContext<User>
         modelBuilder.Entity<EvidenceRedaction>().HasIndex(r => new { r.ExpenseId, r.SourceUrl }).IsUnique();
         modelBuilder.Entity<EvidenceRedaction>().HasIndex(r => r.Status);
         modelBuilder.Entity<Project>().HasIndex(p => p.PublicToken).IsUnique().HasFilter("[PublicToken] IS NOT NULL");
+
+        // 1w30: các lần hoàn tiền của một giao dịch; xóa giao dịch thì xóa theo (file chứng từ hoàn tiền do service dọn).
+        modelBuilder.Entity<ExpenseRefund>().HasOne(r => r.Expense).WithMany(e => e.Refunds)
+            .HasForeignKey(r => r.ExpenseId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ExpenseRefund>().HasIndex(r => r.ExpenseId);
 
         SeedData(modelBuilder);
     }

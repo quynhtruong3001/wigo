@@ -1,0 +1,41 @@
+@*
+    1w30: phần "Nguồn tiền chi" của form thành viên (/Expenses/Create) — chọn chi bằng tiền quỹ hay tự ứng trước cần hoàn.
+    Trường: NeedsRefund, BankBin, AccountNumber, AccountName, RefundQr (ảnh mã QR tài khoản, không bắt buộc). Logic ở wwwroot/js/wigo-refund.js.
+*@
+@{
+    const string selectClass = "h-11 w-full rounded-xl border border-input bg-card/90 px-3.5 text-sm text-brand-ink shadow-[0_3px_12px_rgb(55_27_92/3%)] outline-none transition-all focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15";
+}
+<div class="mt-6 rounded-2xl border border-primary/12 bg-brand-lavender/40 p-4 sm:p-5" id="memberRefund" data-qr-url="@Url.Action("ReadRefundQr", "Expenses")">
+    <div class="flex items-start gap-3"><span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><i data-lucide="wallet"></i></span><div><h3 class="text-sm font-semibold text-brand-ink">Nguồn tiền chi</h3><p class="mt-1 text-[11px] leading-5 text-muted-foreground">Chọn đúng để người duyệt biết có cần hoàn tiền cho bạn không.</p></div></div>
+    <div class="mt-4 grid gap-3 sm:grid-cols-2">
+        <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-input bg-card/90 p-3 has-[:checked]:border-primary has-[:checked]:bg-secondary">
+            <input type="radio" name="NeedsRefund" value="false" checked class="mt-0.5 accent-primary" />
+            <span><span class="block text-sm font-semibold text-brand-ink">Chi bằng tiền quỹ</span><span class="mt-1 block text-[11px] leading-5 text-muted-foreground">Tiền lấy từ quỹ dự án (chuyển khoản hoặc tiền mặt của quỹ).</span></span>
+        </label>
+        <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-input bg-card/90 p-3 has-[:checked]:border-primary has-[:checked]:bg-secondary">
+            <input type="radio" name="NeedsRefund" value="true" class="mt-0.5 accent-primary" />
+            <span><span class="block text-sm font-semibold text-brand-ink">Tôi ứng trước, cần hoàn</span><span class="mt-1 block text-[11px] leading-5 text-muted-foreground">Bạn tự trả; quỹ hoàn lại sau khi giao dịch được duyệt.</span></span>
+        </label>
+    </div>
+    <div id="refundFields" class="mt-4 hidden grid gap-4 sm:grid-cols-2">
+        <div class="space-y-2 sm:col-span-2">
+            <label class="label" for="refundQr">Ảnh mã QR tài khoản ngân hàng <span class="font-normal text-muted-foreground">(không bắt buộc, giúp điền nhanh)</span></label>
+            <input id="refundQr" name="RefundQr" type="file" accept="image/*" class="input h-auto py-2 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary" />
+            <p id="refundQrStatus" class="text-[11px] leading-5 text-muted-foreground" role="status">Tải ảnh QR nhận tiền trong app ngân hàng (VietQR) để tự điền bên dưới, hoặc nhập tay.</p>
+        </div>
+        <div class="space-y-2 sm:col-span-2">
+            <label class="label" for="refundBank">Ngân hàng</label>
+            <select id="refundBank" name="BankBin" class="@selectClass">
+                <option value="">Chọn ngân hàng…</option>
+                @foreach (var b in Wigo.Helpers.VietQr.Banks)
+                {
+                    <option value="@b.Bin" title="@b.FullName">@b.ShortName</option>
+                }
+            </select>
+        </div>
+        <div class="space-y-2"><label class="label" for="refundAccount">Số tài khoản</label><input id="refundAccount" name="AccountNumber" class="input font-mono" inputmode="numeric" maxlength="24" placeholder="6 đến 19 chữ số" /></div>
+        <div class="space-y-2"><label class="label" for="refundHolder">Tên chủ tài khoản</label><input id="refundHolder" name="AccountName" class="input uppercase" maxlength="60" placeholder="NGUYEN VAN A" /><p class="text-[10px] leading-4 text-muted-foreground">Viết hoa không dấu, như trên thẻ.</p></div>
+        <p class="text-[10px] leading-4 text-muted-foreground sm:col-span-2">Chỉ dùng cho lần hoàn tiền của giao dịch này, không lưu vào hồ sơ. Số tài khoản đầy đủ chỉ Trưởng dự án / Người duyệt thấy.</p>
+    </div>
+    <p id="refundError" class="mt-3 hidden rounded-xl bg-danger-soft p-3 text-[11px] leading-5 text-destructive" role="alert"></p>
+</div>

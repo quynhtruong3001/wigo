@@ -281,20 +281,109 @@
 
         @if (ViewData["Refund"] is Wigo.ViewModels.WigoRefund refund)
         {
+            var today = Wigo.Helpers.WigoUi.NowLocal().ToString("yyyy-MM-dd");
             <section class="soft-card mt-5 p-5" id="refund">
-                <div class="flex items-center justify-between gap-3"><div><p class="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">Người ngoài · nhận hoàn tiền</p><h2 class="mt-1 text-sm font-semibold text-brand-ink">Qua link: @(refund.LinkLabel ?? "đã xóa")</h2></div><span class="grid h-9 w-9 place-items-center rounded-lg bg-brand-cream text-[#a85f0a]"><i data-lucide="landmark" class="size-4"></i></span></div>
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <p class="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">@(refund.IsGuest ? "Người ngoài · nhận hoàn tiền" : "Thành viên ứng trước · cần hoàn")</p>
+                        <h2 class="mt-1 text-sm font-semibold text-brand-ink">@(refund.IsGuest ? "Qua link: " + (refund.LinkLabel ?? "đã xóa") : "Hoàn tiền cho " + refund.Name)</h2>
+                    </div>
+                    <span class="inline-flex shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold @RefundRules.BadgeClass(refund.Status)">@RefundRules.Label(refund.Status)</span>
+                </div>
                 <dl class="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#faf9f7] p-3 text-[11px]">
                     <div><dt class="text-muted-foreground">Họ tên</dt><dd class="mt-0.5 font-semibold text-brand-ink">@refund.Name</dd></div>
-                    <div><dt class="text-muted-foreground">Số điện thoại</dt><dd class="mt-0.5 font-semibold text-brand-ink">@(refund.Phone ?? "Chỉ người duyệt xem được")</dd></div>
+                    @if (refund.IsGuest)
+                    {
+                        <div><dt class="text-muted-foreground">Số điện thoại</dt><dd class="mt-0.5 font-semibold text-brand-ink">@(refund.Phone ?? "Chỉ người duyệt xem được")</dd></div>
+                    }
                     <div><dt class="text-muted-foreground">Ngân hàng</dt><dd class="mt-0.5 font-semibold text-brand-ink">@refund.BankName</dd></div>
                     <div><dt class="text-muted-foreground">Chủ tài khoản</dt><dd class="mt-0.5 font-semibold text-brand-ink">@(refund.AccountName ?? "—")</dd></div>
                     <div class="col-span-2"><dt class="text-muted-foreground">Số tài khoản</dt><dd class="mt-0.5 font-mono text-sm font-semibold text-brand-ink">@(refund.AccountNumberFull ?? refund.AccountNumberMasked)</dd></div>
                 </dl>
+                <div class="mt-3 grid grid-cols-3 gap-2 text-center text-[11px]">
+                    <div class="rounded-xl bg-[#faf9f7] p-2"><p class="text-muted-foreground">Đã duyệt</p><p class="money mt-0.5 font-semibold text-brand-ink">@WigoUi.Money(refund.Amount)</p></div>
+                    <div class="rounded-xl bg-[#faf9f7] p-2"><p class="text-muted-foreground">Đã hoàn</p><p class="money mt-0.5 font-semibold text-success">@WigoUi.Money(refund.Refunded)</p></div>
+                    <div class="rounded-xl bg-[#faf9f7] p-2"><p class="text-muted-foreground">Còn lại</p><p class="money mt-0.5 font-semibold text-brand-ink">@WigoUi.Money(refund.Remaining)</p></div>
+                </div>
+                @if (refund.Status == RefundRules.NotReady)
+                {
+                    <p class="mt-3 rounded-lg bg-muted px-3 py-2 text-[11px] leading-5 text-muted-foreground">Chỉ hoàn sau khi giao dịch được duyệt.</p>
+                }
+                else if (refund.Status == RefundRules.Rejected)
+                {
+                    <p class="mt-3 rounded-lg bg-muted px-3 py-2 text-[11px] leading-5 text-muted-foreground">Giao dịch bị từ chối nên không hoàn.</p>
+                }
+                else if (refund.Status == RefundRules.OnHold)
+                {
+                    <p class="mt-3 rounded-lg bg-warning-soft px-3 py-2 text-[11px] leading-5 text-warning">Người nộp đã bị vô hiệu hóa trong dự án nên khoản hoàn tiền đang tạm giữ. Mở lại thành viên ở trang Thành viên dự án nếu vẫn hoàn.</p>
+                }
+                else if (refund.Status == RefundRules.Done)
+                {
+                    <p class="mt-3 rounded-lg bg-success-soft px-3 py-2 text-[11px] leading-5 text-success">Đã hoàn đủ số tiền đã duyệt.</p>
+                }
+                else if (!refund.CanRecord && refund.AccountNumberFull != null)
+                {
+                    <p class="mt-3 rounded-lg bg-muted px-3 py-2 text-[11px] leading-5 text-muted-foreground">Thiếu ngân hàng hoặc số tài khoản nên chưa tạo được mã QR.</p>
+                }
+                @if (refund.CanRecord)
+                {
+                    <div class="mt-4 rounded-xl border border-primary/12 bg-secondary/40 p-3 text-center">
+                        <div data-qr="@refund.QrPayload" data-qr-size="184" data-qr-color="#1f1640" class="mx-auto w-fit rounded-xl bg-white p-2"></div>
+                        <p class="mt-2 text-[11px] leading-5 text-muted-foreground">Quét bằng app ngân hàng: chuyển <b class="text-brand-ink">@WigoUi.Money(refund.Remaining)</b> tới @refund.BankName · <span class="font-mono text-brand-ink">@refund.AccountNumberFull</span>, nội dung “@refund.TransferNote”. Hoàn một phần thì sửa số tiền trong app trước khi chuyển.</p>
+                    </div>
+                    <form asp-controller="Expenses" asp-action="AddRefund" asp-route-id="@refund.ExpenseId" method="post" enctype="multipart/form-data" class="mt-4 space-y-3 rounded-xl border border-primary/10 p-3">
+                        <h3 class="text-xs font-semibold text-brand-ink">Ghi nhận lần hoàn</h3>
+                        <div class="space-y-1.5">
+                            <label class="label" for="refundAmount">Số tiền đã chuyển (₫)</label>
+                            <input id="refundAmount" type="number" name="amount" min="1" max="@refund.Remaining.ToString("0")" step="1" value="@refund.Remaining.ToString("0")" required class="input" />
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="label" for="refundPaidOn">Ngày chuyển khoản</label>
+                            <input id="refundPaidOn" type="date" name="paidOn" value="@today" max="@today" required class="input" />
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="label" for="refundProof">Ảnh hoặc PDF chuyển khoản (bắt buộc, tối đa 10 MB)</label>
+                            <input id="refundProof" type="file" name="proof" accept="image/jpeg,image/png,image/webp,application/pdf" required class="input h-auto py-2 text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-primary" />
+                        </div>
+                        <div class="space-y-1.5">
+                            <label class="label" for="refundNote">Ghi chú (không bắt buộc)</label>
+                            <input id="refundNote" name="note" maxlength="300" class="input" placeholder="Ví dụ: hoàn đợt 1" />
+                        </div>
+                        <button type="submit" class="btn btn-primary w-full"><i data-lucide="check"></i> Ghi nhận lần hoàn</button>
+                    </form>
+                }
+                @if (refund.History.Count > 0)
+                {
+                    <div class="mt-4">
+                        <h3 class="text-xs font-semibold text-brand-ink">Các lần đã hoàn</h3>
+                        <ul class="mt-2 space-y-2">
+                            @foreach (var pay in refund.History)
+                            {
+                                <li class="rounded-xl bg-[#faf9f7] p-2 text-[11px]">
+                                    <p class="text-brand-ink"><span class="font-semibold">@pay.PaidOn.ToString("dd/MM/yyyy")</span> · <span class="money font-semibold">@WigoUi.Money(pay.Amount)</span> · bởi @pay.ByName</p>
+                                    @if (!string.IsNullOrWhiteSpace(pay.Note))
+                                    {
+                                        <p class="mt-0.5 text-muted-foreground">@pay.Note</p>
+                                    }
+                                    @if (refund.AccountNumberFull != null)
+                                    {
+                                        <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                            <a href="@Url.Action("RefundProof", "Expenses", new { rid = pay.Id })" target="_blank" rel="noopener" class="btn btn-outline btn-sm"><i data-lucide="file-image"></i> Xem chứng từ</a>
+                                            <form asp-controller="Expenses" asp-action="DeleteRefund" asp-route-rid="@pay.Id" method="post" onsubmit="return confirm('Xóa lần hoàn này? File chứng từ cũng bị xóa.')">
+                                                <button type="submit" class="btn btn-ghost btn-sm"><i data-lucide="trash-2"></i> Xóa</button>
+                                            </form>
+                                        </div>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
                 @if (refund.HasQr && refund.AccountNumberFull != null)
                 {
-                    <a asp-action="RefundQr" asp-route-id="@e.Id" target="_blank" rel="noopener" class="btn btn-outline mt-3 w-full"><i data-lucide="qr-code"></i> Xem ảnh mã QR tài khoản đã tải lên</a>
+                    <a asp-action="RefundQr" asp-route-id="@refund.ExpenseId" target="_blank" rel="noopener" class="btn btn-outline mt-3 w-full"><i data-lucide="qr-code"></i> Xem ảnh mã QR tài khoản đã tải lên</a>
                 }
-                <p class="mt-3 text-[10px] leading-4 text-muted-foreground">Số tài khoản và số điện thoại chỉ Trưởng dự án / Người duyệt thấy đầy đủ; cổng công khai, báo cáo và file xuất không có hai mục này.</p>
+                <p class="mt-3 text-[10px] leading-4 text-muted-foreground">Số tài khoản, số điện thoại và chứng từ hoàn tiền chỉ Trưởng dự án / Người duyệt thấy đầy đủ; cổng công khai, báo cáo và file xuất không có các mục này. Người nộp xem được trạng thái và chứng từ hoàn của chính mình qua đường dẫn theo dõi.</p>
             </section>
         }
 

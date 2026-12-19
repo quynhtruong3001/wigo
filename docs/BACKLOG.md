@@ -1,6 +1,6 @@
 # Backlog
 
-Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục liên quan. Số mục giữ nguyên; mục mới lấy số kế tiếp — **đang tới 1w34**. Mục xong: xóa (chi tiết ghi ở `SESSION-LOG.md`). Repo public: không ghi chi tiết khai thác lỗ hổng, thông tin host hay tài khoản (để ở `../CLAUDE.md` ngoài repo).
+Việc còn mở. Đọc khi lập kế hoạch hoặc khi chạm tới mục liên quan. Số mục giữ nguyên; mục mới lấy số kế tiếp — **đang tới 1w35**. Mục xong: xóa (chi tiết ghi ở `SESSION-LOG.md`). Repo public: không ghi chi tiết khai thác lỗ hổng, thông tin host hay tài khoản (để ở `../CLAUDE.md` ngoài repo).
 
 **Ưu tiên (người dùng chốt 16/12/2026):** làm trước nhóm "OCR chứng từ" và "Phòng thử OCR", các nhóm khác để sau. Nhóm OCR đã xong phần code (1w8, 1w9, 1w10, 1w11, 1w20, 1w21, 1w22, phần code 1w13; 16–17/12/2026). Còn 1w13 phần ngoài code. 1w23 (giao dịch nhiều hóa đơn) xong 17/12/2026. Đợt kế tiếp do người dùng chọn: 1w18 (chốt hướng) rồi 1w1, hoặc 1w14; 1w25 khi cần.
 
@@ -18,7 +18,7 @@ Model cần so: `gemini-3.8-flash`, `gemini-3.5-flash-lite` (gọi thẳng Googl
 1w13. **Quyền riêng tư khi gửi ảnh cho AI (phần còn lại, ngoài code):** code, trang chính sách và dòng chú thích đã xong. Còn: dùng khóa Gemini của project có billing trước khi chạy dữ liệu thật; kiểm chứng model OpenRouter nào còn endpoint với `data_collection=deny`; hồ sơ chuyển dữ liệu ra nước ngoài, hỏi luật sư (xem `docs/notes/quyen-rieng-tu-ai-ocr.md`).
 
 ### Hoàn tiền cho member (người dùng chốt 18/12/2026)
-1w30. **Thông tin nhận hoàn và trạng thái hoàn:** khi nộp khoản chi, member chọn "Chi bằng tiền quỹ" hoặc "Tôi ứng trước, cần hoàn". Cần hoàn → nhập THEO TỪNG KHOẢN CHI (không lưu hồ sơ): ngân hàng, số tài khoản, chủ tài khoản, hoặc tải ảnh QR (đọc QR trong trình duyệt để điền). Trang duyệt tạo VietQR (chuẩn NAPAS, tạo trong trình duyệt) có sẵn số tiền + nội dung "WIGO HOAN GD-<id>". Trạng thái Chờ hoàn → Đã hoàn, khi đánh dấu đã hoàn đính ảnh chuyển khoản. Thông tin ngân hàng chỉ người duyệt/chủ dự án thấy, không lên cổng.
+1w34. **Hoàn tiền (1w30) — việc còn lại (code xong 19/12/2026, CHỈ LOCAL trên `dev`):** chưa thử form thành viên trên trình duyệt thật (bật/tắt "Tôi ứng trước", đọc ảnh QR qua `/Expenses/ReadRefundQr`, chuyển Thu/Chi); nháp trên server chưa chắc giữ lựa chọn hoàn tiền và tài khoản; hai người duyệt ghi nhận cùng lúc có thể vượt số còn lại (không khóa); xóa giao dịch để lại file `/uploads/refunds/` và `/uploads/refund-qr/`; mã QR luôn điền phần còn lại, hoàn một phần thì người duyệt sửa số trong app ngân hàng.
 
 ### Cổng minh bạch (người dùng chốt phần lớn 18/12/2026)
 1w31. **Cổng minh bạch theo lựa chọn — việc khi merge (đợt A + B + C xong 19/12/2026, CHỈ LOCAL trên `dev`, chi tiết ở SESSION-LOG):** khi merge lên production mọi cổng bị TẮT, link `/p/{id}` cũ ngừng; chủ dự án phải che chứng từ rồi bật lại cổng và gửi link mới. Gợi ý AI đã thử với GPT-6 Luna (OpenRouter); production dùng Gemini 3.8 Flash qua endpoint OpenAI-compat: thử lại tọa độ `box_2d` khi có khóa. Mục minh chứng hoạt động / quyền lợi truyền thông chuyển sang 1w32. Việc nhỏ có từ trước: xóa giao dịch / dự án vẫn để lại file chứng từ GỐC ở `/uploads/` (chỉ ảnh đã che được dọn).

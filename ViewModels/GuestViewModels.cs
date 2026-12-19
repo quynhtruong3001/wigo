@@ -63,16 +63,11 @@ public class WigoSubmitJoinVm
     public string State { get; set; } = "invalid";
 }
 
-/// <summary>Form của người ngoài: các trường chung của <see cref="WigoSubmitInput"/> cộng thông tin người nộp và nơi nhận hoàn tiền.</summary>
+/// <summary>Form của người ngoài: các trường chung của <see cref="WigoSubmitInput"/> (kể cả nơi nhận hoàn tiền) cộng thông tin người nộp.</summary>
 public class GuestSubmitInput : WigoSubmitInput
 {
     public string? GuestName { get; set; }
     public string? GuestPhone { get; set; }
-    public string? BankBin { get; set; }
-    public string? AccountNumber { get; set; }
-    public string? AccountName { get; set; }
-    /// <summary>Ảnh mã QR tài khoản (không bắt buộc); nếu đọc được, thông tin ngân hàng phải khớp mã.</summary>
-    public IFormFile? RefundQr { get; set; }
 }
 
 /// <summary>Ngữ cảnh người ngoài truyền vào <c>IWigoUiService.SubmitAsync</c>: thông tin đã kiểm tra và hai hàm giữ chỗ / trả chỗ của link.</summary>
@@ -93,9 +88,11 @@ public class GuestSubmitContext
     public bool Reserved { get; set; }
 }
 
-/// <summary>Thông tin nhận hoàn tiền của một giao dịch người ngoài. Số đầy đủ chỉ nạp cho người có quyền duyệt.</summary>
+/// <summary>Thông tin nhận hoàn tiền và các lần hoàn của một giao dịch cần hoàn (người ngoài hoặc thành viên ứng trước).</summary>
 public class WigoRefund
 {
+    public int ExpenseId { get; set; }
+    public bool IsGuest { get; set; }
     public string? LinkLabel { get; set; }
     public string Name { get; set; } = string.Empty;
     public string BankName { get; set; } = string.Empty;
@@ -106,4 +103,17 @@ public class WigoRefund
     /// <summary>Chỉ có giá trị khi người gọi có quyền duyệt (WigoRoles.CanApprove).</summary>
     public string? AccountNumberFull { get; set; }
     public string? Phone { get; set; }
+    /// <summary>waiting | partial | done | on_hold | not_ready | rejected | none (xem <see cref="RefundRules"/>).</summary>
+    public string Status { get; set; } = RefundRules.None;
+    public string StatusLabel => RefundRules.Label(Status);
+    public string StatusBadgeClass => RefundRules.BadgeClass(Status);
+    public decimal Amount { get; set; }
+    public decimal Refunded { get; set; }
+    public decimal Remaining { get; set; }
+    /// <summary>Người xem có quyền duyệt, giao dịch đã duyệt, còn phải hoàn, không tạm giữ, có đủ ngân hàng + số tài khoản.</summary>
+    public bool CanRecord { get; set; }
+    /// <summary>Chỉ có khi <see cref="CanRecord"/>: payload VietQR để quét chuyển khoản.</summary>
+    public string? QrPayload { get; set; }
+    public string TransferNote { get; set; } = string.Empty;
+    public List<WigoRefundPayment> History { get; set; } = new();
 }

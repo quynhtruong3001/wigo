@@ -91,6 +91,10 @@
             {
                 <partial name="_GuestRefund" />
             }
+            else
+            {
+                <partial name="_MemberRefund" />
+            }
             <div class="mt-6 grid gap-5 sm:grid-cols-2">
                 <div class="@(isGuest ? "hidden " : "")space-y-2"><label class="label" for="submitter">Tên người gửi</label><input id="submitter" name="SubmitterName" class="input" value="@memberName" placeholder="Nguyễn Minh Anh" data-voice="text" /></div>
                 <div class="@(isGuest ? "hidden " : "")space-y-2"><label class="label" for="payer" data-label-chi="Người thanh toán" data-label-thu="Người nộp tiền">Người thanh toán</label><input id="payer" name="PayerName" class="input" value="@memberName" placeholder="Nguyễn Minh Anh" data-voice="text" /></div>
@@ -274,5 +278,9 @@
     {
         <script>window.WIGO_GUEST = { qrUrl: '@Url.Action("ReadQr", "Guest", new { token = guest!.Token })', allowedCategories: @Json.Serialize(guest.AllowedCategories), maxAmount: @Json.Serialize(guest.MaxAmount) };</script>
         <script src="~/js/wigo-guest.js" asp-append-version="true"></script>
+    }
+    else
+    {
+        <script src="~/js/wigo-refund.js" asp-append-version="true"></script>
     }
 }

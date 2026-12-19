@@ -161,4 +161,42 @@ public static class VietQr
         if (root.TryGetValue("59", out var holder)) name = NormalizeAccountName(holder);
         return new VietQrAccount(bin, number, name, crcValid);
     }
+
+    // ---- tạo mã QR VietQR (EMVCo) để chuyển khoản hoàn tiền
+
+    /// <summary>
+    /// Payload VietQR (NAPAS 247, chuyển tới số tài khoản) để app ngân hàng quét: số tiền và nội dung điền sẵn.
+    /// addInfo chỉ nên là chữ ASCII không dấu, tối đa 25 ký tự (ví dụ "WIGO HOAN GD-12"). Trả null khi BIN/số tài khoản sai.
+    /// </summary>
+    public static string? BuildPayload(string? bin, string? accountNumber, decimal? amount, string? addInfo)
+    {
+        if (bin == null || !Regex.IsMatch(bin, @"^\d{6}$")) return null;
+        if (NormalizeAccountNumber(accountNumber) is not { } number) return null;
+
+        static string F(string tag, string value) => tag + value.Length.ToString("D2", CultureInfo.InvariantCulture) + value;
+
+        var beneficiary = F("00", bin) + F("01", number);
+        var merchant = F("00", "A000000727") + F("01", beneficiary) + F("02", "QRIBFTTA");
+        var payload = F("00", "01") + F("01", amount > 0 ? "12" : "11") + F("38", merchant) + F("53", "704")
+            + (amount > 0 ? F("54", decimal.Round(amount.Value, 0).ToString("0", CultureInfo.InvariantCulture)) : "")
+            + F("58", "VN");
+
+        if (!string.IsNullOrWhiteSpace(addInfo))
+        {
+            var sb = new StringBuilder();
+            foreach (var ch in addInfo.Trim().Replace('đ', 'd').Replace('Đ', 'D').Normalize(NormalizationForm.FormD))
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark) continue;
+                sb.Append(ch);
+            }
+            var info = Regex.Replace(sb.ToString(), @"[^A-Za-z0-9\- ]", "").Trim().ToUpperInvariant();
+            info = Regex.Replace(info, @"\s+", " ");
+            if (info.Length > 25) info = info[..25].Trim();
+            if (info.Length > 0) payload += F("62", F("08", info));
+        }
+
+        payload += "6304";
+        payload += Crc16(payload).ToString("X4");
+        return payload;
+    }
 }

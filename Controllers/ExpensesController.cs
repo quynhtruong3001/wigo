@@ -84,7 +84,7 @@ public class ExpensesController : Controller
 
     [HttpGet]
     [Authorize(Roles = "FinanceLead,Admin")]
-    public async Task<IActionResult> Details(int? id)
+    public async Task<IActionResult> Details(int? id, [FromServices] IRefundService refunds)
     {
         if (id == null) return NotFound();
         var vm = await _ui.GetExpenseAsync(id.Value);
@@ -92,8 +92,8 @@ public class ExpensesController : Controller
         var role = await _access.RoleAsync(User, vm.Project.Id);
         if (!WigoRoles.CanView(role)) return NoAccess();
         vm.Role = role!;
-        // 1w1 đợt E: giao dịch của người ngoài kèm thông tin nhận hoàn tiền; số tài khoản đầy đủ và số điện thoại chỉ cho người có quyền duyệt.
-        if (vm.Expense.IsGuest) ViewData["Refund"] = await _ui.GetRefundAsync(vm.Expense.Id, WigoRoles.CanApprove(role));
+        // 1w30: giao dịch cần hoàn (người ngoài hoặc thành viên ứng trước) kèm thông tin nhận và lịch sử hoàn; số đầy đủ, mã QR và form hoàn chỉ cho người có quyền duyệt.
+        ViewData["Refund"] = await refunds.GetAsync(vm.Expense.Id, WigoRoles.CanApprove(role));
         this.RememberProject(vm.Project.Id);
         return View(vm);
     }
@@ -107,6 +107,46 @@ public class ExpensesController : Controller
         var vm = await _ui.GetExpenseAsync(id);
         if (vm == null || !WigoRoles.CanApprove(await _access.RoleAsync(User, vm.Project.Id))) return NotFound();
         return this.PrivateFile(UploadedFiles.Resolve(env.WebRootPath, await links.RefundQrFileAsync(id)));
+    }
+
+    /// <summary>1w30: ghi nhận một lần hoàn tiền (kèm chứng từ chuyển khoản bắt buộc) cho giao dịch cần hoàn.</summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "FinanceLead,Admin")]
+    [Route("Expenses/{id:int}/Refunds")]
+    [RequestSizeLimit(12_000_000)]
+    public async Task<IActionResult> AddRefund(int id, decimal amount, string? paidOn, IFormFile? proof, string? note, [FromServices] IRefundService refunds)
+    {
+        var vm = await _ui.GetExpenseAsync(id);
+        if (vm == null || !WigoRoles.CanApprove(await _access.RoleAsync(User, vm.Project.Id))) return NotFound();
+        var (ok, message) = await refunds.AddAsync(id, amount, paidOn, proof, note, User);
+        this.Toast(ok ? "Đã ghi nhận hoàn tiền" : "Chưa ghi nhận được", message, ok ? "success" : "warning");
+        return Redirect(Url.Action(nameof(Details), new { id })! + "#refund");
+    }
+
+    /// <summary>1w30: xóa một lần hoàn tiền đã ghi nhận (kéo theo xóa file chứng từ).</summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "FinanceLead,Admin")]
+    [Route("Expenses/Refunds/{rid:int}/Delete")]
+    public async Task<IActionResult> DeleteRefund(int rid, [FromServices] IRefundService refunds)
+    {
+        var loc = await refunds.LocateAsync(rid);
+        if (loc == null || !WigoRoles.CanApprove(await _access.RoleAsync(User, loc.Value.ProjectId))) return NotFound();
+        var (ok, message) = await refunds.DeleteAsync(rid, User);
+        this.Toast(ok ? "Đã xóa" : "Chưa xóa được", message, ok ? "success" : "warning");
+        return Redirect(Url.Action(nameof(Details), new { id = loc.Value.ExpenseId })! + "#refund");
+    }
+
+    /// <summary>1w30: chứng từ chuyển khoản hoàn tiền; chỉ Trưởng dự án / Người duyệt của dự án chứa giao dịch.</summary>
+    [HttpGet]
+    [Authorize(Roles = "FinanceLead,Admin")]
+    [Route("Expenses/Refunds/{rid:int}/Proof")]
+    public async Task<IActionResult> RefundProof(int rid, [FromServices] IWebHostEnvironment env, [FromServices] IRefundService refunds)
+    {
+        var loc = await refunds.LocateAsync(rid);
+        if (loc == null || !WigoRoles.CanApprove(await _access.RoleAsync(User, loc.Value.ProjectId))) return NotFound();
+        return this.PrivateFile(UploadedFiles.Resolve(env.WebRootPath, await refunds.ProofUrlAsync(rid)));
     }
 
     [HttpGet]
@@ -418,6 +458,24 @@ public class ExpensesController : Controller
 
         var result = await _ocr.ExtractAsync(file, HttpContext.RequestAborted);
         return Ok(result);
+    }
+
+    /// <summary>1w30: đọc ảnh mã QR tài khoản ngân hàng của thành viên ứng trước để điền sẵn form (không lưu ảnh).</summary>
+    [HttpPost]
+    [AllowAnonymous]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("ocr")]
+    [RequestSizeLimit(9_000_000)]
+    [Route("Expenses/ReadRefundQr")]
+    public async Task<IActionResult> ReadRefundQr(IFormFile? file)
+    {
+        if (User.Identity?.IsAuthenticated != true)
+            return Unauthorized(new { success = false, message = "Vui lòng đăng nhập để đọc chứng từ." });
+
+        var (ok, message, account) = await RefundAccount.DecodeAsync(file, HttpContext.RequestAborted);
+        if (account == null) return Ok(new { success = false, message });
+        var bank = VietQr.FindBank(account.Bin);
+        return Ok(new { success = true, bin = account.Bin, bankKnown = bank != null, bankName = VietQr.BankLabel(account.Bin), accountNumber = account.AccountNumber, accountName = account.AccountName, warning = ok ? message : null });
     }
 
     private async Task<string?> CurrentMemberNameAsync()

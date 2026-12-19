@@ -232,7 +232,13 @@ Mọi POST kiểm token chống CSRF. Bảng xếp hạng dùng lại `POST /Ocr
 | `GET /g/done/{trackingToken}` | mã theo dõi của giao dịch người ngoài | Trang thành công + link `track/{token}` |
 | `POST /Projects/CreateSubmitLink/{id}`, `POST /Projects/RevokeSubmitLink/{id}` | `CanApprove` | Tạo/thu hồi; audit `submit_link_created` / `submit_link_revoked` |
 | `GET /Projects/PrintSubmitLink/{id}?linkId=` | `CanApprove` | Trang in: dự án, nhãn, QR, URL, hạn |
-| `GET /Expenses/RefundQr/{id}` | `CanApprove` của dự án | Ảnh QR tài khoản người ngoài |
+| `GET /Expenses/RefundQr/{id}` | `CanApprove` của dự án | Ảnh QR tài khoản nhận hoàn (người ngoài hoặc thành viên ứng trước) |
+| `POST /Expenses/ReadRefundQr` | thành viên đăng nhập, antiforgery, `ocr` | 1w30: đọc ảnh QR VietQR của thành viên ứng trước, JSON giống `/g/{token}/qr`, không lưu ảnh |
+| `POST /Expenses/{id}/Refunds` | `CanApprove` | 1w30: ghi nhận một lần hoàn (`amount`, `paidOn`, `proof` bắt buộc, `note`); audit `refund_recorded` |
+| `POST /Expenses/Refunds/{rid}/Delete` | `CanApprove` | 1w30: xóa một lần hoàn và file chứng từ; audit `refund_deleted` |
+| `GET /Expenses/Refunds/{rid}/Proof` | `CanApprove` | 1w30: chứng từ chuyển khoản hoàn tiền |
+| `GET /track/{token}/refunds/{rid}` | mã theo dõi của giao dịch | 1w30: người nộp xem chứng từ hoàn của chính giao dịch đó |
+| `GET /Projects/{id}/Refunds?filter=open\|hold\|notready\|done\|all` | `CanApprove` | 1w30: hàng chờ hoàn tiền; tab "Hoàn tiền" có huy hiệu số khoản chờ hoàn / hoàn một phần |
 | `POST /Expenses/RequestJoin` | thành viên đăng nhập | Từ link dài hạn: yêu cầu vào dự án với vai trò Thành viên nộp |
 
 Link dài hạn vẫn là `/Expenses/Create?projectId=N`: người chưa thuộc dự án thấy `Views/Expenses/JoinOffer` (gửi yêu cầu, chờ duyệt, bị chặn, dự án đóng).

@@ -22,8 +22,6 @@ public interface IWigoUiService
     Task<WigoProjectPageVm?> GetProjectPageAsync(int projectId);
     Task<WigoProject?> GetProjectAsync(int projectId);
     Task<WigoExpensePageVm?> GetExpenseAsync(int expenseId);
-    /// <summary>Thông tin nhận hoàn tiền của giao dịch người ngoài (null nếu không phải). full = true (chỉ cho người có quyền duyệt) kèm số tài khoản đầy đủ và số điện thoại; ngược lại che số tài khoản, không có số điện thoại.</summary>
-    Task<WigoRefund?> GetRefundAsync(int expenseId, bool full);
     Task<WigoExpense?> GetExpenseByTokenAsync(string token);
     Task<int?> DefaultProjectIdAsync();
     /// <summary>Dự án đang nhận chứng từ (chưa lưu trữ, đã mở nhận) trong tập được phép (null = tất cả).</summary>
@@ -424,25 +422,6 @@ public class WigoUiService : IWigoUiService
 
     private async Task<Dictionary<int, string>> SubmitLinkLabelsAsync(int projectId) =>
         await _ctx.ProjectSubmitLinks.AsNoTracking().Where(l => l.ProjectId == projectId).ToDictionaryAsync(l => l.Id, l => l.Label);
-
-    public async Task<WigoRefund?> GetRefundAsync(int expenseId, bool full)
-    {
-        var e = await _ctx.Expenses.AsNoTracking().Where(x => x.Id == expenseId && x.SubmitLinkId != null)
-            .Select(x => new { x.SubmitLinkId, x.SubmitterName, x.SubmitterPhone, x.RefundBankBin, x.RefundBankName, x.RefundAccountNumber, x.RefundAccountName, x.RefundQrUrl }).FirstOrDefaultAsync();
-        if (e == null) return null;
-        return new WigoRefund
-        {
-            LinkLabel = await _ctx.ProjectSubmitLinks.AsNoTracking().Where(l => l.Id == e.SubmitLinkId).Select(l => l.Label).FirstOrDefaultAsync(),
-            Name = e.SubmitterName ?? "Người ngoài",
-            BankName = e.RefundBankName ?? VietQr.BankLabel(e.RefundBankBin),
-            BankBin = e.RefundBankBin,
-            AccountNumberMasked = VietQr.Mask(e.RefundAccountNumber),
-            AccountName = e.RefundAccountName,
-            HasQr = !string.IsNullOrEmpty(e.RefundQrUrl),
-            AccountNumberFull = full ? e.RefundAccountNumber : null,
-            Phone = full ? e.SubmitterPhone : null,
-        };
-    }
 
     public async Task<WigoExpense?> GetExpenseByTokenAsync(string token)
     {
@@ -848,6 +827,19 @@ public class WigoUiService : IWigoUiService
                 return (false, "Ngày giao dịch không được ở tương lai.", 0);
         }
 
+        // 1w30: thành viên ứng trước (chỉ khoản chi) khai tài khoản nhận hoàn cho riêng giao dịch này; kiểm trước khi lưu file.
+        var memberIncome = input.TransactionType.Equals("thu", StringComparison.OrdinalIgnoreCase);
+        RefundAccountData? memberRefund = null;
+        byte[]? memberQrBytes = null; string? memberQrExt = null;
+        if (guest == null && input.NeedsRefund && !memberIncome)
+        {
+            var (data, refundError) = RefundAccount.Validate(input.BankBin, input.AccountNumber, input.AccountName);
+            if (data == null) return (false, refundError, 0);
+            var (qrBytes, qrExt, qrError) = await RefundAccount.ReadAttachedQrAsync(input.RefundQr, data.BankBin, data.AccountNumber);
+            if (qrError != null) return (false, qrError, 0);
+            memberRefund = data; memberQrBytes = qrBytes; memberQrExt = qrExt;
+        }
+
         // 1w1 đợt E: người ngoài — link kiểm số tiền, hạng mục, số lần theo số điện thoại rồi giữ một lượt (nơi gọi trả lượt nếu việc nộp không thành).
         if (guest != null)
         {
@@ -940,6 +932,18 @@ public class WigoUiService : IWigoUiService
             expense.RefundAccountNumber = guest.AccountNumber;
             expense.RefundAccountName = guest.AccountName;
             expense.RefundQrUrl = guest.QrUrl;
+        }
+
+        // 1w30: người ngoài luôn cần hoàn; thành viên chọn "Tôi ứng trước, cần hoàn".
+        if (guest != null) expense.NeedsRefund = true;
+        else if (memberRefund != null)
+        {
+            expense.NeedsRefund = true;
+            expense.RefundBankBin = memberRefund.BankBin;
+            expense.RefundBankName = memberRefund.BankName;
+            expense.RefundAccountNumber = memberRefund.AccountNumber;
+            expense.RefundAccountName = memberRefund.AccountName;
+            if (memberQrBytes != null) expense.RefundQrUrl = await RefundAccount.SaveQrAsync(memberQrBytes, memberQrExt!, _env.WebRootPath);
         }
 
         // 1w23: ghi bảng hóa đơn / ảnh chuyển khoản.

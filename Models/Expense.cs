@@ -170,4 +170,12 @@ public class Expense
     /// <summary>Ảnh mã QR tài khoản người ngoài tải lên (/uploads/refund-qr/...); chỉ phục vụ qua action kiểm quyền.</summary>
     [StringLength(200)]
     public string? RefundQrUrl { get; set; }
+
+    // ---- 1w30: hoàn tiền cho người ứng trước ----
+
+    /// <summary>true = người nộp tự ứng tiền, quỹ phải hoàn lại (luôn true với giao dịch nộp qua link người ngoài). false = chi thẳng bằng tiền quỹ.</summary>
+    public bool NeedsRefund { get; set; }
+
+    /// <summary>Các lần hoàn tiền đã ghi nhận; có thể hoàn nhiều lần cho tới khi đủ số đã duyệt (<see cref="Amount"/>).</summary>
+    public virtual ICollection<ExpenseRefund> Refunds { get; set; } = new List<ExpenseRefund>();
 }

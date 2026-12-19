@@ -484,6 +484,27 @@ public class ProjectsController : Controller
         });
     }
 
+    /// <summary>1w30: hàng chờ hoàn tiền của dự án (chờ hoàn, hoàn một phần, tạm giữ, đã hoàn); chỉ Trưởng dự án / Người duyệt.</summary>
+    [HttpGet, Route("Projects/{id:int}/Refunds")]
+    public async Task<IActionResult> Refunds(int id, string? filter, [FromServices] IRefundService refunds)
+    {
+        if (!await CanApproveAsync(id)) return NoAccess(id);
+        var page = await _ui.GetProjectPageAsync(id);
+        if (page == null) return NotFound();
+        var role = await _access.RoleAsync(User, id) ?? "";
+        filter = RefundService.NormalizeFilter(filter);
+        var (rows, counts) = await refunds.QueueAsync(id, filter);
+        this.RememberProject(page.Project.Id);
+        return View(new WigoRefundQueueVm
+        {
+            Project = page.Project,
+            Role = role,
+            Filter = filter,
+            Rows = rows,
+            Counts = counts,
+        });
+    }
+
     [HttpGet, Route("Projects/Redactions/{rid:int}")]
     public async Task<IActionResult> RedactionEdit(int rid)
     {

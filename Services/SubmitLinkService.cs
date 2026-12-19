@@ -183,17 +183,7 @@ public class SubmitLinkService : ISubmitLinkService
     {
         var link = await ResolveAsync(token);
         if (link.State != "active") return (false, "Link không còn hiệu lực.", null);
-        if (file == null || file.Length == 0) return (false, "Vui lòng chọn ảnh mã QR.", null);
-        if (file.Length > QrImageReader.MaxBytes) return (false, "Ảnh lớn hơn 8 MB, hãy chọn ảnh nhỏ hơn.", null);
-        await using var s = file.OpenReadStream();
-        using var ms = new MemoryStream();
-        await s.CopyToAsync(ms, ct);
-        ms.Position = 0;
-        var (status, text, _) = await QrImageReader.ReadAsync(ms, ct);
-        if (status == QrImageReader.Status.NotImage) return (false, "File không phải ảnh hợp lệ. Hãy chọn ảnh PNG hoặc JPG.", null);
-        var account = status == QrImageReader.Status.Ok ? VietQr.Parse(text) : null;
-        if (account == null) return (false, "Không đọc được mã QR, hãy nhập số tài khoản.", null);
-        return (true, account.CrcValid ? null : "Mã QR có thể bị lỗi, hãy kiểm tra lại số tài khoản.", account);
+        return await RefundAccount.DecodeAsync(file, ct);
     }
 
     public async Task<(bool Success, string? Error, int ExpenseId)> SubmitAsync(string token, GuestSubmitInput input)
@@ -207,45 +197,26 @@ public class SubmitLinkService : ISubmitLinkService
         if (name.Length > 100) return (false, "Họ tên tối đa 100 ký tự.", 0);
         var phone = ProjectAccessService.NormalizePhone(input.GuestPhone);
         if (phone == null) return (false, "Số điện thoại không hợp lệ (cần số di động Việt Nam, ví dụ 0901234567).", 0);
-        var bank = VietQr.FindBank(input.BankBin?.Trim());
-        if (bank == null) return (false, "Vui lòng chọn ngân hàng nhận hoàn tiền.", 0);
-        var number = VietQr.NormalizeAccountNumber(input.AccountNumber);
-        if (number == null) return (false, "Số tài khoản chỉ gồm chữ số, từ 6 đến 19 chữ số.", 0);
-        var holder = VietQr.NormalizeAccountName(input.AccountName);
-        if (holder == null) return (false, "Tên chủ tài khoản chỉ gồm chữ cái và khoảng trắng (viết hoa không dấu, ví dụ NGUYEN VAN A).", 0);
+        var (refund, refundError) = RefundAccount.Validate(input.BankBin, input.AccountNumber, input.AccountName);
+        if (refund == null) return (false, refundError, 0);
 
         // ---- ảnh QR tài khoản (không bắt buộc): phải là ảnh thật; đọc được thì phải khớp thông tin đã khai
         string? qrUrl = null;
-        if (input.RefundQr is { Length: > 0 } qr)
-        {
-            if (qr.Length > QrImageReader.MaxBytes) return (false, "Ảnh QR lớn hơn 8 MB.", 0);
-            await using var s = qr.OpenReadStream();
-            using var ms = new MemoryStream();
-            await s.CopyToAsync(ms);
-            ms.Position = 0;
-            var (status, text, ext) = await QrImageReader.ReadAsync(ms);
-            if (status == QrImageReader.Status.NotImage) return (false, "Ảnh QR tài khoản không phải ảnh hợp lệ.", 0);
-            if (status == QrImageReader.Status.Ok && VietQr.Parse(text) is { } parsed
-                && (parsed.Bin != bank.Bin || parsed.AccountNumber != number))
-                return (false, "Ngân hàng hoặc số tài khoản không khớp mã QR đã tải lên. Hãy sửa lại cho khớp hoặc bỏ ảnh QR.", 0);
-            // Tên ngẫu nhiên (không theo nội dung): ảnh QR chứa số tài khoản, không để đoán được tên file từ chính ảnh.
-            var folder = Path.Combine(_env.WebRootPath, "uploads", "refund-qr");
-            Directory.CreateDirectory(folder);
-            var stored = Guid.NewGuid().ToString("N") + ext;
-            await File.WriteAllBytesAsync(Path.Combine(folder, stored), ms.ToArray());
-            qrUrl = $"/uploads/refund-qr/{stored}";
-        }
+        var (qrBytes, qrExt, qrError) = await RefundAccount.ReadAttachedQrAsync(input.RefundQr, refund.BankBin, refund.AccountNumber);
+        if (qrError != null) return (false, qrError, 0);
+        if (qrBytes != null) qrUrl = await RefundAccount.SaveQrAsync(qrBytes, qrExt!, _env.WebRootPath);
 
         // Người ngoài chỉ nộp khoản chi (đề nghị hoàn tiền); ProjectId và tên người nộp do server đặt, không tin form.
         input.ProjectId = link.ProjectId;
         input.TransactionType = "chi";
+        input.NeedsRefund = true;
         input.SubmitterName = name;
         input.PayerName = name;
         input.DraftId = null;
         var ctx = new GuestSubmitContext
         {
             LinkId = link.LinkId, LinkLabel = link.Label ?? string.Empty, Name = name, Phone = phone,
-            BankBin = bank.Bin, BankName = bank.ShortName, AccountNumber = number, AccountName = holder, QrUrl = qrUrl,
+            BankBin = refund.BankBin, BankName = refund.BankName, AccountNumber = refund.AccountNumber, AccountName = refund.AccountName, QrUrl = qrUrl,
         };
         ctx.Reserve = async (amount, category) =>
         {

@@ -285,6 +285,8 @@ public class WigoAuditEntry
         "redaction_not_public" => "Không công khai file chứng từ",
         "redaction_reset" => "Đặt lại trạng thái che",
         "redaction_ai_suggest" => "Gửi chứng từ cho AI gợi ý vùng che",
+        "refund_recorded" => "Ghi nhận hoàn tiền",
+        "refund_deleted" => "Xóa lần hoàn tiền",
         _ => Action,
     };
 
@@ -309,6 +311,8 @@ public class WigoAuditEntry
         "redacted" or "redaction_not_needed" or "redaction_reset" => "scan-eye",
         "redaction_ai_suggest" => "sparkles",
         "portal_link_regenerated" => "refresh-cw",
+        "refund_recorded" => "landmark",
+        "refund_deleted" => "trash-2",
         _ => "history",
     };
 
@@ -318,6 +322,7 @@ public class WigoAuditEntry
         "needs_more" or "flagged" => "warning",
         "rejected" or "member_disabled" or "join_rejected" => "danger",
         "join_approved" or "member_enabled" => "success",
+        "refund_recorded" => "success",
         _ => "neutral",
     };
 }
@@ -654,8 +659,18 @@ public class WigoSubmitInput
     /// hóa đơn theo SHA-256 do server tính. Rỗng khi nhập tay (không có chứng từ) hoặc khi không có hóa đơn (chỉ ảnh chuyển khoản).
     /// </summary>
     public string? InvoicesJson { get; set; }
-    /// <summary>SHA-256 các ảnh chuyển khoản của form (cách nhau dấu phẩy); ảnh chuyển khoản trong nháp không nằm trong danh sách này bị bỏ (ảnh đã xóa khỏi form). "none" = form không còn ảnh nào; null = form cũ (giữ hết ảnh nháp).</summary>
+    /// <summary>"none" = form không còn ảnh nào; null = form cũ (giữ hết ảnh nháp).</summary>
     public string? TransferHashes { get; set; }
+    /// <summary>1w30: thành viên tự ứng tiền, cần quỹ hoàn lại; bỏ qua với khoản thu.</summary>
+    public bool NeedsRefund { get; set; }
+    /// <summary>1w30: ngân hàng nhận hoàn tiền (mã BIN VietQR).</summary>
+    public string? BankBin { get; set; }
+    /// <summary>1w30: số tài khoản nhận hoàn tiền.</summary>
+    public string? AccountNumber { get; set; }
+    /// <summary>1w30: tên chủ tài khoản (viết hoa không dấu).</summary>
+    public string? AccountName { get; set; }
+    /// <summary>Ảnh mã QR tài khoản (không bắt buộc); nếu đọc được, thông tin ngân hàng phải khớp mã.</summary>
+    public IFormFile? RefundQr { get; set; }
 }
 
 /// <summary>Một thẻ hóa đơn trong <see cref="WigoSubmitInput.InvoicesJson"/>.</summary>

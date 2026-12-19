@@ -456,6 +456,14 @@ Lưu ý `.gitignore` có dòng `*.sql` nhưng file này đã được commit t�
 
 Số tài khoản và số điện thoại là dữ liệu cá nhân: không có trong cổng công khai, báo cáo Excel/PDF, URL, nhật ký (nhật ký chỉ ghi 4 số cuối).
 
+## Hoàn tiền cho người ứng trước (1w30, migration `Refunds1w30`)
+
+`Expenses.NeedsRefund` (bit): người nộp tự trả, quỹ phải hoàn lại. Luôn `true` với giao dịch người ngoài (migration đặt `1` cho mọi dòng có `SubmitLinkId`); thành viên chọn "Tôi ứng trước, cần hoàn" ở form nộp (chỉ khoản chi) và khai tài khoản vào chính các cột `Refund*` ở trên, cho riêng giao dịch đó (không lưu hồ sơ).
+
+`ExpenseRefunds`: `Id`, `ExpenseId` (FK cascade, index), `Amount` (decimal(18,2), dương), `PaidOn` (ngày chuyển khoản, giờ địa phương), `ProofUrl` (bắt buộc, `/uploads/refunds/{guid}.{ext}`, ảnh JPG/PNG/WEBP hoặc PDF ≤ 10 MB, kiểm chữ ký file), `Note` (300), `CreatedByUserId`, `CreatedByName`, `CreatedAt` (UTC). Một giao dịch hoàn được nhiều lần; tổng không vượt `|Expense.Amount|` (khoản chi lưu `Amount` âm).
+
+Trạng thái hoàn không lưu, tính bằng `Helpers/RefundRules.Status`: `none` (chi bằng quỹ), `not_ready` (chưa duyệt), `rejected`, `waiting`, `partial`, `done`, `on_hold` (người nộp bị vô hiệu hóa trong dự án). Xóa giao dịch thì các dòng hoàn bị xóa theo nhưng file chứng từ hoàn còn lại trên đĩa (như file chứng từ gốc).
+
 ## Cổng minh bạch và che chứng từ (1w31, migration `PortalRedaction1w31`)
 
 `Expenses.IsPublic` (bit): khoản đã ghi nhận có hiện trên cổng không; tự bật khi duyệt (`DecideAsync`), người duyệt bỏ tick ở trang chi tiết giao dịch.

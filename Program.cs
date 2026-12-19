@@ -120,6 +120,7 @@ builder.Services.AddScoped<IWigoUiService, WigoUiService>();
 builder.Services.AddScoped<IProjectAccessService, ProjectAccessService>();
 builder.Services.AddScoped<IProjectInviteService, ProjectInviteService>();
 builder.Services.AddScoped<ISubmitLinkService, SubmitLinkService>();
+builder.Services.AddScoped<IRefundService, RefundService>();
 builder.Services.AddScoped<IRedactionService, RedactionService>();
 builder.Services.AddScoped<IRedactionSuggestService, RedactionSuggestService>();
 builder.Services.AddScoped<IUserAdminService, UserAdminService>();
