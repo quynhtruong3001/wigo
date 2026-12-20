@@ -12,6 +12,7 @@
 - Tài liệu bàn giao cho dev mới và AI: [HANDOFF.md](HANDOFF.md) (tài liệu riêng tư nằm ngoài repo). Tài liệu tính năng + kịch bản demo: [tinh-nang-va-kich-ban-demo.md](tinh-nang-va-kich-ban-demo.md); mục lục tài liệu ở [notes/README.md](notes/README.md).
 - Chạy local: SQL Server trong Docker (container `wigo-sql`, database `WigoDev`), cấu hình ở `appsettings.Development.json` (gitignored).
 - AI production: GPT-6 Luna qua OpenRouter cho mọi lời gọi chung; model OCR mặc định lưu trong database nên phải chọn lại sau mỗi lần xóa database.
+- Đã chạy 51 mẫu × 4 model hai lần (20/12): kết quả, dữ liệu và công cụ lưu lần chạy ở [notes/ket-qua-chay-ocr-2026-12-20.md](notes/ket-qua-chay-ocr-2026-12-20.md) và `tools/ocr-runs/`; sau mỗi lần chạy lớn xuất + phân tích lại.
 - Nhập bằng giọng nói đang tạm ẩn; cách bật lại ở [kien-truc.md](kien-truc.md#wigo-voicejs).
 
 **Việc kế tiếp**

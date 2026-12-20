@@ -100,6 +100,7 @@ Không có `Seed:LeadPassword` thì app không tạo tài khoản SuperAdmin `le
 - Phân loại "có phải chứng từ không": model `typesafe/jev-1.16` qua OpenRouter Decisions API ([notes/jev-phan-loai-chung-tu.md](notes/jev-phan-loai-chung-tu.md)). Thiếu khóa OpenRouter thì bước này bị bỏ qua lặng lẽ.
 - **Khóa trống / lỗi → OCR rơi về nhập tay**, app vẫn chạy.
 - **Phòng thử OCR `/OcrLab`** (chỉ Admin): so sánh model trên bộ 51 mẫu chuẩn (`OcrSamples/standard`), chấm điểm, ước tính chi phí, có trần `OcrLab:MaxCostPerRunUsd` (0,50 USD mỗi lần chạy). Ước tính chạy 51 mẫu × 4 model: 0,17–0,47 USD. Ảnh mẫu chứa dữ liệu cá nhân nằm ở `App_Data/ocr-lab/`, không public. Việc kế tiếp của phòng thử: chấm "Gợi ý che" (BACKLOG 1w43).
+- **Lưu và phân tích các lần chạy `/OcrLab`:** kết quả hai lần chạy 20/12/2026 và nhận định ở [notes/ket-qua-chay-ocr-2026-12-20.md](notes/ket-qua-chay-ocr-2026-12-20.md); sau mỗi lần chạy lớn xuất CSV và sinh báo cáo bằng `tools/ocr-runs/` (hướng dẫn ở `tools/ocr-runs/README.md`).
 - **Quyền riêng tư:** ảnh chứng từ được gửi cho bên thứ ba. Đọc [notes/quyen-rieng-tu-ai-ocr.md](notes/quyen-rieng-tu-ai-ocr.md). Trước khi dùng dữ liệu thật cần: khóa Gemini của project có billing, kiểm tra endpoint OpenRouter với `data_collection=deny`, hồ sơ chuyển dữ liệu ra nước ngoài (BACKLOG 1w13).
 - Khóa nằm trong cấu hình (secret), không trong repo. Ai giữ tài khoản AI nào: xem mục 10 và file riêng.
 

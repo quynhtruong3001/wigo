@@ -86,7 +86,7 @@ Gói miễn phí và chính sách huấn luyện của OpenAI, Alibaba, xAI, Z.a
 
 ## Kết quả chạy thật trên 51 mẫu chuẩn (20/12/2026)
 
-Chạy `/OcrLab` trên production, 51 mẫu × 4 model OpenRouter, chế độ song song (4 lời gọi cùng lúc), mỗi lần ~7 phút, ~0,14 USD.
+Chạy `/OcrLab` trên production, 51 mẫu × 4 model OpenRouter, chế độ song song (4 lời gọi cùng lúc), mỗi lần ~7 phút, ~0,14 USD. Phân tích chi tiết từng lần chạy, bảng và dữ liệu thô: [ket-qua-chay-ocr-2026-12-20.md](ket-qua-chay-ocr-2026-12-20.md).
 
 - **Lần #1** điểm thấp ở người bán và số HĐ, nhưng phần lớn không phải lỗi model: đáp án #13, #29 ghi tên không có trên ảnh; đáp án #9 trái prompt (tip là `fee`); code bỏ dấu âm món trả hàng (#34); prompt không hỏi người nhận chuyển khoản và mã giao dịch (#42–49). Đã sửa ở commit `0b0d333`.
 - **Lần #2** (sau khi sửa), số mẫu đúng toàn bộ: Claude Haiku 5.5 **50/51**, GPT-6 Luna 48/51, DeepSeek V4.1 Flash 48/51, Qwen3.8 Flash 48/51. Số tiền và ngày gần như đúng hết ở cả 4 model.

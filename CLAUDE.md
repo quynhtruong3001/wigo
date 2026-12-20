@@ -36,6 +36,7 @@ Kiến thức lâu dài không thuộc tài liệu dự án: tóm tắt nguồn 
 - **Lưu lại:** câu trả lời dùng nguồn ngoài hoặc tổng hợp nhiều trang, còn giá trị về sau → trang `docs/notes/<chu-de>.md` (ý chính, kết luận, URL nguồn, ngày đọc) + một dòng mục lục + một mục log `query`. Câu trả lời dùng một lần thì không lưu. Memory chỉ giữ con trỏ ngắn.
 - **Ingest:** người dùng đưa nguồn (URL, hoặc file ở `docs/notes/raw/`, không sửa file nguồn) → tóm tắt thành trang, sửa trang liên quan, cập nhật mục lục, ghi log `ingest`.
 - **Chuẩn trang:** frontmatter `tags` / `updated` / `sources`; file trong `docs/` nối bằng link markdown tương đối, không `[[wikilink]]`; file ngoài `docs/` giữ trong backtick. Chi tiết đầu `docs/notes/README.md`.
+- **Lần chạy OCR Lab:** sau mỗi lần chạy lớn trên `/OcrLab`, lưu CSV vào `docs/notes/raw/ocr-runs/<ngày>/` bằng `tools/ocr-runs/export.ps1` rồi sinh báo cáo bằng `tools/ocr-runs/analyze.py` (hướng dẫn `tools/ocr-runs/README.md`; kết quả mẫu: [docs/notes/ket-qua-chay-ocr-2026-12-20.md](docs/notes/ket-qua-chay-ocr-2026-12-20.md)). Chỉ mẫu chuẩn, không lưu chứng từ thật.
 - **Repo public:** trang ghi chú không chứa thông tin host, tài khoản, cách khai thác lỗ hổng chưa sửa.
 - `docs/` mở được bằng Obsidian ([docs/notes/obsidian.md](docs/notes/obsidian.md)); chỉ `docs/.obsidian/app.json` được commit.
 - Rà kho: skill `/wiki-lint` (khi người dùng gọi).

@@ -23,3 +23,5 @@ Chỉ ghi thêm ở cuối. Mỗi mục bắt đầu `## [YYYY-MM-DD] <ingest|qu
 ## [2026-12-20] query | Kết quả chạy thật 51 mẫu × 4 model OCR
 - Thêm mục "Kết quả chạy thật" vào [so-sanh-model-ocr.md](so-sanh-model-ocr.md): sau khi sửa đáp án / code / prompt, Claude Haiku 5.5 đúng 50/51, ba model còn lại 48/51; lỗi không trùng giữa các model → BACKLOG 1w45 (đọc chéo 2 model), 1w46 (Tesseract + OpenCV).
 
+## [2026-12-20] ingest | Lưu dữ liệu và phân tích hai lần chạy OCR Lab
+- Trang mới [ket-qua-chay-ocr-2026-12-20.md](ket-qua-chay-ocr-2026-12-20.md); CSV thô (đã bỏ id người dùng và tên file lưu) ở [raw/ocr-runs/2026-12-20/](raw/ocr-runs/2026-12-20/README.md); công cụ xuất và phân tích `tools/ocr-runs/` (`export.ps1`, `analyze.py`) dùng lại cho các lần chạy sau.
