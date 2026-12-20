@@ -19,3 +19,7 @@ Chỉ ghi thêm ở cuối. Mỗi mục bắt đầu `## [YYYY-MM-DD] <ingest|qu
 
 ## [2026-12-19] query | Đối chiếu mã BIN VietQR
 - Trang mới [doi-chieu-bin-vietqr.md](doi-chieu-bin-vietqr.md): so 50 BIN của `Helpers/VietQr.cs` với `api.vietqr.io/v2/banks` (78 mục): không mã nào sai; đổi tên hiển thị 970406 và 970454, thêm 7 mục.
+
+## [2026-12-20] query | Kết quả chạy thật 51 mẫu × 4 model OCR
+- Thêm mục "Kết quả chạy thật" vào [so-sanh-model-ocr.md](so-sanh-model-ocr.md): sau khi sửa đáp án / code / prompt, Claude Haiku 5.5 đúng 50/51, ba model còn lại 48/51; lỗi không trùng giữa các model → BACKLOG 1w45 (đọc chéo 2 model), 1w46 (Tesseract + OpenCV).
+

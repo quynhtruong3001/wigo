@@ -33,6 +33,6 @@ _(chưa có)_
 
 ## Trả lời đã lưu
 - [Đối chiếu mã BIN VietQR](doi-chieu-bin-vietqr.md) — 50 BIN trong `Helpers/VietQr.cs` đều đúng so với danh sách chính thức; đổi tên DongA → Vikki, thêm 7 mục · cập nhật 2026-12-19 · nguồn: 1
-- [So sánh model AI cho OCR chứng từ](so-sanh-model-ocr.md) — 25 model đắt → rẻ, chi phí mỗi chứng từ, JSON mode, dữ liệu cá nhân; đề xuất `gemini-3.8-flash` + bộ thử · cập nhật 2026-12-16 · nguồn: 19
+- [So sánh model AI cho OCR chứng từ](so-sanh-model-ocr.md) — 25 model đắt → rẻ, chi phí mỗi chứng từ, JSON mode, dữ liệu cá nhân; đề xuất `gemini-3.8-flash` + bộ thử ; kết quả chạy thật 51 mẫu × 4 model (20/12) · cập nhật 2026-12-20 · nguồn: 19
 - [Quyền riêng tư khi gửi ảnh chứng từ cho AI](quyen-rieng-tu-ai-ocr.md) — Gemini miễn phí/trả phí, OpenRouter `data_collection: deny`/ZDR, Luật 91/2025 + NĐ 356/2025; việc cần làm trước dữ liệu thật · cập nhật 2026-12-16 · nguồn: 10
 - [Jev (TypeSafe AI) để phân loại chứng từ](jev-phan-loai-chung-tu.md) — model "decisions" không sinh chữ, có trên OpenRouter (`/api/v1/decisions`), nhận ảnh JPEG/PNG không nhận PDF, rất rẻ; cách dùng cho "có phải chứng từ không" · cập nhật 2026-12-19 · nguồn: 5

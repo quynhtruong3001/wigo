@@ -1,6 +1,6 @@
 ---
 tags: [topic, answer]
-updated: 2026-12-16
+updated: 2026-12-20
 sources:
   - https://ai.google.dev/gemini-api/docs/pricing
   - https://ai.google.dev/gemini-api/docs/deprecations
@@ -83,3 +83,15 @@ Ghi chú về bảng:
 ## Chưa kiểm chứng
 
 Gói miễn phí và chính sách huấn luyện của OpenAI, Alibaba, xAI, Z.ai, Moonshot, MiniMax, Meta, Amazon, DeepSeek, Cohere và Mistral (trả phí); giá Azure AI Document Intelligence (Receipt) và AWS Textract AnalyzeExpense (trang giá hiển thị bằng JavaScript, không đọc được); Document AI tính "1 count" có phải đúng 1 trang không; token ảnh của 12 model dùng ước tính ~2.000; hỗ trợ ảnh và `json_object` thực tế của các model qua OpenRouter phụ thuộc nhà cung cấp upstream (bảng chỉ dựa trên danh sách `supported_parameters`); `gpt-6.2-astra` có trên OpenRouter nhưng trang giá OpenAI chỉ liệt kê `gpt-6.3-astra`, nên bảng dùng `gpt-6.3-astra`; `json_object` trên endpoint kiểu OpenAI của Gemini với model mới; cách đếm token ảnh của GPT-6.x và Mistral Small 4; Mistral API trực tiếp có nhận đúng dạng `image_url` của OpenAI không.
+
+## Kết quả chạy thật trên 51 mẫu chuẩn (20/12/2026)
+
+Chạy `/OcrLab` trên production, 51 mẫu × 4 model OpenRouter, chế độ song song (4 lời gọi cùng lúc), mỗi lần ~7 phút, ~0,14 USD.
+
+- **Lần #1** điểm thấp ở người bán và số HĐ, nhưng phần lớn không phải lỗi model: đáp án #13, #29 ghi tên không có trên ảnh; đáp án #9 trái prompt (tip là `fee`); code bỏ dấu âm món trả hàng (#34); prompt không hỏi người nhận chuyển khoản và mã giao dịch (#42–49). Đã sửa ở commit `0b0d333`.
+- **Lần #2** (sau khi sửa), số mẫu đúng toàn bộ: Claude Haiku 5.5 **50/51**, GPT-6 Luna 48/51, DeepSeek V4.1 Flash 48/51, Qwen3.8 Flash 48/51. Số tiền và ngày gần như đúng hết ở cả 4 model.
+- Thời gian p50: DeepSeek 3,0 s, Claude 4,0 s, GPT-6 Luna 4,0 s, Qwen 14,7 s (Qwen quá thời gian chờ 60 s ở 2 mẫu, lần #1 trả JSON hỏng 1 mẫu).
+- Chi phí 51 mẫu: GPT-6 Luna ~0,028 USD, DeepSeek ~0,028, Claude ~0,043, Qwen ~0,044.
+- Lỗi còn lại lẻ tẻ và **không trùng nhau giữa các model** (không có trường nào hai model sai cùng giá trị) → cơ sở cho đọc chéo 2 model (BACKLOG 1w45) và kiểm chéo bằng Tesseract (1w46).
+- Model cho kết quả hơi khác nhau giữa các lần chạy; một lần chạy chưa đủ để tách lỗi do prompt và lỗi ngẫu nhiên.
+
