@@ -312,3 +312,9 @@ Mỗi phiên một mục ở cuối file, không sửa mục cũ. Mẫu: ngày �
 ## 19/12/2026 — reset-demo production
 - **Lý do:** `/p/c0ffee…01` (Giáng sinh ấm áp) trả 404 vì mã link đã đổi (chỉ "Tạo link mới" đổi mã; tắt công khai thì vẫn hiện trang "Chưa công khai"). Người dùng đồng ý chạy `reset-demo` trên production.
 - **Lệnh:** chạy từ worktree sạch ở `12159e2` (commit đang deploy), `echo db_ad23ce_wigo | ASPNETCORE_ENVIRONMENT=Production dotnet run --no-build --no-launch-profile -- reset-demo` (phải có `--no-launch-profile`, nếu không launchSettings ép Development và lệnh dừng vì không kết nối được). Kết quả: nạp lại demo, `/p/…01` và `/org` trả 200. Mẫu OcrLab không bị xóa (không nằm trong danh sách reset).
+
+## 20/12/2026 — Tạo lại site, reset demo, tài liệu bàn giao
+- **Bối cảnh:** người dùng xóa site MyASP và tạo lại cùng tên (URL không đổi; temp URL chứa tên tài khoản nên không đổi được, chỉ có domain riêng, BACKLOG 1w5). Database nằm riêng nên còn nguyên; mất `wwwroot/uploads` và `App_Data/ocr-lab` (không có sao lưu).
+- **Lệnh:** `gh workflow run deploy.yml` (redeploy `master`); `dotnet run --no-build --no-launch-profile -- reset-demo` trên production (4 dự án, 29 giao dịch, 49 ảnh hóa đơn, tài khoản giữ). Trang `/OcrLab/Samples` trống vì ảnh mẫu mất → sửa tận gốc: commit `0a3eb8c` cho "Nhập bộ mẫu chuẩn" tự chép lại ảnh bị thiếu của mẫu đã có; đã deploy.
+- **Tài liệu:** viết `docs/HANDOFF.md` (bàn giao dev mới và AI) và `HANDOFF-PRIVATE.md` ngoài repo; cập nhật `README.md`, `CLAUDE.md` (repo + riêng), `PROGRESS.md`, `BACKLOG.md` (1w44). Kiểm tra: secret `APPSETTINGS_PRODUCTION` cập nhật 19/12 14:21, khớp file local.
+- **Việc dở:** người dùng bấm "Nhập bộ mẫu chuẩn" ở `/OcrLab/Samples` và chọn lại model OCR `gpt-6-luna`; khóa `RouterAi:ApiKey` chung chưa kiểm chứng; cách bàn giao tài khoản chưa quyết; sao lưu file tải lên (1w44).

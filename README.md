@@ -9,6 +9,9 @@ WIGO ("Rõ chữ tin, trọn chữ tín") là ứng dụng web quản lý **Thu 
 - **Cảnh báo bất thường bằng luật** (không dùng AI): trùng giao dịch, vượt ngân sách hạng mục, chia nhỏ sát ngưỡng duyệt, khoản lớn bất thường và vài luật khác, kèm chuông thông báo cho người duyệt.
 - **Quản lý dự án**: ngân sách theo hạng mục, nguồn tài trợ, đóng sổ và lưu trữ, phân quyền theo dự án (Trưởng dự án, Người duyệt, Người xem), nhật ký thao tác.
 - **Cổng minh bạch công khai**: số liệu và chứng từ của các giao dịch đã ghi nhận, kèm chatbot tra cứu sổ trả lời bằng luật.
+- **Thành viên và nhà tài trợ**: thành viên dự án có 5 vai trò, tham gia qua link mời có duyệt, nộp qua link dài hạn hoặc link ngắn hạn cho người ngoài (không cần tài khoản); đăng ký công khai chỉ nhận Trưởng tài chính / Thành viên / Nhà tài trợ, Admin tạo và quản lý tài khoản ở `/Users`. Nhà tài trợ có trang riêng theo dõi khoản góp và chứng từ đã che; thành viên ứng tiền được hoàn bằng VietQR.
+- **Che thông tin nhạy cảm**: cổng công khai mặc định tắt, mỗi khoản công khai có hàng chờ che ảnh/PDF (gợi ý bằng AI, người duyệt xác nhận).
+- **Phòng thử OCR** (`/OcrLab`, chỉ Admin): so sánh model đọc chứng từ trên 51 mẫu chuẩn; hướng dẫn theo vai trò ở `/Guide`.
 - **Báo cáo**: PDF và Excel cho dự án, báo cáo riêng cho từng nhà tài trợ (logo, con dấu, chữ ký), có watermark tùy theo gói.
 
 ## Công nghệ
@@ -36,7 +39,7 @@ Cần .NET SDK 9 và một SQL Server mà bạn được tạo database.
 
 3. Mở `https://localhost:7050`.
 
-Khi khởi động, ứng dụng tự áp dụng migration và nạp dữ liệu demo nếu database chưa có hạng mục ngân sách nào. Hãy kiểm tra chuỗi kết nối trỏ đúng database trước khi chạy. Tài khoản `FinanceLead` mặc định khai báo trong `Data/DbInitializer.cs`.
+Khi khởi động, ứng dụng tự áp dụng migration và nạp dữ liệu demo nếu database chưa có hạng mục ngân sách nào. Hãy kiểm tra chuỗi kết nối trỏ đúng database trước khi chạy. Tài khoản quản trị đầu tiên `lead@wigo.vn` chỉ được tạo khi cấu hình có `Seed:LeadPassword`; đặt `Seed:Demo=true` (và `Seed:DemoPassword`) để nạp 4 dự án demo cùng 8 tài khoản demo. Làm lại demo: `dotnet run -- reset-demo`.
 
 ## Cấu trúc thư mục
 
@@ -68,6 +71,7 @@ docs/            Tài liệu kỹ thuật
 | [docs/route.md](docs/route.md) | Mọi action: method, URL, quyền truy cập, mục đích |
 | [docs/xac-thuc-phan-quyen.md](docs/xac-thuc-phan-quyen.md) | Identity, đăng nhập quản lý và số điện thoại, ma trận quyền, mã theo dõi, cookie |
 | [docs/cau-hinh-trien-khai.md](docs/cau-hinh-trien-khai.md) | Khóa cấu hình, chạy trên máy, migration, GitHub Actions, xử lý sự cố, giới hạn hiện tại |
+| [docs/HANDOFF.md](docs/HANDOFF.md) | Bàn giao cho dev mới và AI: sản phẩm, hiện trạng, hosting, AI provider, demo, rủi ro, bàn giao tài khoản |
 
 ## Lưu ý
 

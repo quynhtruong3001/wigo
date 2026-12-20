@@ -7,6 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Repo **public**, dự án demo (dùng để đăng ký dự thi). Ghi chú riêng tư (host, tài khoản, mật khẩu, lỗ hổng chưa sửa) nằm **ngoài repo** ở `../CLAUDE.md`; không chép nội dung đó vào repo. Không commit secret, `appsettings*.json` thật, dữ liệu cá nhân.
 
 ## Bắt đầu và kết thúc phiên
+- **Dev mới hoặc AI mới vào dự án:** đọc [docs/HANDOFF.md](docs/HANDOFF.md) trước (sản phẩm, hiện trạng, hosting, AI, demo, rủi ro).
 - **Bắt đầu:** đọc **chỉ** mục "Bàn giao" của [docs/PROGRESS.md](docs/PROGRESS.md) và 2–3 mục cuối của [docs/SESSION-LOG.md](docs/SESSION-LOG.md). Đọc [docs/BACKLOG.md](docs/BACKLOG.md) khi lập kế hoạch hoặc chạm tới mục liên quan.
 - **Kết thúc (bắt buộc, kể cả khi chưa xong):** sửa mục "Bàn giao" (đang ở đâu, việc kế tiếp, việc chặn; **tối đa khoảng 25 dòng, mỗi dòng 1–2 câu, việc xong thì xóa khỏi khối**), thêm một mục cuối `SESSION-LOG.md` (ngày, việc, lệnh đã chạy và kết quả, việc dở, lưu ý), việc phát sinh ghi vào `BACKLOG.md` (số kế tiếp ở đầu file; mục xong thì xóa, chi tiết đã ở SESSION-LOG).
 - Tài liệu dự án (kiến trúc, cơ sở dữ liệu, route, luồng nghiệp vụ, xác thực, cấu hình triển khai) ở `docs/*.md`, mục lục ở [docs/notes/README.md](docs/notes/README.md). Đổi code làm sai tài liệu → sửa tài liệu trong cùng commit.
