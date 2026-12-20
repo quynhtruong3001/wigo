@@ -42,5 +42,5 @@ Kiến thức lâu dài không thuộc tài liệu dự án: tóm tắt nguồn 
 - Rà kho: skill `/wiki-lint` (khi người dùng gọi).
 
 ## Commit và deploy
-- Push lên `master` **tự deploy lên site thật** (`.github/workflows/deploy.yml`). Commit chỉ sửa `docs/**`, `*.md`, `.claude/**` không kích hoạt deploy (`paths-ignore`).
+- Push lên `master` **tự deploy lên site thật** (`.github/workflows/deploy.yml`). Commit chỉ sửa `docs/**`, `*.md`, `.claude/**`, `tools/**` không kích hoạt deploy (`paths-ignore`).
 - Thay đổi code: build được (`dotnet build`) trước khi push; hỏi người dùng trước khi push code lên `master`.

@@ -86,7 +86,7 @@ Không có `Seed:LeadPassword` thì app không tạo tài khoản SuperAdmin `le
 ## 6. Triển khai và hosting
 
 - Host: **MyASP.NET**, gói trial (ASP.NET + SQL Server). Chi tiết tài khoản, server, database: xem file riêng.
-- Push lên `master` **tự deploy** bằng GitHub Actions (`.github/workflows/deploy.yml`): checkout → dotnet 9 → ghi `appsettings.Production.json` từ secret → `dotnet publish` với profile `MyASP` (Web Deploy). Commit chỉ sửa `docs/**`, `*.md`, `.claude/**` **không** kích hoạt deploy (`paths-ignore`). Có thể chạy tay bằng `workflow_dispatch`.
+- Push lên `master` **tự deploy** bằng GitHub Actions (`.github/workflows/deploy.yml`): checkout → dotnet 9 → ghi `appsettings.Production.json` từ secret → `dotnet publish` với profile `MyASP` (Web Deploy). Commit chỉ sửa `docs/**`, `*.md`, `.claude/**`, `tools/**` **không** kích hoạt deploy (`paths-ignore`). Có thể chạy tay bằng `workflow_dispatch`.
 - Repo có 2 secret: mật khẩu Web Deploy (`MYASP_PASSWORD`) và nội dung cấu hình production (`APPSETTINGS_PRODUCTION`). **Quy tắc:** mỗi khi sửa cấu hình production phải cập nhật secret `APPSETTINGS_PRODUCTION`, nếu không lần deploy sau sẽ ghi đè bằng cấu hình cũ.
 - Hỏi chủ dự án trước khi push code lên `master` (nó là deploy thật). Build được (`dotnet build`) trước khi push.
 - Production tự migrate khi khởi động. Thư mục `wwwroot/uploads` (ảnh chứng từ do người dùng tải lên) và `App_Data/ocr-lab` (ảnh mẫu OCR) nằm trên **ổ đĩa của site**, không trong database và không có sao lưu tự động; xóa / tạo lại site là mất.
