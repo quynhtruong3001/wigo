@@ -107,7 +107,7 @@ public class RouterAiService : IRouterAiService
             }
             var vat = ReadMoney(it, "vatRate");
             if (vat is > 100) vat = null;
-            var lineTotal = ReadMoney(it, "lineTotal");
+            var lineTotal = ReadSigned(it, "lineTotal"); // giữ dấu âm cho dòng trả hàng
             items.Add(new OcrLineItem(name!, qty, price, discounts, vat, lineTotal));
         }
         return items;
@@ -298,13 +298,16 @@ public class RouterAiService : IRouterAiService
                   - "rate" is the percentage printed on the line (5 for 5%) or null.
                   Do NOT put a line in "adjustments" if it is merely a per-item discount: those go in that item's "discounts".
                 Per item: "discounts" lists discounts that apply to THAT line only (positive amounts, e.g. "Giảm 10.000"); "vatRate" is the VAT percent printed for that line (8, 10) or null;
-                "lineTotal" is the amount printed for that line AFTER its own discounts ("Thành tiền") or null when the receipt prints none. unitPrice is the price of ONE unit before discounts.
+                "lineTotal" is the amount printed for that line AFTER its own discounts ("Thành tiền") or null when the receipt prints none (NEGATIVE for a returned-goods line, e.g. "Trả hàng"). unitPrice is the price of ONE unit before discounts.
                 Consistency: sum of lineTotal (or quantity x unitPrice - discounts) + sum of adjustments that are not "included" VAT = totalAmount. Re-check your numbers against this before answering.
                 "taxCode" is the seller's tax code ("Mã số thuế" / MST of the seller, digits only, optionally with a branch suffix); null when absent.
                 "invoiceSymbol" is the invoice series / symbol ("Ký hiệu hóa đơn" / "Ký hiệu", e.g. 1C24TAA); null when absent.
                 "sender" / "receiver": ONLY for a bank-transfer screenshot or receipt: who sent the money ("Người chuyển", "Từ tài khoản", "Tài khoản nguồn") and who received it
                 ("Người nhận", "Đến tài khoản", "Tên người thụ hưởng"): "name" as printed (account-holder name), "account" = account number or phone number as printed (keep any masking such as 0071***345),
                 "bank" = bank name as printed. Use null for each part you cannot read, and null for the whole object when the file is not a transfer (a normal invoice or receipt).
+                For a bank transfer or e-wallet payment, "merchantName" is the RECIPIENT (payee) name exactly as printed (same as receiver.name), never the bank or wallet name.
+                "invoiceNumber" is the invoice number; when the document has none, use the transaction reference ("Mã giao dịch", "Mã tham chiếu", "Số tham chiếu", "Mã GD") for a bank transfer / e-wallet,
+                or the order / trip code ("Mã đơn", "Mã đơn hàng", "Mã chuyến") for a delivery / ride-hailing / shopping app screenshot. Copy it exactly as printed; null when none.
                 Do not include markdown code fences.
                 """;
 
@@ -389,6 +392,12 @@ public class RouterAiService : IRouterAiService
             // Phản hồi cũ không có "sender" / "receiver": tất cả null.
             root.TryGetProperty("sender", out var senderEl);
             root.TryGetProperty("receiver", out var receiverEl);
+            // Chuyển khoản: model hay để merchantName null và đặt người nhận ở receiver.name → lấy tên người nhận làm đơn vị.
+            if (string.IsNullOrWhiteSpace(merchant) && ReadStr(receiverEl, "name", 200) is { } receiverName)
+            {
+                merchant = receiverName;
+                mConf = Math.Max(mConf, 85); // model để null thì độ tin cậy thường là 0
+            }
             string? txTime = root.TryGetProperty("transactionTime", out var tt) && tt.ValueKind == JsonValueKind.String ? tt.GetString() : null;
             decimal? printedSubtotal = ReadMoney(root, "subtotal");
             var items = ParseItems(root);

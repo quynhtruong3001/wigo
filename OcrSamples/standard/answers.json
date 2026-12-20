@@ -440,12 +440,12 @@
     ],
     "adjustments": [
       {
-        "kind": "other",
+        "kind": "fee",
         "label": "Tip",
         "amount": 20000
       }
     ],
-    "note": "Tip là kind other, số dương.",
+    "note": "Tip là kind fee, số dương.",
     "sensitive": []
   },
   {
@@ -684,7 +684,7 @@
     "file": "hoa-don-dai-cuon.png",
     "label": "Phiếu dài: 44 món trên cuộn giấy hẹp (ảnh rất cao)",
     "kind": "in",
-    "merchant": "Cửa hàng Thực phẩm Chế biến Phước Lộc",
+    "merchant": "Thực phẩm Phước Lộc",
     "date": "2026-12-06",
     "invoiceNumber": "PL-441290",
     "total": 842800,
@@ -1986,7 +1986,7 @@
     "file": "burger-anh-viet-xen-ke.png",
     "label": "Quán burger: tên món tiếng Anh, nhãn tiếng Việt xen kẽ",
     "kind": "in",
-    "merchant": "Burger Corner Quận 1",
+    "merchant": "Burger Corner Q.1",
     "date": "2026-12-08",
     "invoiceNumber": "BC-4410",
     "total": 254700,

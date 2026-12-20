@@ -751,9 +751,15 @@ public class WigoUiService : IWigoUiService
     /// <summary>Các món của một thẻ hóa đơn (bỏ dòng không tên, số lượng tối thiểu 1, tên tối đa 200 ký tự).</summary>
     private static List<CardItem> CardItems(WigoInvoiceInput card) =>
         (card.Items ?? new()).Where(i => i != null && !string.IsNullOrWhiteSpace(i.Name))
-            .Select(i => new CardItem(Truncate(i.Name!.Trim(), 200)!, (int)Math.Clamp(Math.Round(i.Quantity ?? 1), 1, 100000), Math.Max(0, Math.Round(i.UnitPrice ?? 0)),
-                SanitizeItemDiscounts(i.Discounts), i.VatRate is >= 0 and <= 100 ? Math.Round(i.VatRate.Value, 2) : null,
-                i.LineTotal is { } lt && lt >= 0 ? Math.Round(lt) : null))
+            .Select(i =>
+            {
+                // Thành tiền âm = dòng trả hàng: được giữ dấu âm; đơn giá (form nhập luôn dương) đổi sang âm để số lượng × đơn giá khớp thành tiền.
+                var unit = Math.Max(0, Math.Round(i.UnitPrice ?? 0));
+                decimal? line = i.LineTotal is { } lt ? Math.Round(lt) : null;
+                if (line < 0) unit = -unit;
+                return new CardItem(Truncate(i.Name!.Trim(), 200)!, (int)Math.Clamp(Math.Round(i.Quantity ?? 1), 1, 100000), unit,
+                    SanitizeItemDiscounts(i.Discounts), i.VatRate is >= 0 and <= 100 ? Math.Round(i.VatRate.Value, 2) : null, line);
+            })
             .Take(200).ToList();
 
     /// <summary>Giảm giá riêng của món: lấy độ lớn dương, làm tròn đồng, bỏ dòng 0, tối đa 10 dòng, nhãn cắt 100 ký tự; không còn dòng nào → null.</summary>
