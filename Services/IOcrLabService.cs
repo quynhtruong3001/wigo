@@ -87,7 +87,7 @@ public interface IOcrLabService
     Task<(OcrTestSample? Sample, string? Error)> UpdateSampleAsync(int id, IFormFile? image, OcrTestSampleInput input, CancellationToken ct);
     /// <summary>
     /// Nhập bộ mẫu chuẩn từ OcrSamples/standard: mẫu mới được thêm cùng ảnh; mẫu đã có (theo StandardKey) được cập nhật đáp án
-    /// từ answers.json và giữ nguyên ảnh. Lỗi thì trả thông báo tiếng Việt (không nhập gì).
+    /// từ answers.json và giữ nguyên ảnh (nếu file ảnh đã mất thì chép lại từ bộ mẫu chuẩn). Lỗi thì trả thông báo tiếng Việt (không nhập gì).
     /// </summary>
     Task<(int Added, int Updated, string? Error)> ImportStandardSetAsync(string? userId, CancellationToken ct);
     Task<bool> DeleteSampleAsync(int id, CancellationToken ct);

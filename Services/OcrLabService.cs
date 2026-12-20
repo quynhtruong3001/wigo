@@ -297,6 +297,7 @@ public sealed class OcrLabService : IOcrLabService
         foreach (var sample in await _db.OcrTestSamples.Where(x => x.StandardKey != null).ToListAsync(ct))
             existing.TryAdd(sample.StandardKey!, sample);
         var created = new List<(OcrTestSample Sample, string Path)>();
+        var restored = new List<string>();
         var updated = 0;
         try
         {
@@ -304,7 +305,17 @@ public sealed class OcrLabService : IOcrLabService
             {
                 if (existing.TryGetValue(e.Key!, out var current))
                 {
-                    ApplyStandardEntry(current, e);   // giữ nguyên ảnh đã lưu
+                    ApplyStandardEntry(current, e);
+                    // Giữ nguyên ảnh đã lưu; nếu file ảnh đã mất (vd. host mới) thì chép lại từ bộ mẫu chuẩn.
+                    if (SampleImagePath(current) == null)
+                    {
+                        var restoredName = Guid.NewGuid().ToString("N") + ".png";
+                        var restoredPath = Path.Combine(_folder, restoredName);
+                        File.Copy(Path.Combine(_standardFolder, e.File!), restoredPath, false);
+                        restored.Add(restoredPath);
+                        current.StoredFileName = restoredName;
+                        current.ContentType = "image/png";
+                    }
                     updated++;
                     continue;
                 }
@@ -329,6 +340,8 @@ public sealed class OcrLabService : IOcrLabService
                 _db.Entry(sample).State = EntityState.Detached;
                 if (File.Exists(path)) File.Delete(path);
             }
+            foreach (var path in restored)
+                if (File.Exists(path)) File.Delete(path);
             throw;
         }
         return (created.Count, updated, null);
